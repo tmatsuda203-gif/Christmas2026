@@ -1,4 +1,5 @@
 const sky = document.querySelector('.sky');
+const shootingStar = sky.querySelector('.shooting-star');
 const cafe = document.querySelector('.break');
 const lights = document.querySelector('#lights');
 const skateGallery = document.querySelector('.skate-gallery');
@@ -8,6 +9,34 @@ const skateThumbnails = document.querySelector('.gallery-thumbnails');
 const skateButtons = [...skateThumbnails.querySelectorAll('button')];
 const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 let skyFrame = null;
+let starryNight = false;
+let shootingStarSelected = null;
+let shootingStarPlayed = false;
+let shootingStarTimer = null;
+
+function syncSkyEffects() {
+  const paused = reducedMotion.matches || document.hidden;
+  document.body.classList.toggle('sky-paused', paused);
+
+  if (paused || !starryNight) {
+    window.clearTimeout(shootingStarTimer);
+    shootingStarTimer = null;
+    shootingStar.classList.remove('is-shooting');
+    return;
+  }
+
+  // One 20% draw per page view, once the stars are visible.
+  if (shootingStarSelected === null) shootingStarSelected = Math.random() < .2;
+  if (!shootingStarSelected || shootingStarPlayed || shootingStarTimer !== null) return;
+
+  shootingStarTimer = window.setTimeout(() => {
+    shootingStarTimer = null;
+    shootingStarPlayed = true;
+    shootingStar.style.setProperty('--meteor-x', `${38 + Math.random() * 44}%`);
+    shootingStar.style.setProperty('--meteor-y', `${6 + Math.random() * 18}%`);
+    shootingStar.classList.add('is-shooting');
+  }, 1400 + Math.random() * 2000);
+}
 
 function fadeBetween(value, start, end) {
   const t = Math.max(0, Math.min(1, (value - start) / (end - start)));
@@ -34,7 +63,10 @@ function updateSky() {
   sky.style.setProperty('--sunset-opacity', sunset);
   sky.style.setProperty('--night-opacity', night);
   document.body.classList.toggle('night', night >= .49);
+  document.body.classList.toggle('snowing', sunset > .05);
   document.body.classList.add('sky-motion');
+  starryNight = night >= .85;
+  syncSkyEffects();
   skyFrame = null;
 }
 
@@ -46,7 +78,9 @@ if (document.body.hasAttribute('data-sky-motion')) {
   window.addEventListener('scroll', requestSkyUpdate, { passive: true });
   window.addEventListener('resize', requestSkyUpdate);
   window.addEventListener('pageshow', requestSkyUpdate);
+  document.addEventListener('visibilitychange', syncSkyEffects);
   reducedMotion.addEventListener('change', requestSkyUpdate);
+  shootingStar.addEventListener('animationend', () => shootingStar.classList.remove('is-shooting'));
   updateSky();
 }
 
