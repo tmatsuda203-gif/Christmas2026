@@ -262,7 +262,7 @@ h2 {
 .extra[open] .keyaki { animation: appear .32s ease both; }
 @keyframes appear { from { opacity: .45; transform: translateY(5px); } }
 footer { padding: 1rem .2rem 0; }
-.updates { margin-bottom: .35rem; border-bottom: 1px solid var(--line); }
+.updates { margin-bottom: 1rem; border-bottom: 1px solid var(--line); }
 .updates > summary {
   display: flex;
   align-items: center;
