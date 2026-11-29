@@ -124,7 +124,8 @@ body.night .sky-night::after { animation: star-glimmer 6.75s ease-in-out infinit
     transform: translate3d(calc(-1 * var(--meteor-travel)), calc(var(--meteor-travel) * .67), 0) rotate(-34deg);
   }
 }
-.sky-snow { position: absolute; inset: 0; opacity: calc(var(--sunset-opacity, 0) * .55); }
+.sky-snow { position: absolute; inset: 0; opacity: 0; }
+body.snowing .sky-snow { opacity: calc(var(--night-opacity, 0) * .55); }
 .sky-snow span {
   position: absolute;
   top: -1rem;

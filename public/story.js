@@ -10,13 +10,16 @@ const skateButtons = [...skateThumbnails.querySelectorAll('button')];
 const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 let skyFrame = null;
 let starryNight = false;
-let shootingStarSelected = null;
+let snowSelected = null;
 let shootingStarPlayed = false;
 let shootingStarTimer = null;
 
 function syncSkyEffects() {
   const paused = reducedMotion.matches || document.hidden;
   document.body.classList.toggle('sky-paused', paused);
+  // Keep the same one-in-three snow choice for this page view.
+  if (!paused && starryNight && snowSelected === null) snowSelected = Math.random() < 1 / 3;
+  document.body.classList.toggle('snowing', !paused && starryNight && snowSelected === true);
 
   if (paused || !starryNight) {
     window.clearTimeout(shootingStarTimer);
@@ -25,9 +28,7 @@ function syncSkyEffects() {
     return;
   }
 
-  // One 20% draw per page view, once the stars are visible.
-  if (shootingStarSelected === null) shootingStarSelected = Math.random() < .2;
-  if (!shootingStarSelected || shootingStarPlayed || shootingStarTimer !== null) return;
+  if (shootingStarPlayed || shootingStarTimer !== null) return;
 
   shootingStarTimer = window.setTimeout(() => {
     shootingStarTimer = null;
@@ -35,7 +36,7 @@ function syncSkyEffects() {
     shootingStar.style.setProperty('--meteor-x', `${38 + Math.random() * 44}%`);
     shootingStar.style.setProperty('--meteor-y', `${6 + Math.random() * 18}%`);
     shootingStar.classList.add('is-shooting');
-  }, 1400 + Math.random() * 2000);
+  }, 10000);
 }
 
 function fadeBetween(value, start, end) {
@@ -63,7 +64,6 @@ function updateSky() {
   sky.style.setProperty('--sunset-opacity', sunset);
   sky.style.setProperty('--night-opacity', night);
   document.body.classList.toggle('night', night >= .49);
-  document.body.classList.toggle('snowing', sunset > .05);
   document.body.classList.add('sky-motion');
   starryNight = night >= .85;
   syncSkyEffects();
