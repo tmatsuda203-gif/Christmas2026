@@ -190,7 +190,41 @@ body:not(.sky-motion) .scene-night::before {
 .date time span:first-child { font-size: 2.15rem; line-height: 1; letter-spacing: -.055em; }
 .weekday, .place { font-size: .88rem; }
 .place { letter-spacing: .13em; }
-.place span { color: #9b682d; }
+.place > [aria-hidden] { color: #9b682d; }
+[hidden] { display: none !important; }
+.area-panel .scene-day .scene-inner { padding-top: 0; }
+.area-tabs {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: .25rem;
+  margin: 0 0 .8rem;
+  border-bottom: 1px solid var(--line);
+}
+.area-tabs button {
+  min-width: 0;
+  min-height: 3rem;
+  padding: .65rem .2rem;
+  border: 0;
+  border-bottom: 3px solid transparent;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-size: .95rem;
+  cursor: pointer;
+}
+.area-tabs button[aria-selected="true"] {
+  border-bottom-color: var(--berry);
+  color: var(--berry);
+  font-weight: 700;
+}
+.area-tabs button:hover { background: #ffffff38; }
+.area-tabs button:focus-visible, .area-panel:focus-visible {
+  outline: 2px solid #bd7f44;
+  outline-offset: 3px;
+}
+.area-empty { min-height: 60vh; padding-block: 2rem; }
+.area-empty h2 { color: var(--berry); }
+.area-empty p { font-size: 1rem; line-height: 1.8; }
 .stop { margin-bottom: 1.1rem; }
 .photo {
   position: relative; display: block; overflow: hidden; isolation: isolate;
