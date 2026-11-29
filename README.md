@@ -1,4 +1,4 @@
-# 六本木 12月23日
+# 12月23日クリスマス
 
 公開用のHTML・CSS・JavaScriptと写真は `public/` に置いている。情報更新欄は `public/index.html` の `id="updates"`。
 
