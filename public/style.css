@@ -125,32 +125,39 @@ body.night .sky-night::after { animation: star-glimmer 6.75s ease-in-out infinit
   }
 }
 .sky-snow { position: absolute; inset: 0; opacity: 0; }
-body.snowing .sky-snow { opacity: calc(var(--night-opacity, 0) * .55); }
+body.snowing .sky-snow { opacity: calc(var(--night-opacity, 0) * .75); }
 .sky-snow span {
   position: absolute;
   top: -1rem;
-  left: var(--snow-x);
+  left: calc(var(--snow-x) + var(--snow-offset, 0%));
   width: var(--snow-size, 2px);
   height: var(--snow-size, 2px);
   border-radius: 50%;
-  background: #fff7e6;
-  animation: snow-drift var(--snow-duration, 24s) var(--snow-delay, -8s) linear infinite;
+  background: #fffaf1;
+  box-shadow: 0 0 3px #fff7e633;
+  animation: snow-drift calc(var(--snow-duration, 34s) + var(--snow-slowdown, 0s)) calc(var(--snow-delay, -8s) + var(--snow-phase, 0s)) linear infinite;
   animation-play-state: paused;
 }
-.sky-snow span:nth-child(1) { --snow-x: 4%; --snow-drift: 1.6rem; --snow-duration: 23s; --snow-delay: -12s; }
-.sky-snow span:nth-child(2) { --snow-x: 17%; --snow-drift: -1.2rem; --snow-duration: 29s; --snow-delay: -4s; --snow-size: 3px; }
-.sky-snow span:nth-child(3) { --snow-x: 31%; --snow-drift: 2rem; --snow-duration: 26s; --snow-delay: -20s; }
-.sky-snow span:nth-child(4) { --snow-x: 45%; --snow-drift: -1.8rem; --snow-duration: 32s; --snow-delay: -16s; }
-.sky-snow span:nth-child(5) { --snow-x: 59%; --snow-drift: 1.4rem; --snow-duration: 28s; --snow-delay: -6s; --snow-size: 3px; }
-.sky-snow span:nth-child(6) { --snow-x: 73%; --snow-drift: -1.6rem; --snow-duration: 25s; --snow-delay: -18s; }
-.sky-snow span:nth-child(7) { --snow-x: 86%; --snow-drift: 1.2rem; --snow-duration: 31s; --snow-delay: -10s; --snow-size: 3px; }
-.sky-snow span:nth-child(8) { --snow-x: 96%; --snow-drift: -2rem; --snow-duration: 27s; --snow-delay: -23s; }
+/* Six depths of small flakes, with staggered positions and continuous snowfall. */
+.sky-snow span:nth-child(8n + 1) { --snow-x: 1%; --snow-drift: .45rem; --snow-duration: 34s; --snow-delay: -12s; }
+.sky-snow span:nth-child(8n + 2) { --snow-x: 13%; --snow-drift: -.35rem; --snow-duration: 39s; --snow-delay: -31s; }
+.sky-snow span:nth-child(8n + 3) { --snow-x: 26%; --snow-drift: .6rem; --snow-duration: 36s; --snow-delay: -5s; }
+.sky-snow span:nth-child(8n + 4) { --snow-x: 38%; --snow-drift: -.5rem; --snow-duration: 42s; --snow-delay: -23s; }
+.sky-snow span:nth-child(8n + 5) { --snow-x: 51%; --snow-drift: .3rem; --snow-duration: 38s; --snow-delay: -16s; }
+.sky-snow span:nth-child(8n + 6) { --snow-x: 63%; --snow-drift: -.6rem; --snow-duration: 35s; --snow-delay: -29s; }
+.sky-snow span:nth-child(8n + 7) { --snow-x: 76%; --snow-drift: .5rem; --snow-duration: 41s; --snow-delay: -8s; }
+.sky-snow span:nth-child(8n + 8) { --snow-x: 88%; --snow-drift: -.4rem; --snow-duration: 37s; --snow-delay: -21s; }
+.sky-snow span:nth-child(n + 9) { --snow-offset: 2%; --snow-slowdown: 7s; --snow-phase: -7s; --snow-size: 1.5px; --snow-opacity: .45; }
+.sky-snow span:nth-child(n + 17) { --snow-offset: 4%; --snow-slowdown: 14s; --snow-phase: -19s; --snow-size: 2px; --snow-opacity: .65; }
+.sky-snow span:nth-child(n + 25) { --snow-offset: 6%; --snow-slowdown: 3s; --snow-phase: -11s; --snow-size: 3px; --snow-opacity: .85; }
+.sky-snow span:nth-child(n + 33) { --snow-offset: 8%; --snow-slowdown: 9s; --snow-phase: -30s; --snow-size: 2px; --snow-opacity: .6; }
+.sky-snow span:nth-child(n + 41) { --snow-offset: 10%; --snow-slowdown: 4s; --snow-phase: -17s; --snow-size: 2.5px; --snow-opacity: .75; }
 body.snowing .sky-snow span { animation-play-state: running; }
 body.sky-paused .sky-night::after,
 body.sky-paused .sky-snow span { animation-play-state: paused; }
 @keyframes snow-drift {
   0% { opacity: 0; transform: translate3d(0, 0, 0); }
-  15%, 85% { opacity: .65; }
+  5%, 95% { opacity: var(--snow-opacity, .7); }
   100% { opacity: 0; transform: translate3d(var(--snow-drift), calc(100vh + 2rem), 0); }
 }
 .sky-motion > .sky { display: block; }
@@ -296,52 +303,53 @@ h2 {
 }
 .strawberry-photos {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: .5rem;
-  padding-inline: .8rem;
+  grid-template-columns: minmax(0, 1fr);
+  gap: .65rem;
+  padding-inline: 1rem;
 }
 .strawberry-photos figure {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  align-items: center;
   min-width: 0;
   margin: 0;
   overflow: hidden;
-  border-radius: .48rem;
-  background: #f8eae8;
+  border: 1px solid #e8cdd0;
+  border-radius: .6rem;
+  background: #fffcfa;
 }
 .strawberry-photos a {
   display: block;
+  min-width: 0;
+  overflow: hidden;
 }
 .strawberry-photos a:focus-visible { outline-offset: -3px; }
 .strawberry-photos img {
   display: block;
   width: 100%;
   height: auto;
+  aspect-ratio: 480 / 416;
+  object-fit: cover;
 }
 .strawberry-photos figcaption {
-  padding: .35rem .3rem .5rem;
+  min-width: 0;
+  padding: .75rem;
   color: var(--berry);
-  text-align: center;
-  font-size: .8rem;
+  font-size: .875rem;
   font-weight: 600;
-}
-.strawberry-photos figure:last-child {
-  grid-column: 1 / -1;
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  align-items: center;
-}
-.strawberry-photos figure:last-child img {
-  aspect-ratio: 1.55;
-  object-fit: cover;
+  line-height: 1.65;
+  overflow-wrap: anywhere;
 }
 @media (min-width: 38rem) {
   .strawberry-photos { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  .strawberry-photos figure:last-child { grid-column: auto; display: block; }
-  .strawberry-photos figure:last-child img { aspect-ratio: auto; }
+  .strawberry-photos figure { display: flex; flex-direction: column; }
+  .strawberry-photos a { width: 100%; }
+  .strawberry-photos figcaption { padding: .7rem .45rem; text-align: center; }
 }
 .strawberry-copy { padding: .85rem 1rem; }
 .strawberry-copy h3 { margin: .16rem 0 .35rem; font: 700 1.24rem/1.25 var(--serif); }
-.strawberry-copy p { margin: .28rem 0; font-size: .9rem; line-height: 1.55; }
-.strawberry-copy .strawberry-place { color: var(--berry); font-size: .8rem; }
+.strawberry-copy p { margin: .28rem 0; font-size: 1rem; line-height: 1.75; }
+.strawberry-copy .strawberry-place { color: var(--berry); font-size: .875rem; }
 .strawberry-copy .actions a:first-child { padding-left: 0; }
 .strawberry-options { margin-top: .6rem; }
 .strawberry-options a {
