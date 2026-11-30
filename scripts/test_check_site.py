@@ -143,6 +143,16 @@ class SiteValidationTests(unittest.TestCase):
         self.rejects('content/jingugaien.html', lambda s: s.replace('class="walk-map"', 'class="map-typo"', 1),
                      'one independent walk-map')
 
+    def test_walk_map_before_skate(self):
+        self.rejects('content/jingugaien.html', lambda s: re.sub(
+            r'(    <section class="walk-map".*?^    </section>\r?\n)(.*?^    </article>\r?\n)',
+            r'\2\1', s, count=1, flags=re.S | re.M), 'between meeting and skate')
+
+    def test_walk_map_initially_closed(self):
+        self.rejects('content/jingugaien.html', lambda s: s.replace(
+            '<details class="walk-map-disclosure">', '<details class="walk-map-disclosure" open>', 1),
+            'Walking map must be collapsed by default')
+
     def test_store_action_order(self):
         self.rejects('content/jingugaien.html', lambda s: s.replace('data-store-action="menu"', 'data-store-action="info"', 1),
                      'Store actions require info, menu, booking and photos')
@@ -150,6 +160,23 @@ class SiteValidationTests(unittest.TestCase):
     def test_footer_is_sources_only(self):
         self.rejects('content/jingugaien.html', lambda s: s.replace('<footer data-publication>', '<footer data-publication><p>custom notice</p>', 1),
                      'Footer contains only the area source list')
+
+    def test_map_shop_unknown_place(self):
+        self.rejects('content/roppongi.html', lambda s: s.replace('data-map-place="midtown"', 'data-map-place="nowhere"', 1),
+                     'data-map-place is not defined in walk-maps.js')
+
+    def test_map_shop_without_position(self):
+        self.rejects('content/roppongi.html', lambda s: s.replace('data-map-lat="35.66280"', 'data-map-lat=""', 1),
+                     'Map shop requires data-map-place or data-map-lat/lng')
+
+    def test_update_entry_without_date(self):
+        self.rejects('index.html', lambda s: re.sub(r'<li><time datetime="[^"]*">[^<]*</time>', '<li>', s, count=1),
+                     'Update entry must start with')
+
+    def test_update_entries_out_of_order(self):
+        self.rejects('index.html', lambda s: s.replace('<time datetime="2026-11-29">', '<time datetime="2026-11-30">', 1)
+                     .replace('<time datetime="2026-11-30">', '<time datetime="2026-11-29">', 1),
+                     'newest first')
 
     def test_invalid_update_date(self):
         self.rejects('index.html', lambda s: s.replace('data-site-updated datetime="2026-11-30"', 'data-site-updated datetime="2026-02-30"'),

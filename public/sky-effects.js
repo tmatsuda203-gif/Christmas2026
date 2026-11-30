@@ -1,4 +1,4 @@
-function initializeSkyEffects(sky, reducedMotion, preferences) {
+function initializeSkyEffects(sky, reducedMotion) {
   const shootingStar = sky.querySelector('.shooting-star');
   const santaSleigh = sky.querySelector('.santa-sleigh');
   const santaDust = sky.querySelector('.santa-dust');
@@ -63,7 +63,7 @@ function initializeSkyEffects(sky, reducedMotion, preferences) {
   }
 
   function syncSkyEffects() {
-    const paused = reducedMotion.matches || document.hidden || preferences?.isEnabled() === false;
+    const paused = reducedMotion.matches || document.hidden;
     document.body.classList.toggle('sky-paused', paused);
     // Keep the same one-in-three snow choice for this page view.
     if (!paused && starryNight && snowSelected === null) snowSelected = Math.random() < 1 / 3;
@@ -111,7 +111,6 @@ function initializeSkyEffects(sky, reducedMotion, preferences) {
 
   document.addEventListener('visibilitychange', syncSkyEffects);
   reducedMotion.addEventListener('change', syncSkyEffects);
-  preferences?.subscribe(syncSkyEffects);
   shootingStar?.addEventListener('animationend', () => shootingStar.classList.remove('is-shooting'));
   santaSleigh?.addEventListener('animationend', () => santaSleigh.classList.remove('is-flying'));
   return night => {

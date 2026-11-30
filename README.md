@@ -17,10 +17,10 @@
 | 全エリア共通のカフェカード・写真のレイアウト | `public/cafes.css` |
 | 全エリア共通のイルミネーション・イベント写真 | `public/illuminations.css` |
 | 散歩コース・店舗リンクの表示 | `public/routes.css` |
-| エリア別のデフォルメ地図 | `public/media/route-エリア名.svg` |
-| 全エリア共通の掲載説明・更新日の連動 | `public/publication.js` |
+| 散歩マップの設定（範囲・道路・敷地・名所・ルート・時間カード） | `public/walk-maps.js` |
+| 散歩マップの描画・お店の自動配置 | `public/walk-map.js` || 全エリア共通の掲載説明・更新日の連動 | `public/publication.js` |
 | ボタン・リンク・開閉・写真選択の共通スタイル | `public/controls.css` |
-| 右下の操作パネル・演出設定の保存 | `public/page-tools.js` |
+| 右下の操作パネル | `public/page-tools.js` |
 | 操作パネルの配置・スマホ表示 | `public/page-tools.css` |
 | エリアタブ・URLハッシュ・キーボード操作 | `public/area-tabs.js` |
 | スケート・イベント写真の切り替え・サムネイル | `public/galleries.js` |
@@ -36,7 +36,7 @@
 
 エリアを追加するときは `public/content/` に本文を作り、`index.html` の対応する `.area-panel` に `data-content="content/ファイル名.html"` と `aria-busy="true"` を付ける。本文を並列で読み込んでから、タブ・写真・空の演出を初期化する。あるエリアの取得に失敗しても、他のエリアは表示できる。
 
-JavaScriptは通常の `defer` スクリプトとして読み込む。`app.js` が本文の取得後に評価・背景・写真・タブを初期化し、タブや写真レイアウトの変更時に背景の再計算を依頼する。各機能の状態やタイマーは、その機能のファイル内で管理する。
+JavaScriptは通常の `defer` スクリプトとして読み込む。`app.js` が本文の取得後に評価・散歩マップ・背景・写真・タブを初期化し、タブや写真レイアウトの変更時に背景の再計算を依頼する。各機能の状態やタイマーは、その機能のファイル内で管理する。
 
 ## エリア本文の共通構造
 
@@ -47,7 +47,7 @@ JavaScriptは通常の `defer` スクリプトとして読み込む。`app.js` �
 | 区分 | 必須の構造・順序 | 内容がある場合だけ追加するもの |
 | --- | --- | --- |
 | 全体 | `div.scene.scene-day` → `div.scene.scene-sunset` → `div.scene.scene-night`。各直下に `div.scene-inner` を1つ | 検討中のエリアは本文のみでよい |
-| 昼 | `article.stop.day-stop` 内の `section.photo.meeting` と `nav.actions` → 次の `article.stop.day-stop` 内の `section.skate-gallery` → `section.walk-map` | 地図の前に、移動の時刻案内を `article.stop.day-stop` 内の `header.stop-header`・`p.stop-note`・`nav.actions` で追加可 |
+| 昼 | `article.stop.day-stop` 内の `section.photo.meeting` と `nav.actions` → `section.walk-map` → 次の `article.stop.day-stop` 内の `section.skate-gallery` | スケートの後に、移動の時刻案内を `article.stop.day-stop` 内の `header.stop-header`・`p.stop-note`・`nav.actions` で追加可 |
 | スケート | `section.skate-rating` → `details.skate-layout` → `div.gallery-stage` → `div.gallery-thumbnails` → `nav.actions` | 写真と操作リンクの間の `p.stop-note` |
 | 夕方 | `section.cafe-section` → `article.stop.night-stop[data-stage="lights"]`。イルミ欄内にイベント単位の `section.light-gallery` | 複数イベントは同じギャラリーを追加。食後の候補にはその旨を明記 |
 | カフェ | `header.stop-header`（時刻・h2）→ 店ごとの `article.cafe-card`（下記の共通構造） | 補足の `aside.cafe-card` |
@@ -81,7 +81,31 @@ HTMLのインデントは2スペース。カフェ写真は `figure`・`a`・`im
 
 ### 散歩コースと店舗リンク
 
-散歩コースは全エリアで独立した `section.walk-map` とし、昼の予定の最後に1つ置く。中はh2 → `div.route-overview`（SVG地図のfigureと `nav.route-stops`）→ 会場間の徒歩ルート → `details.route-destinations`（カフェ・ディナー別の店舗への徒歩ルート）の順にする。地図は `public/media/route-エリア名.svg` に分け、位置関係の概略・縮尺不同であることを明記する。地図の番号と予定リンクの番号を対応させ、実線を基本の移動、破線を寄り道や別候補に使う。
+散歩コースは全エリアで独立した `section.walk-map` とし、集合案内の後、リンク評価を含むスケート欄の直前に1つ置く。中は `details.walk-map-disclosure` で囲み、`open` を付けず初期状態では閉じる。`summary > h2` → `div.route-overview > figure`（空）→ 会場間の徒歩ルート → `details.route-destinations`（カフェ・ディナー別の店舗への徒歩ルート）の順にする。実線を基本の移動、点線を寄り道や別候補に使う。
+
+地図は画像ファイルを作らず、エリアごとに `public/walk-maps.js` へ設定を書く。`walk-map.js` が本文の読み込み後に地図を描き、空の `figure` に入れる。地図に時間のカード・番号・凡例が入るため、番号付きの予定リストやfigcaptionは置かない。設定のキーは `section.walk-map` のIDから `-route` を除いた名前（例：`roppongi-route` → `roppongi`）。座標はすべて `[緯度, 経度]`。
+
+| 設定 | 内容 |
+| --- | --- |
+| `bounds` | 必ず表示する範囲 `[[南, 西], [北, 東]]`。地図はこの範囲を `size` の枠に収める |
+| `places` | 建物などの名前付き地点。同じ建物の店はここを共有し、ルートからも名前で参照できる |
+| `areas` | 会場の敷地（`venue`）・公園（`park`）の外形。公園は `label` を付けると名前を表示 |
+| `roads` | 道路の折れ線と名前。`lights` でイルミの電飾、`expressway` で首都高の破線。`kind: 'rail'` で鉄道、`kind: 'river'` で川（`width` で太さ） |
+| `landmarks` | 駅・高い建物・東京タワー。範囲外の目印は方角の端に「〜方面」として表示 |
+| `spots` | スケート・イルミ・ツリー・マーケット等の、お店以外の立ち寄り先 |
+| `stops`・`routes`・`walkTime` | 番号の丸、実線・点線のルート、所要時間のラベル |
+| `cards`・`legend` | 時間のカードと凡例。地図の空いている所に `x`・`y`（地図の単位、幅は `size`）で置く |
+
+**お店は地図の設定に書かず、カフェ・ディナーのカードに属性を付ける。** カードを足せば地図にも出る。
+
+| 属性 | 内容 |
+| --- | --- |
+| `data-map-kind` | `cafe` または `dinner`（必須） |
+| `data-map-place` | `walk-maps.js` の `places` のキー。同じ建物の店は同じキーにし、3店以上は「カフェ4店」のように1つの印にまとめる |
+| `data-map-lat`・`data-map-lng` | 単独の店の座標。Googleマップで店を右クリックすると先頭に出る数値（緯度, 経度）を写す |
+| `data-map-label` | 地図に出す短い名前（省略時は店名の見出し） |
+
+ラベルは印・カード・他のラベルと重ならない向きに自動で置く。道路や敷地の形はOpenStreetMapのデータを簡略化したもので、エリアの `ul.credits-sources` に `© OpenStreetMap contributors`（ODbL）の出典リンクを必ず残す。新しいエリアの道路・敷地は、OpenStreetMap（Overpass API・Nominatim）で取得した座標を10m程度に間引いて書く。
 
 各店舗の移動リンクは地図の項目に集約し、店舗カードへ混在させない。カフェとディナーの実店舗カードは `nav.actions.store-actions` に次の4項目を同じ順序で置く。
 
@@ -121,13 +145,13 @@ HTMLのインデントは2スペース。カフェ写真は `figure`・`a`・`im
 
 夜の演出はページ表示ごとに抽選する。雪は1/3、その雪が選ばれた場合にサンタのそりをさらに1/10で抽選（全体では1/30）。流れ星は夜の背景で10秒後、そりは雪が降る夜の背景で15秒後に7秒かけて横切り、それぞれ一度だけ表示する。昼の背景や非表示タブへ移ると待機・表示を中止し、未表示なら夜へ戻ってから待ち直す。動きを減らす設定では演出を表示しない。そりのシルエットは `public/media/santa-sleigh.svg`。飛行中はそりの後ろから金粉をまき、粒はその場に残って1.6〜3.4秒で消える。
 
-最新情報は `index.html` の `.updates-list` に新しい順で追加する。各項目はエリア名の `.updates-area` と本文の `p` で構成する。初期状態は閉じ、開くと最新3件を表示して4件目以降を欄内でスクロールする。件数と表示範囲は `updates.js` が自動計算するため、件数ごとの高さ指定は不要。内容を更新したら `time[data-site-updated]` の `datetime` を変更する。
+最新情報は `index.html` の `.updates-list` に新しい順で追加する。各項目は日付の `time`（`datetime="YYYY-MM-DD"`、表示は `MM/DD`）→ エリア名の `.updates-area` → 本文の `p` の順で構成する（例：`<li><time datetime="2026-11-30">11/30</time><span class="updates-area">全エリア</span><p>…</p></li>`）。日付はその内容を掲載した日で、`data-site-updated` より後の日付にはしない。初期状態は閉じ、開くと最新3件を表示して4件目以降を欄内でスクロールする。件数と表示範囲は `updates.js` が自動計算するため、件数ごとの高さ指定は不要。内容を更新したら `time[data-site-updated]` の `datetime` を変更する。
 
 操作部品の色・余白・状態表示は `controls.css` にまとめる。ボタン相当の操作領域は高さ・幅ともに最小44px相当、操作テキストは14px相当以上。夜背景と明るいカードで配色を切り替え、選択中・ホバー・押下中・キーボードフォーカスを区別する。文章中の出典リンクは下線付きのテキストリンクとして扱う。
 
 右下の操作パネルは初期状態で閉じ、本文の読み込み後に表示する。エリアの選択肢は既存のタブから生成し、`area-tabs.js` が返す選択関数で切り替える。予定への移動先は表示中のエリアの `data-stage` と `.dinner-stop` から取得するため、未作成の項目は操作不可になる。Escape・閉じる操作では起動ボタンへ、予定への移動では移動先へフォーカスを戻す。外側のクリックやパネル外へのフォーカス移動でも閉じる。
 
-演出設定は `page-tools.js` の `initializeEffectsPreference()` で一元管理し、`christmas2026.effects` というlocalStorageキーにオン・オフだけを保存する。保存不可でもそのページでは操作できる。端末の動きを減らす設定を優先し、演出オフでは雪・流れ星・そり・星の点滅を停止する。昼夕夜の色の切り替えと、ページ表示ごとの抽選結果・一度限りの表示状態は維持する。URLコピーが使えない場合は、選択済みのURL入力欄を表示する。
+演出のオン・オフ操作と保存設定は設けず、端末の「動きを減らす」設定に従う。URLコピーが使えない場合は、選択済みのURL入力欄を表示する。
 
 ## 手元で見る
 

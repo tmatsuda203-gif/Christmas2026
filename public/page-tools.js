@@ -1,41 +1,10 @@
-function initializeEffectsPreference() {
-  const storageKey = 'christmas2026.effects';
-  const listeners = new Set();
-  let enabled = true;
-  try { enabled = window.localStorage.getItem(storageKey) !== 'off'; } catch {}
-
-  function apply() {
-    document.body.classList.toggle('effects-disabled', !enabled);
-    listeners.forEach(listener => listener());
-  }
-
-  apply();
-  window.addEventListener('storage', event => {
-    if (event.key !== storageKey && event.key !== null) return;
-    try { enabled = window.localStorage.getItem(storageKey) !== 'off'; } catch { return; }
-    apply();
-  });
-  return {
-    isEnabled: () => enabled,
-    setEnabled(value) {
-      enabled = Boolean(value);
-      try { window.localStorage.setItem(storageKey, enabled ? 'on' : 'off'); } catch {}
-      apply();
-    },
-    subscribe(listener) { listeners.add(listener); }
-  };
-}
-
-function initializePageTools(selectArea, effects) {
+function initializePageTools(selectArea) {
   const tools = document.querySelector('.page-tools');
   if (!tools) return () => {};
   const toggle = tools.querySelector('[data-tools-toggle]');
   const panel = tools.querySelector('[data-tools-panel]');
   const areaSelect = tools.querySelector('[data-tools-area]');
   const jumps = [...tools.querySelectorAll('[data-tools-jump]')];
-  const motion = tools.querySelector('[data-tools-effects]');
-  const motionState = tools.querySelector('[data-effects-state]');
-  const motionHelp = tools.querySelector('[data-effects-help]');
   const status = tools.querySelector('[role="status"]');
   const copy = tools.querySelector('[data-tools-copy]');
   const fallback = tools.querySelector('[data-tools-url-fallback]');
@@ -91,16 +60,6 @@ function initializePageTools(selectArea, effects) {
     status.textContent = '';
   }
 
-  function refreshMotion() {
-    const enabled = effects.isEnabled() && !reducedMotion.matches;
-    motion.setAttribute('aria-pressed', String(enabled));
-    motionState.textContent = enabled ? 'オン' : 'オフ';
-    motion.disabled = reducedMotion.matches;
-    motionHelp.textContent = reducedMotion.matches
-      ? '端末の「動きを減らす」設定に合わせて停止中です。'
-      : '設定はこのブラウザーに保存されます。';
-  }
-
   toggle.addEventListener('click', () => setOpen(panel.hidden));
   tools.querySelector('[data-tools-close]').addEventListener('click', () => setOpen(false, true));
   tools.addEventListener('keydown', event => {
@@ -125,9 +84,6 @@ function initializePageTools(selectArea, effects) {
   tools.querySelector('[data-tools-top]').addEventListener('click', () => {
     navigate(document.querySelector('.date'));
   });
-  motion.addEventListener('click', () => effects.setEnabled(!effects.isEnabled()));
-  effects.subscribe(refreshMotion);
-  reducedMotion.addEventListener('change', refreshMotion);
   copy.addEventListener('click', async () => {
     if (copying) return;
     copying = true;
@@ -148,7 +104,6 @@ function initializePageTools(selectArea, effects) {
     }
   });
   refresh();
-  refreshMotion();
   tools.hidden = false;
   document.body.classList.add('has-page-tools');
   return refresh;

@@ -89,9 +89,17 @@ def check_area_structure(panel, report):
             return
         inners.append(scene.children[0])
     day, sunset, night = inners
-    maps = [n for n in day.children if matches(n, 'section', 'walk-map')]
-    if len(maps) != 1 or day.children[-1] is not maps[0]:
-        report(day, 'Day scene requires one independent walk-map after the stops')
+    maps = [n for n in day.walk() if matches(n, 'section', 'walk-map')]
+    if len(maps) != 1 or len(day.children) < 3 or day.children[1] is not maps[0]:
+        report(day, 'Day scene requires one independent walk-map between meeting and skate')
+    for route in maps:
+        if expect_children(route, (('details', 'walk-map-disclosure'),), report,
+                           'Walking map requires one shared disclosure'):
+            disclosure = route.children[0]
+            if 'open' in disclosure.attrs:
+                report(disclosure, 'Walking map must be collapsed by default')
+            if not disclosure.children or disclosure.children[0].tag != 'summary':
+                report(disclosure, 'Walking map disclosure requires summary first')
     day_stops = [n for n in day.children if not matches(n, 'section', 'walk-map')]
     if len(day_stops) < 2 or any(not matches(n, 'article', 'day-stop') or not n.has_class('stop')
                                for n in day_stops):
@@ -164,12 +172,28 @@ def check(public_dir):
 
     page = read('index.html')
     updated = [n for n in page.walk() if 'data-site-updated' in n.attrs]
+    site_updated = None
     try:
         if len(updated) != 1:
             raise ValueError()
-        date.fromisoformat(updated[0].attrs.get('datetime', ''))
+        site_updated = date.fromisoformat(updated[0].attrs.get('datetime', ''))
     except ValueError:
         report(page, 'Use one valid data-site-updated date as the publication date source')
+    # Each update entry starts with its own date, newest first, never after the site update date.
+    previous = None
+    for item in [n for list_ in page.walk() if list_.has_class('updates-list') for n in list_.children]:
+        try:
+            if not item.children or item.children[0].tag != 'time':
+                raise ValueError()
+            day = date.fromisoformat(item.children[0].attrs.get('datetime', ''))
+        except ValueError:
+            report(item, 'Update entry must start with <time datetime="YYYY-MM-DD">')
+            continue
+        if previous and day > previous:
+            report(item, 'Update entries must be listed newest first')
+        if site_updated and day > site_updated:
+            report(item, 'Update entry is dated after data-site-updated')
+        previous = day
     panels = [n for n in page.walk() if 'data-content' in n.attrs]
     for panel in panels:
         relative = panel.attrs['data-content']
@@ -332,6 +356,26 @@ def check(public_dir):
                 report(button, 'Thumbnail must match its slide image')
             if button.attrs.get('aria-controls') != track.attrs.get('id'):
                 report(button, 'Thumbnail must control its own track')
+
+    # Shops placed on the generated walking maps (walk-map.js).
+    map_config = root / 'walk-maps.js'
+    place_keys = set(re.findall(r"['\"]?([\w-]+)['\"]?: \{ at:", map_config.read_text(encoding='utf-8'))
+                     if map_config.is_file() else ())
+    for card in [n for n in nodes if 'data-map-kind' in n.attrs]:
+        if card.attrs['data-map-kind'] not in {'cafe', 'dinner'}:
+            report(card, 'data-map-kind must be cafe or dinner')
+        place = card.attrs.get('data-map-place')
+        if place:
+            if place not in place_keys:
+                report(card, f'data-map-place is not defined in walk-maps.js: {place}')
+            continue
+        try:
+            lat = float(card.attrs.get('data-map-lat', ''))
+            lng = float(card.attrs.get('data-map-lng', ''))
+            if not (20 <= lat <= 46 and 122 <= lng <= 154):
+                raise ValueError()
+        except ValueError:
+            report(card, 'Map shop requires data-map-place or data-map-lat/lng in Japan')
 
     for rating in [n for n in nodes if n.has_class('skate-rating')]:
         rows = [n for n in rating.walk() if n.has_class('skate-rating-row')]

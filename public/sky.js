@@ -1,11 +1,11 @@
-function initializeSky(preferences) {
+function initializeSky() {
   const sky = document.querySelector('.sky');
   if (!sky || !document.body.hasAttribute('data-sky-motion')) return () => {};
   const pageRoot = document.documentElement;
   const themeColor = document.querySelector('meta[name="theme-color"]');
   const areaPanels = [...document.querySelectorAll('.area-panel')];
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
-  const setNight = initializeSkyEffects(sky, reducedMotion, preferences);
+  const setNight = initializeSkyEffects(sky, reducedMotion);
   let skyFrame = null;
   let pageBackground = '';
 
@@ -80,6 +80,9 @@ function initializeSky(preferences) {
   window.addEventListener('load', requestSkyUpdate);
   window.visualViewport?.addEventListener('resize', requestSkyUpdate);
   document.querySelector('.updates')?.addEventListener('toggle', requestSkyUpdate);
+  document.querySelectorAll('.walk-map-disclosure').forEach(disclosure => {
+    disclosure.addEventListener('toggle', requestSkyUpdate);
+  });
   reducedMotion.addEventListener('change', requestSkyUpdate);
   updateSky();
 

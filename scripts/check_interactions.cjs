@@ -270,8 +270,14 @@ function checkSky() {
     stage.scrollY = () => env.window.scrollY; panel.append(stage);
   }
   env.document.body.append(panel);
+  const routeDisclosure = element('details', 'walk-map-disclosure'); panel.append(routeDisclosure);
   env.load(['sky-effects.js', 'sky.js']); const update = env.context.initializeSky();
   assert.equal(sky.style.values['--night-opacity'], 0);
+  env.window.scrollY = 400;
+  panel.querySelector('[data-stage="skate"]').top = -2000;
+  routeDisclosure.emit('toggle'); env.flush();
+  assert.notEqual(sky.style.values['--sunset-opacity'], 0, 'Map disclosure refreshes sky for the changed layout');
+  panel.querySelector('[data-stage="skate"]').top = 400;
   env.window.scrollY = 2200; update(); env.flush();
   assert.equal(sky.style.values['--night-opacity'], 1);
   assert.equal(env.document.body.classList.contains('night'), true);
@@ -282,14 +288,7 @@ function checkSky() {
 
 async function checkPageTools() {
   const env = environment();
-  const saved = new Map([['christmas2026.effects', 'off']]);
-  env.window.localStorage = { getItem: key => saved.get(key) ?? null, setItem: (key, value) => saved.set(key, value) };
-  env.load(['page-tools.js', 'sky-effects.js', 'area-tabs.js']);
-  const preference = env.context.initializeEffectsPreference();
-  const sky = addSky(env);
-  env.context.initializeSkyEffects(sky, env.media, preference)(true);
-  assert.equal(env.document.body.classList.contains('effects-disabled'), true);
-  assert.equal(env.timers.size, 0, 'Saved off preference prevents animation timers');
+  env.load(['page-tools.js', 'area-tabs.js']);
 
   const tools = element('aside', 'page-tools'); tools.hidden = true;
   const add = (parent, tag, attr, value = '') => {
@@ -299,9 +298,6 @@ async function checkPageTools() {
   const select = add(panel, 'select', 'data-tools-area');
   const close = add(panel, 'button', 'data-tools-close');
   const jumps = ['skate', 'cafe', 'lights', 'dinner', 'route'].map(name => add(panel, 'button', 'data-tools-jump', name));
-  const motion = add(panel, 'button', 'data-tools-effects');
-  const state = add(motion, 'span', 'data-effects-state');
-  add(panel, 'p', 'data-effects-help');
   add(panel, 'p', 'role', 'status');
   const copy = add(panel, 'button', 'data-tools-copy');
   const fallback = add(panel, 'div', 'data-tools-url-fallback');
@@ -323,7 +319,7 @@ async function checkPageTools() {
   const routeMap = element('section', 'walk-map'); areas[0].append(routeMap);
   let refresh = () => {};
   const selectArea = env.context.initializeAreaTabs(() => refresh());
-  refresh = env.context.initializePageTools(selectArea, preference);
+  refresh = env.context.initializePageTools(selectArea);
   assert.equal(tools.hidden, false);
   assert.equal(panel.hidden, true);
   assert.equal(select.children.length, 2, 'Options come from the existing tabs');
@@ -352,26 +348,6 @@ async function checkPageTools() {
   assert.equal(panel.hidden, true);
   toggle.emit('click'); top.emit('click'); assert.equal(date.scrolledIntoView, true);
 
-  toggle.emit('click'); motion.emit('click');
-  assert.equal(saved.get('christmas2026.effects'), 'on');
-  assert.equal(motion.getAttribute('aria-pressed'), 'true');
-  assert.equal(state.textContent, 'オン');
-  assert.equal(env.timers.size, 2, 'Enabling effects starts the night timers');
-  motion.emit('click');
-  assert.equal(env.timers.size, 0, 'Disabling effects cancels pending timers');
-  assert.equal(env.document.body.classList.contains('snowing'), false);
-  preference.setEnabled(true);
-  env.advance(15000);
-  assert.equal(sky.querySelector('.santa-sleigh').classList.contains('is-flying'), true);
-  preference.setEnabled(false);
-  assert.equal(sky.querySelector('.santa-sleigh').classList.contains('is-flying'), false);
-  preference.setEnabled(true);
-  assert.equal(env.timers.size, 0, 'Toggling effects does not replay completed one-off effects');
-  env.media.matches = true; env.media.emit('change');
-  assert.equal(motion.disabled, true);
-  assert.equal(state.textContent, 'オフ');
-  assert.equal(env.document.body.classList.contains('snowing'), false);
-
   let copied;
   env.window.navigator = { clipboard: { async writeText(value) { copied = value; } } };
   await copy.emit('click');
@@ -382,10 +358,6 @@ async function checkPageTools() {
   assert.equal(url.selected, true);
   assert.equal(env.document.activeElement, url);
 
-  Object.defineProperty(env.window, 'localStorage', { get() { throw new Error('Storage unavailable'); } });
-  const privatePreference = env.context.initializeEffectsPreference();
-  privatePreference.setEnabled(false);
-  assert.equal(privatePreference.isEnabled(), false, 'Storage failures do not disable the controls');
 }
 
 function checkInitialization() {
@@ -396,10 +368,10 @@ function checkInitialization() {
   const context = {
     initializeUpdates() { calls.push('updates'); },
     initializeKeyboardFocus() { calls.push('focus'); },
-    initializeEffectsPreference() { calls.push('preference'); return {}; },
     loadAreaPanels() { calls.push('load'); return { then(callback) { ready = callback; } }; },
     initializePublicationNotes() { calls.push('publication'); },
     initializeRatings() { calls.push('ratings'); },
+    initializeWalkMaps() { calls.push('maps'); },
     initializeSky() { calls.push('sky'); return () => calls.push('refresh-sky'); },
     initializeGalleries(callback) {
       calls.push('galleries'); onLayoutChange = callback;
@@ -409,9 +381,9 @@ function checkInitialization() {
     initializePageTools() { calls.push('tools'); return () => calls.push('refresh-tools'); }
   };
   new vm.Script(fs.readFileSync(path.join(publicDir, 'app.js'), 'utf8')).runInNewContext(context);
-  assert.deepEqual(calls, ['updates', 'focus', 'preference', 'load']);
+  assert.deepEqual(calls, ['updates', 'focus', 'load']);
   ready();
-  assert.deepEqual(calls, ['updates', 'focus', 'preference', 'load', 'publication', 'ratings', 'sky', 'galleries', 'tabs', 'tools']);
+  assert.deepEqual(calls, ['updates', 'focus', 'load', 'publication', 'ratings', 'maps', 'sky', 'galleries', 'tabs', 'tools']);
   onTabChange();
   assert.deepEqual(calls.slice(-3), ['refresh-sky', 'refresh-galleries', 'refresh-tools']);
   onLayoutChange();
@@ -452,5 +424,5 @@ checkEffects();
 checkSky();
 checkInitialization();
 checkPublication();
-checkPageTools().then(() => console.log('PASS: JS syntax, ratings, tabs/hash/keyboard, galleries, sky/effects, route navigation, publication dates, preferences and startup order'))
+checkPageTools().then(() => console.log('PASS: JS syntax, ratings, tabs/hash/keyboard, galleries, sky/effects, route navigation, publication dates and startup order'))
   .catch(error => { console.error(error); throw error; });
