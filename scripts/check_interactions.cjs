@@ -297,6 +297,7 @@ async function checkPageTools() {
     const node = new Element(tag, { [attr]: value }); parent.append(node); return node;
   };
   const panel = add(tools, 'section', 'data-tools-panel'); panel.hidden = true;
+  const title = add(panel, 'h2', 'tabindex', '-1');
   const select = add(panel, 'select', 'data-tools-area');
   const close = add(panel, 'button', 'data-tools-close');
   const jumps = ['skate', 'cafe', 'lights', 'dinner', 'route'].map(name => add(panel, 'button', 'data-tools-jump', name));
@@ -327,7 +328,8 @@ async function checkPageTools() {
   assert.equal(select.children.length, 2, 'Options come from the existing tabs');
   toggle.emit('click');
   assert.equal(toggle.getAttribute('aria-expanded'), 'true');
-  assert.equal(env.document.activeElement, select);
+  assert.equal(env.document.activeElement, title, 'Opening focuses the panel title instead of the area selector');
+  assert.equal(label.textContent, 'complete', 'Opening leaves the active area unchanged');
   select.value = 'pending'; select.emit('change');
   assert.equal(label.textContent, 'pending');
   assert.equal(env.window.location.hash, '#pending');

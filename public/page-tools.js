@@ -3,6 +3,7 @@ function initializePageTools(selectArea) {
   if (!tools) return () => {};
   const toggle = tools.querySelector('[data-tools-toggle]');
   const panel = tools.querySelector('[data-tools-panel]');
+  const title = panel.querySelector('h2');
   const areaSelect = tools.querySelector('[data-tools-area]');
   const jumps = [...tools.querySelectorAll('[data-tools-jump]')];
   const status = tools.querySelector('[role="status"]');
@@ -34,7 +35,7 @@ function initializePageTools(selectArea) {
     toggle.setAttribute('aria-expanded', String(open));
     if (open) {
       refresh();
-      areaSelect.focus({ preventScroll: true });
+      title.focus({ preventScroll: true });
     } else if (restoreFocus) toggle.focus({ preventScroll: true });
   }
 
