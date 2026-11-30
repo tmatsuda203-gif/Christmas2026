@@ -1,5 +1,6 @@
 // Serves public/ and stores the shared checklist in KV (binding CHECKS).
 // Each check is its own key, so two people ticking different items never overwrite each other.
+// Cloudflare Pages does not run this file: functions/api/checks.js calls handleChecks instead.
 const CHECK_ID = /^[a-z0-9-]{1,64}$/;
 const MAX_IDS = 50;
 const KEY_PREFIX = 'check:';
@@ -12,7 +13,8 @@ export default {
   }
 };
 
-async function handleChecks(request, env, url) {
+export async function handleChecks(request, env, url) {
+  if (!env.CHECKS) return json({ error: 'KV binding CHECKS is not configured' }, 503);
   if (request.method === 'GET') {
     const ids = (url.searchParams.get('ids') || '').split(',').filter(Boolean);
     if (ids.length > MAX_IDS || !ids.every(id => CHECK_ID.test(id))) {
