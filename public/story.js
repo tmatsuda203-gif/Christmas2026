@@ -3,6 +3,8 @@ function initializeStory() {
   const shootingStar = sky.querySelector('.shooting-star');
   const santaSleigh = sky.querySelector('.santa-sleigh');
   const santaDust = sky.querySelector('.santa-dust');
+  const pageRoot = document.documentElement;
+  const themeColor = document.querySelector('meta[name="theme-color"]');
   const skateGalleries = [...document.querySelectorAll('.skate-gallery')].map(gallery => ({
     gallery,
     layout: gallery.querySelector('.skate-layout'),
@@ -23,6 +25,24 @@ function initializeStory() {
   let santaPlayed = false;
   let santaTimer = null;
   let santaDustFrame = null;
+  let pageBackground = '';
+
+  function syncPageBackground(sunset, night) {
+    // Safari can expose the document canvas around its collapsing toolbar.
+    const day = [200, 222, 238];
+    const dusk = [191, 199, 227];
+    const dark = [12, 21, 41];
+    const channels = day.map((channel, index) => {
+      const evening = channel + (dusk[index] - channel) * sunset;
+      return Math.round(evening + (dark[index] - evening) * night);
+    });
+    const color = `#${channels.map(channel => channel.toString(16).padStart(2, '0')).join('')}`;
+    if (color === pageBackground) return;
+    pageBackground = color;
+    pageRoot.style.setProperty('--page-bg', color);
+    pageRoot.style.colorScheme = night >= .49 ? 'dark' : 'light';
+    if (themeColor) themeColor.setAttribute('content', color);
+  }
 
   // Sprinkle dust from the back of the sleigh; each grain stays put and fades.
   function startSantaDust() {
@@ -135,6 +155,7 @@ function initializeStory() {
     if (!skateGallery || !cafe || !lights) {
       sky.style.setProperty('--sunset-opacity', 0);
       sky.style.setProperty('--night-opacity', 0);
+      syncPageBackground(0, 0);
       document.body.classList.remove('night');
       starryNight = false;
       syncSkyEffects();
@@ -159,6 +180,7 @@ function initializeStory() {
 
     sky.style.setProperty('--sunset-opacity', sunset);
     sky.style.setProperty('--night-opacity', night);
+    syncPageBackground(sunset, night);
     document.body.classList.toggle('night', night >= .49);
     document.body.classList.add('sky-motion');
     starryNight = night >= .85;
@@ -175,6 +197,8 @@ function initializeStory() {
     window.addEventListener('resize', requestSkyUpdate);
     window.addEventListener('pageshow', requestSkyUpdate);
     window.addEventListener('load', requestSkyUpdate);
+    window.visualViewport?.addEventListener('resize', requestSkyUpdate);
+    document.querySelector('.updates')?.addEventListener('toggle', requestSkyUpdate);
     document.addEventListener('visibilitychange', syncSkyEffects);
     reducedMotion.addEventListener('change', requestSkyUpdate);
     shootingStar.addEventListener('animationend', () => shootingStar.classList.remove('is-shooting'));
