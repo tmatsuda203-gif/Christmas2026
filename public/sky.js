@@ -66,7 +66,8 @@ function initializeSky() {
     syncPageBackground(sunset, night);
     document.body.classList.toggle('night', night >= .49);
     document.body.classList.add('sky-motion');
-    setNight(night >= .85);
+    // Meteors and Santa fly near the top, so wait until the night has risen over the whole sky.
+    setNight(night >= .97);
     skyFrame = null;
   }
 

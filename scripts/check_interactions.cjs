@@ -240,8 +240,10 @@ function checkEffects() {
   env.advance(10000); assert.equal(star.classList.contains('is-shooting'), true);
   env.advance(5000); assert.equal(santa.classList.contains('is-flying'), true);
   star.emit('animationend'); santa.emit('animationend');
+  env.advance(5000); assert.equal(star.classList.contains('is-shooting'), true, 'Meteors repeat every 10 seconds');
+  star.emit('animationend');
   setNight(false); setNight(true);
-  assert.equal(env.timers.size, 0, 'Effects play only once');
+  assert.equal(env.timers.size, 1, 'Santa plays only once; only the next meteor waits');
 
   const paused = environment(); const pausedSky = addSky(paused);
   paused.load(['sky-effects.js']); const pauseNight = paused.context.initializeSkyEffects(pausedSky, paused.media);

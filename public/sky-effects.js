@@ -4,7 +4,6 @@ function initializeSkyEffects(sky, reducedMotion) {
   const santaDust = sky.querySelector('.santa-dust');
   let starryNight = false;
   let snowSelected = null;
-  let shootingStarPlayed = false;
   let shootingStarTimer = null;
   let santaSelected = null;
   let santaPlayed = false;
@@ -79,7 +78,7 @@ function initializeSkyEffects(sky, reducedMotion) {
       santaSleigh.classList.remove('is-flying');
       if (santaDustFrame !== null || santaDust.childElementCount) stopSantaDust();
     } else if (santaSelected && !santaPlayed && santaTimer === null) {
-      // The meteor finishes at 11.5 seconds; Santa follows at 15 seconds.
+      // Between the first two meteors (10 and 20 seconds), Santa crosses at 15 seconds.
       santaTimer = window.setTimeout(() => {
         santaTimer = null;
         if (document.hidden || reducedMotion.matches || !starryNight || snowSelected !== true) return;
@@ -97,14 +96,17 @@ function initializeSkyEffects(sky, reducedMotion) {
       return;
     }
 
-    if (shootingStarPlayed || shootingStarTimer !== null) return;
+    if (shootingStarTimer !== null) return;
 
+    // A meteor every 10 seconds while the starry night lasts.
     shootingStarTimer = window.setTimeout(() => {
       shootingStarTimer = null;
-      shootingStarPlayed = true;
+      shootingStar.classList.remove('is-shooting');
+      void shootingStar.offsetWidth; // restart the animation even if the last one never ended
       shootingStar.style.setProperty('--meteor-x', `${38 + Math.random() * 44}%`);
       shootingStar.style.setProperty('--meteor-y', `${6 + Math.random() * 18}%`);
       shootingStar.classList.add('is-shooting');
+      syncSkyEffects();
     }, 10000);
   }
 
