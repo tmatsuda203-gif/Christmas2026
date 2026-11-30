@@ -70,21 +70,6 @@
           </div>
           <p class="updates-help" id="updates-help"></p>
         </details>
-        <details class="updates checks" id="checks">
-          <summary><span class="updates-title" id="checks-title">確認事項</span><span class="updates-count" data-updates-count>0/6 確認済み</span><span class="toggle" aria-hidden="true"></span></summary>
-          <div class="updates-scroll" role="region" aria-labelledby="checks-title" aria-describedby="checks-help" tabindex="0">
-            <ul class="checks-list">
-              <li><label class="check-item"><input type="checkbox" data-check-id="roppongi-gloves"><span class="updates-area">全エリア</span><span class="check-text">あかりちゃんに手袋を持っているか確認（スケートは手袋の持参が必要）</span><span class="check-face" data-character="snowman" aria-hidden="true"></span></label></li>
-              <li><label class="check-item"><input type="checkbox" data-check-id="futakotamagawa-arcon"><span class="updates-area">二子玉川</span><span class="check-text">Arcon：クリスマス特別コースが12/23に適用されるか確認。20時に終えるなら事前相談</span><span class="check-face" data-character="reindeer" aria-hidden="true"></span></label></li>
-              <li><label class="check-item"><input type="checkbox" data-check-id="futakotamagawa-30th"><span class="updates-area">二子玉川</span><span class="check-text">The 30th Restaurant：18時開始・20時終了の希望を予約時に相談</span><span class="check-face" data-character="gingerbread" aria-hidden="true"></span></label></li>
-              <li><label class="check-item"><input type="checkbox" data-check-id="jingugaien-lature"><span class="updates-area">神宮外苑</span><span class="check-text">LATURE：あかりちゃんがジビエOKか確認</span><span class="check-face" data-character="elf" aria-hidden="true"></span></label></li>
-              <li><label class="check-item"><input type="checkbox" data-check-id="jingugaien-benoit"><span class="updates-area">神宮外苑</span><span class="check-text">ブノワ青山：予約画面で12/23と入店時刻を指定して確認。20:30終了の希望を相談</span><span class="check-face" data-character="polarbear" aria-hidden="true"></span></label></li>
-              <li><label class="check-item"><input type="checkbox" data-check-id="jingugaien-hamasaki"><span class="updates-area">神宮外苑</span><span class="check-text">リストランテ濱﨑：予約は電話のみ。終了時刻・当日の料理を相談</span><span class="check-face" data-character="tree" aria-hidden="true"></span></label></li>
-            </ul>
-          </div>
-          <p class="checks-status" data-checks-status role="status"></p>
-          <p class="updates-help" id="checks-help"></p>
-        </details>
         <div class="area-tabs" role="tablist" aria-label="予定のエリア" hidden>
           <button type="button" id="tab-roppongi" role="tab" aria-selected="true" aria-controls="roppongi">六本木</button>
           <button type="button" id="tab-futakotamagawa" role="tab" aria-selected="false" aria-controls="futakotamagawa" tabindex="-1">二子玉川</button>
@@ -92,6 +77,21 @@
           <button type="button" id="tab-marunouchi" role="tab" aria-selected="false" aria-controls="marunouchi" tabindex="-1">丸の内</button>
           <button type="button" id="tab-tatsumi-odaiba" role="tab" aria-selected="false" aria-controls="tatsumi-odaiba" tabindex="-1">辰巳・台場</button>
         </div>
+        <details class="updates checks" id="checks">
+          <summary><span class="checks-progress" aria-hidden="true"></span><span class="updates-title" id="checks-title"><span data-checks-area>六本木</span>の確認事項</span><span class="updates-count" data-updates-count>0/1 確認済み</span><span class="toggle" aria-hidden="true"></span></summary>
+          <div class="updates-scroll" role="region" aria-labelledby="checks-title" aria-describedby="checks-help" tabindex="0">
+            <ul class="checks-list">
+              <li data-check-area="all"><label class="check-item"><input type="checkbox" data-check-id="roppongi-gloves"><span class="updates-area">全エリア</span><span class="check-text">あかりちゃんに手袋を持っているか確認（スケートは手袋の持参が必要）</span><span class="check-face" data-character="snowman" aria-hidden="true"></span></label></li>
+              <li data-check-area="futakotamagawa"><label class="check-item"><input type="checkbox" data-check-id="futakotamagawa-arcon"><span class="updates-area">二子玉川</span><span class="check-text">Arcon：クリスマス特別コースが12/23に適用されるか確認。20時に終えるなら事前相談</span><span class="check-face" data-character="reindeer" aria-hidden="true"></span></label></li>
+              <li data-check-area="futakotamagawa"><label class="check-item"><input type="checkbox" data-check-id="futakotamagawa-30th"><span class="updates-area">二子玉川</span><span class="check-text">The 30th Restaurant：18時開始・20時終了の希望を予約時に相談</span><span class="check-face" data-character="gingerbread" aria-hidden="true"></span></label></li>
+              <li data-check-area="jingugaien"><label class="check-item"><input type="checkbox" data-check-id="jingugaien-lature"><span class="updates-area">神宮外苑</span><span class="check-text">LATURE：あかりちゃんがジビエOKか確認</span><span class="check-face" data-character="elf" aria-hidden="true"></span></label></li>
+              <li data-check-area="jingugaien"><label class="check-item"><input type="checkbox" data-check-id="jingugaien-benoit"><span class="updates-area">神宮外苑</span><span class="check-text">ブノワ青山：予約画面で12/23と入店時刻を指定して確認。20:30終了の希望を相談</span><span class="check-face" data-character="polarbear" aria-hidden="true"></span></label></li>
+              <li data-check-area="jingugaien"><label class="check-item"><input type="checkbox" data-check-id="jingugaien-hamasaki"><span class="updates-area">神宮外苑</span><span class="check-text">リストランテ濱﨑：予約は電話のみ。終了時刻・当日の料理を相談</span><span class="check-face" data-character="tree" aria-hidden="true"></span></label></li>
+            </ul>
+          </div>
+          <p class="checks-status" data-checks-status role="status"></p>
+          <p class="updates-help" id="checks-help"></p>
+        </details>
       </div>
     </div>
     <section class="area-panel" id="roppongi" data-content="content/roppongi.html" aria-busy="true" role="tabpanel" aria-labelledby="tab-roppongi" tabindex="0">

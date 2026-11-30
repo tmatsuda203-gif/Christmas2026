@@ -11,17 +11,26 @@ function initializeUpdatePanel(updates) {
   const checks = [...list.querySelectorAll('input[type="checkbox"][data-check-id]')];
   const visibleCount = 3;
 
+  // Items hidden by the area filter are left out of the count and the scroll height.
+  const visibleItems = () => [...list.children].filter(item => !item.hidden);
+
   function showCount() {
-    const items = list.children.length;
-    count.textContent = checks.length
-      ? `${checks.filter(box => box.checked).length}/${checks.length} 確認済み`
-      : `${items}件`;
+    if (!checks.length) {
+      count.textContent = `${visibleItems().length}件`;
+      return;
+    }
+    const shown = checks.filter(box => !box.closest('li').hidden);
+    const done = shown.filter(box => box.checked).length;
+    const complete = shown.length > 0 && done === shown.length;
+    count.textContent = complete ? 'すべて確認済み' : `${done}/${shown.length} 確認済み`;
+    updates.toggleAttribute('data-checks-complete', complete);
+    updates.style.setProperty('--checks-progress', shown.length ? done / shown.length : 0);
   }
 
-  if (checks.length) initializeChecklist(updates, checks, showCount);
+  if (checks.length) initializeChecklist(updates, list, checks, resize);
 
   function resize() {
-    const items = [...list.children];
+    const items = visibleItems();
     const overflowing = items.length > visibleCount;
     showCount();
     help.hidden = !overflowing;
@@ -52,8 +61,30 @@ function initializeUpdatePanel(updates) {
 
 // Checks are shared through the Worker's /api/checks (Cloudflare KV).
 // The browser copy shows them instantly and keeps them when the API is unreachable.
-function initializeChecklist(panel, checks, showCount) {
+function initializeChecklist(panel, list, checks, refresh) {
   const status = panel.querySelector('[data-checks-status]');
+
+  // Show the selected area's items plus data-check-area="all"; hide the panel when none apply.
+  function filterByArea() {
+    const tab = document.querySelector('.area-tabs [role="tab"][aria-selected="true"]');
+    const area = tab?.getAttribute('aria-controls');
+    let shown = 0;
+    [...list.children].forEach(item => {
+      const itemArea = item.dataset.checkArea;
+      item.hidden = Boolean(area) && itemArea !== 'all' && itemArea !== area;
+      if (!item.hidden) shown += 1;
+    });
+    panel.hidden = shown === 0;
+    const areaName = panel.querySelector('[data-checks-area]');
+    if (areaName && tab) areaName.textContent = tab.textContent;
+    refresh();
+  }
+  const tablist = document.querySelector('.area-tabs');
+  if (tablist) {
+    new MutationObserver(filterByArea).observe(tablist, { subtree: true, attributeFilter: ['aria-selected'] });
+  }
+  filterByArea();
+
   const saved = readSavedChecks();
   const ids = checks.map(box => box.dataset.checkId);
   // Ticks that failed to reach the server: kept locally and sent again on the next pull.
@@ -65,7 +96,7 @@ function initializeChecklist(panel, checks, showCount) {
       const id = box.dataset.checkId;
       if (typeof values[id] === 'boolean' && !unsynced.has(id)) box.checked = values[id];
     });
-    showCount();
+    refresh();
   }
 
   function setShared(shared) {
@@ -117,7 +148,7 @@ function initializeChecklist(panel, checks, showCount) {
       box.closest('.check-item')?.setAttribute('data-check-changed', '');
       saved[box.dataset.checkId] = box.checked;
       writeSavedChecks(saved);
-      showCount();
+      refresh();
       push(box.dataset.checkId, box.checked);
     });
   });

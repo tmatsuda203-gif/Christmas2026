@@ -2,7 +2,7 @@
 
 公開用のファイルは `public/` に置いている。ビルドや追加パッケージは不要で、Cloudflareではこれまでどおり `public/` を公開する。
 
-確認事項のチェック状態だけはサーバー側で共有する。本番はCloudflare Pages（christmas-date-2026.pages.dev）で、`functions/api/checks.js` が `/api/checks` を受け、`worker.js` の `handleChecks` でCloudflare KV（バインディング名 `CHECKS`）に1項目1キー（`check:<data-check-id>`）で保存する。KVのバインディングはPagesのダッシュボード（設定 → バインディング）で `CHECKS` として追加する。`wrangler.jsonc` はWorkersで公開する場合の設定で、Pagesは読まない。APIに届かないとき（ローカルの静的プレビュー等）は、ブラウザーの保存だけで動き、欄の下に「この端末だけに保存中」と表示する。確認事項を追加するときは、`label.check-item` 内のcheckboxにエリア名を含む新しい `data-check-id` を付け、既存のidは変えない（変えると保存済みのチェックが外れる）。右端の `span.check-face` には `data-character` でキャラクター（snowman・reindeer・gingerbread・elf・polarbear・tree）を指定する。絵は `public/media/characters/` の「名前-thinking.svg」（未確認）と「名前-happy.svg」（確認済み）で、キャラクターを足すときは2枚とも作り、`style.css` に同じ形の1行を追加する。
+確認事項のチェック状態だけはサーバー側で共有する。本番はCloudflare Pages（christmas-date-2026.pages.dev）で、`functions/api/checks.js` が `/api/checks` を受け、`worker.js` の `handleChecks` でCloudflare KV（バインディング名 `CHECKS`）に1項目1キー（`check:<data-check-id>`）で保存する。KVのバインディングはPagesのダッシュボード（設定 → バインディング）で `CHECKS` として追加する。`wrangler.jsonc` はWorkersで公開する場合の設定で、Pagesは読まない。APIに届かないとき（ローカルの静的プレビュー等）は、ブラウザーの保存だけで動き、欄の下に「この端末だけに保存中」と表示する。確認事項の欄はエリアタブの下にあり、選択中のエリアの項目と全エリア共通の項目だけを表示する（該当がなければ欄ごと隠す）。確認事項を追加するときは、`li` に `data-check-area`（エリアパネルのid、全エリア共通は `all`）を付け、`label.check-item` 内のcheckboxにエリア名を含む新しい `data-check-id` を付け、既存のidは変えない（変えると保存済みのチェックが外れる）。右端の `span.check-face` には `data-character` でキャラクター（snowman・reindeer・gingerbread・elf・polarbear・tree）を指定する。絵は `public/media/characters/` の「名前-thinking.svg」（未確認）と「名前-happy.svg」（確認済み）で、キャラクターを足すときは2枚とも作り、`style.css` に同じ形の1行を追加する。
 
 ## 更新するファイル
 
