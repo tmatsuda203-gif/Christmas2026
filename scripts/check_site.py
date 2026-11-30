@@ -20,6 +20,7 @@ class Node:
         self.source = source
         self.line = line
         self.children = []
+        self.has_text = False
 
     def has_class(self, name):
         return name in self.attrs.get('class', '').split()
@@ -45,6 +46,10 @@ class Parser(HTMLParser):
         self.stack[-1].children.append(node)
         if tag not in VOID_TAGS:
             self.stack.append(node)
+
+    def handle_data(self, data):
+        if data.strip():
+            self.stack[-1].has_text = True
 
     def handle_startendtag(self, tag, attrs):
         self.handle_starttag(tag, attrs)
@@ -288,7 +293,26 @@ def check(public_dir):
         copy = card.children[1]
         if not copy.find('store-actions'):
             report(card, 'Store requires shared store-actions')
-        required = [n for n in copy.children if not (matches(n, 'p', 'award') or matches(n, 'p', 'course-caution'))]
+        meters = [n for n in copy.children if matches(n, 'div', 'drink-meter')]
+        for meter in meters:
+            if not re.fullmatch('[1-5]', meter.attrs.get('data-drink-score', '')):
+                report(meter, 'data-drink-score must be an integer from 1 to 5')
+            parts = ('drink-meter-label', 'drink-meter-glasses', 'drink-meter-note')
+            if len(meter.children) != 3 or not all(n.tag == 'span' and n.has_class(c) for n, c in zip(meter.children, parts)):
+                report(meter, 'Drink meter requires label, glasses and note spans in this order')
+            elif meter.children[1].children or meter.children[1].has_text:
+                report(meter, 'Drink glasses are generated from data-drink-score; leave the span empty')
+            elif not meter.children[0].has_text or not meter.children[2].has_text:
+                report(meter, 'Drink meter requires label text and a note giving the reason')
+        if len(meters) != 1:
+            report(copy, 'Restaurant requires exactly one drink meter')
+        else:
+            index = copy.children.index(meters[0])
+            if (index == 0 or not matches(copy.children[index - 1], 'p', 'recommendation')
+                    or index + 1 >= len(copy.children) or not matches(copy.children[index + 1], 'div', 'course-meta')):
+                report(meters[0], 'Drink meter belongs between the recommendation and the course')
+        required = [n for n in copy.children if not (matches(n, 'p', 'award') or matches(n, 'p', 'course-caution')
+                                                     or matches(n, 'div', 'drink-meter'))]
         expected = (('div', 'restaurant-meta'), ('h4',), ('p', 'recommendation'),
                     ('div', 'course-meta'), ('nav', 'actions'))
         if len(required) != len(expected) or any(not matches(n, *s) for n, s in zip(required, expected)):

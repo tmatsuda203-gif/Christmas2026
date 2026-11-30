@@ -623,6 +623,12 @@ body:not(.sky-motion) .scene-night {
 .restaurant h4 { margin: .17rem 0 0; font: 700 1.06rem/1.35 var(--serif); overflow-wrap: anywhere; }
 .award { margin: .25rem 0 0; color: var(--restaurant-detail); font-size: .79rem; }
 .recommendation { margin: .44rem 0 .48rem; font-size: .88rem; line-height: 1.55; }
+.drink-meter { display: flex; flex-wrap: wrap; align-items: center; gap: .1rem .45rem; margin: 0 0 .55rem; font-size: .8rem; line-height: 1.5; }
+.drink-meter-label { color: var(--restaurant-detail); font-weight: 650; }
+.drink-meter-glasses { display: inline-flex; gap: .14rem; color: var(--berry); }
+.drink-meter-glasses svg { width: .72rem; height: .96rem; fill: currentColor; opacity: .22; }
+.drink-meter-glasses svg.is-filled { opacity: 1; }
+.drink-meter-note { flex-basis: 100%; color: var(--restaurant-detail); }
 .course-meta { display: flex; gap: .32rem .44rem; flex-wrap: wrap; align-items: center; margin: auto 0 0; }
 .xmas-status {
   background: var(--xmas-bg);

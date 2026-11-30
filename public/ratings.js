@@ -29,4 +29,16 @@ function initializeRatings() {
       });
     });
   });
+
+  // Drink meter on dinner cards: five glasses drawn from data-drink-score (1-5).
+  document.querySelectorAll('.drink-meter').forEach(meter => {
+    const score = Number(meter.dataset.drinkScore);
+    const glasses = meter.querySelector('.drink-meter-glasses');
+    if (!glasses || !Number.isInteger(score) || score < 1 || score > 5) return;
+    glasses.setAttribute('role', 'img');
+    glasses.setAttribute('aria-label', `5段階中${score}`);
+    glasses.innerHTML = Array.from({ length: 5 }, (_, index) => (
+      `<svg${index < score ? ' class="is-filled"' : ''} viewBox="0 0 12 16" aria-hidden="true"><path d="M2 1h8l-.5 4a3.5 3.5 0 0 1-2.75 3.05v5.35H9.2V15H2.8v-1.6h2.45V8.05A3.5 3.5 0 0 1 2.5 5Z"/></svg>`
+    )).join('');
+  });
 }

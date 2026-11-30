@@ -178,6 +178,24 @@ class SiteValidationTests(unittest.TestCase):
                      .replace('<time datetime="2026-11-30">', '<time datetime="2026-11-29">', 1),
                      'newest first')
 
+    def test_invalid_drink_score(self):
+        self.rejects('content/roppongi.html', lambda s: s.replace('data-drink-score="5"', 'data-drink-score="6"', 1),
+                     'data-drink-score must be an integer')
+
+    def test_drink_glasses_left_empty(self):
+        self.rejects('content/roppongi.html', lambda s: s.replace('<span class="drink-meter-glasses"></span>',
+                                                                   '<span class="drink-meter-glasses">🍷🍷</span>', 1),
+                     'leave the span empty')
+
+    def test_missing_drink_meter(self):
+        self.rejects('content/jingugaien.html', lambda s: re.sub(r'\s*<div class="drink-meter"[^\n]*</div>', '', s, count=1),
+                     'Restaurant requires exactly one drink meter')
+
+    def test_drink_meter_position(self):
+        self.rejects('content/roppongi.html', lambda s: re.sub(
+            r'(<p class="recommendation">[^\n]*</p>)(\s*)(<div class="drink-meter".*?</div>)',
+            r'\3\2\1', s, count=1), 'Drink meter belongs between')
+
     def test_invalid_update_date(self):
         self.rejects('index.html', lambda s: s.replace('data-site-updated datetime="2026-11-30"', 'data-site-updated datetime="2026-02-30"'),
                      'valid data-site-updated date')

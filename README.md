@@ -53,7 +53,7 @@ JavaScriptは通常の `defer` スクリプトとして読み込む。`app.js` �
 | カフェ | `header.stop-header`（時刻・h2）→ 店ごとの `article.cafe-card`（下記の共通構造） | 補足の `aside.cafe-card` |
 | 夜 | `section.stop.night-stop.dinner-stop` → `footer[data-publication] > ul.credits-sources` | ディナーと出典の間の `details.extra`。食後のイベント写真もこの中に置く |
 | ディナー | `header.dinner-header` → `div.restaurants > article.restaurant` | 六本木のように `section.restaurant-group` で店舗群を分け、h3と移動リンクを追加可 |
-| レストラン | `a.restaurant-photo` → `div.restaurant-copy`。本文は `div.restaurant-meta` → h4店名 → `p.recommendation` → `div.course-meta` → `nav.actions` | 店名の後の `p.award`、コースの後の `p.course-caution`、本命表示 |
+| レストラン | `a.restaurant-photo` → `div.restaurant-copy`。本文は `div.restaurant-meta` → h4店名 → `p.recommendation` → `div.course-meta` → `nav.actions` | 店名の後の `p.award`、コースの後の `p.course-caution`、本命表示（おすすめの後の `div.drink-meter` は必須） |
 
 HTMLのインデントは2スペース。カフェ写真は `figure`・`a`・`img`、評価行は `div.skate-rating-row`・`dt`・`dd` をそれぞれ改行する。カフェの営業時間等の `div > dt + dd`、スケート写真の `figure > img`、ディナーカード内の短いメタ情報・操作リンクは、既存2エリアと同じ1行表記でよい。構造整理では本文・評価点・画像・リンク・既存IDを変更しない。
 
@@ -117,6 +117,26 @@ HTMLのインデントは2スペース。カフェ写真は `figure`・`a`・`im
 | 写真 | `photos` | 該当店舗の写真一覧 |
 
 存在しない予約URLを作らない。補足だけのカード（ディナーのデザート説明・「温かい飲み物」等）は4項目の対象外。予定リンクで閉じた寄り道内のイベントへ移動した場合、`area-tabs.js` がそのdetailsを開いてから移動先を表示する。操作パネルの「散歩コース」からも各エリアの地図に移動できる。
+
+### ディナーのお酒メーター
+
+ディナー候補の `article.restaurant` には、お酒の楽しみやすさを5段階で示すお酒メーターを必ず1つ付ける（構造チェックで必須）。`p.recommendation` と `div.course-meta` の間に次の1行を置き、`data-drink-score` と注記だけを書く。グラスの絵は `ratings.js` が点数から描くので、`.drink-meter-glasses` は空にする。
+
+```html
+<div class="drink-meter" data-drink-score="5"><span class="drink-meter-label">お酒</span><span class="drink-meter-glasses"></span><span class="drink-meter-note">根拠を短く（銘柄の種類・ペアリング等）</span></div>
+```
+
+点数は、公式案内・予約サイト・取材記事で確認できたお酒の品ぞろえと提案から付ける。確認できない店に推測で点数を付けない。
+
+| 点数 | 目安 |
+| --- | --- |
+| 5 | お酒が店の主役級。専門的な品ぞろえ（例：シャンパーニュ・ワイン100種以上、日本酒の専門リスト）と、料理に合わせるペアリングコースがある |
+| 4 | 充実したリストに加え、ソムリエ等の提案やペアリングが選べる |
+| 3 | グラスで数種類から選べ、料理に合わせた定番がそろう |
+| 2 | 定番の数種類のみ。お酒は脇役 |
+| 1 | ほとんど期待できない、または提供なし |
+
+注記には点数の根拠（銘柄の種類・本数・ペアリングの有無など）を短く1〜2文で書く。
 
 ### 写真・掲載情報の共通説明と更新日
 
