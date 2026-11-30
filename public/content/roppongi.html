@@ -15,7 +15,7 @@
       </nav>
     </article>
     <article class="stop day-stop">
-      <section class="skate-gallery" aria-labelledby="skate-title">
+      <section class="skate-gallery" data-stage="skate" aria-labelledby="skate-title">
         <section class="skate-rating" id="skate-rating" aria-labelledby="skate-rating-title">
           <h3 id="skate-rating-title">リンクの評価</h3>
           <dl class="skate-rating-list">
@@ -108,52 +108,157 @@
 </div>
 <div class="scene scene-sunset">
   <div class="scene-inner">
-    <section class="strawberry" aria-labelledby="strawberry-title">
-      <header class="break">
+    <section class="cafe-section" aria-labelledby="roppongi-cafe-title">
+      <header class="stop-header" data-stage="cafe">
         <time datetime="2026-12-23T16:30:00+09:00">16:30</time>
-        <h2 id="strawberry-title">いちごデザート</h2>
+        <h2 id="roppongi-cafe-title">カフェとスイーツ（いちご優先）</h2>
       </header>
-      <article class="strawberry-feature">
-        <div class="strawberry-copy">
-          <p class="strawberry-place">カフェ · ミッドタウン ガレリア2F</p>
-          <h3>HARBS</h3>
+      <article class="cafe-card" aria-labelledby="roppongi-harbs-title">
+        <header class="cafe-card-header">
+          <p class="cafe-location">カフェ · ミッドタウン ガレリア2F</p>
+          <h3 id="roppongi-harbs-title">HARBS</h3>
+        </header>
+        <div class="cafe-gallery">
+          <div class="cafe-photos">
+            <figure>
+              <a href="https://i0.wp.com/jouhou.nagoya/wp-content/uploads/2022/05/harbs-parco01.jpg" aria-label="ストロベリーケーキの写真を開く">
+                <img src="media/harbs-strawberry-cake.jpg" alt="いちごと生クリームを重ねたケーキ" loading="lazy" width="480" height="416">
+              </a>
+            </figure>
+            <figure>
+              <a href="https://tblg.k-img.com/restaurant/images/Rvw/342282/640x640_rect_851ccd0aabd43da4720724c78094f4fc.jpg" aria-label="ストロベリームースの写真を開く">
+                <img src="media/harbs-strawberry-mousse.jpg" alt="赤いいちごソースをかけたムース" loading="lazy" width="480" height="416">
+              </a>
+            </figure>
+            <figure>
+              <a href="https://tblg.k-img.com/restaurant/images/Rvw/334318/640x640_rect_ee63a10c1da1e9e66a1f2c99365874d5.jpg" aria-label="ストロベリータルトの写真を開く">
+                <img src="media/harbs-strawberry-tarte.jpg" alt="大粒のいちごとクリームを重ねたタルト" loading="lazy" width="480" height="416">
+              </a>
+            </figure>
+          </div>
+          <p class="cafe-photo-source">写真：<a href="https://jouhou.nagoya/harbs-parco/">名古屋情報通</a>・<a href="https://tabelog.com/osaka/A2701/A270202/27002803/">食べログ（ムース）</a>・<a href="https://tabelog.com/tokyo/A1305/A130501/13315443/dtlrvwlst/B519093915/?type=0">食べログ（タルト）</a>（他店舗の掲載例）</p>
         </div>
-        <div class="strawberry-photos">
-          <figure>
-            <a href="https://i0.wp.com/jouhou.nagoya/wp-content/uploads/2022/05/harbs-parco01.jpg" aria-label="ストロベリーケーキの写真を開く">
-              <img src="media/harbs-strawberry-cake.jpg" alt="いちごと生クリームを重ねたケーキ" width="480" height="416">
-            </a>
-            <figcaption>ストロベリーケーキ</figcaption>
-          </figure>
-          <figure>
-            <a href="https://tblg.k-img.com/restaurant/images/Rvw/342282/640x640_rect_851ccd0aabd43da4720724c78094f4fc.jpg" aria-label="ストロベリームースの写真を開く">
-              <img src="media/harbs-strawberry-mousse.jpg" alt="赤いいちごソースをかけたムース" width="480" height="416">
-            </a>
-            <figcaption>ストロベリームース</figcaption>
-          </figure>
-          <figure>
-            <a href="https://tblg.k-img.com/restaurant/images/Rvw/334318/640x640_rect_ee63a10c1da1e9e66a1f2c99365874d5.jpg" aria-label="ストロベリータルトの写真を開く">
-              <img src="media/harbs-strawberry-tarte.jpg" alt="大粒のいちごとクリームを重ねたタルト" width="480" height="416">
-            </a>
-            <figcaption>ストロベリータルト</figcaption>
-          </figure>
-        </div>
-        <div class="strawberry-copy">
-          <p>生クリームのケーキと果肉入りのムースにタルト。食べ比べもいいかも</p>
+        <div class="cafe-card-body">
+          <p class="cafe-recommendation">いちごのケーキ・ムース・タルト。</p>
+          <dl class="cafe-facts">
+            <div><dt>営業時間</dt><dd>施設の営業時間に準ずる。</dd></div>
+            <div><dt>席・予約</dt><dd>予約不可。</dd></div>
+          </dl>
           <nav class="actions" aria-label="HARBS">
             <a href="https://www.harbs.co.jp/next-cake/">12/23の掲載メニュー</a>
             <a href="https://www.tokyo-midtown.com/jp/restaurants/SOP0018004/">お店・フロア</a>
           </nav>
         </div>
       </article>
-      <article class="strawberry-copy strawberry-options">
-        <p class="strawberry-place">ディナーコース · ミッドタウン</p>
-        <h3>UNION SQUARE TOKYO</h3>
-        <p>あまおうのモンブランとピスタチオのシフォン。</p>
-        <a href="https://www.tablecheck.com/ja/shops/unionsquaretokyo/reserve">クリスマスコース</a>
+      <article class="cafe-card" aria-labelledby="roppongi-nina-title">
+        <header class="cafe-card-header">
+          <p class="cafe-location">パティスリー · ミッドタウン・タワー1F</p>
+          <h3 id="roppongi-nina-title">ニナ ザ・リッツ・カールトン東京</h3>
+        </header>
+        <div class="cafe-gallery">
+          <div class="cafe-photos">
+            <figure>
+              <a href="https://tblg.k-img.com/restaurant/images/Rvw/374690/640x640_rect_33966ad871582b522161b13e50152add.jpg" aria-label="ケーキの掲載例の元写真を開く">
+                <img src="media/cafe-nina-sweet.webp" alt="いちごとクリームを飾ったニナのケーキ" loading="lazy" width="640" height="640">
+              </a>
+            </figure>
+            <figure>
+              <a href="https://tblg.k-img.com/restaurant/images/Rvw/388915/640x640_rect_186233f0612e012fe239ed93349714de.jpg" aria-label="店内の掲載例の元写真を開く">
+                <img src="media/cafe-nina-interior.webp" alt="窓際のソファと照明が並ぶニナの店内" loading="lazy" width="640" height="480">
+              </a>
+            </figure>
+          </div>
+          <p class="cafe-photo-source">写真：<a href="https://tabelog.com/tokyo/A1307/A130701/13320818/">食べログ</a>（過去の掲載例）</p>
+        </div>
+        <div class="cafe-card-body">
+          <p class="cafe-recommendation">ニナ・メタイエ氏監修のペストリーと皿盛りデザート。</p>
+          <dl class="cafe-facts">
+            <div><dt>営業時間</dt><dd>11:00〜20:00</dd></div>
+            <div><dt>席・利用</dt><dd>イートインあり。</dd></div>
+          </dl>
+          <nav class="actions" aria-label="ニナ ザ・リッツ・カールトン東京">
+            <a href="https://nina.ritzcarltontokyo.com/ja/menu">公式メニュー</a>
+            <a href="https://www.tokyo-midtown.com/jp/sp/restaurants/SOP0000166/">お店・席の案内</a>
+          </nav>
+        </div>
       </article>
+      <article class="cafe-card" aria-labelledby="roppongi-lobby-title">
+        <header class="cafe-card-header">
+          <p class="cafe-location">ホテルラウンジ · ザ・リッツ・カールトン東京45F</p>
+          <h3 id="roppongi-lobby-title">ザ・ロビーラウンジ</h3>
+        </header>
+        <div class="cafe-gallery">
+          <div class="cafe-photos">
+            <figure>
+              <a href="https://tblg.k-img.com/restaurant/images/Rvw/257690/640x640_rect_e2e59a88cc7ab78b914f7ab55e6105c5.jpg" aria-label="パフェの掲載例の元写真を開く">
+                <img src="media/cafe-lobby-sweet.webp" alt="背の高いグラスに盛られたロビーラウンジのパフェ" loading="lazy" width="640" height="640">
+              </a>
+            </figure>
+            <figure>
+              <a href="https://tblg.k-img.com/restaurant/images/Rvw/257690/640x640_rect_659869490d4433906f302068f9fbe5f9.jpg" aria-label="窓からの眺望の掲載例の元写真を開く">
+                <img src="media/cafe-lobby-interior.webp" alt="ロビーラウンジの大きな窓越しに見える東京の街並み" loading="lazy" width="640" height="640">
+              </a>
+            </figure>
+          </div>
+          <p class="cafe-photo-source">写真：<a href="https://tabelog.com/tokyo/A1307/A130701/13037931/">食べログ</a>（過去の掲載例）</p>
+        </div>
+        <div class="cafe-card-body">
+          <p class="cafe-recommendation">食べログ カフェ EAST 百名店2025選出。45階の眺望と紅茶・単品デザート。</p>
+          <dl class="cafe-facts">
+            <div><dt>営業時間</dt><dd>水曜は11:00〜22:00（通常営業）</dd></div>
+            <div><dt>席・予約</dt><dd>喫茶は当日の空席順。アフタヌーンティーは予約可。</dd></div>
+          </dl>
+          <nav class="actions" aria-label="ザ・ロビーラウンジ">
+            <a href="https://lobbylounge.ritzcarltontokyo.com/menus">公式メニュー</a>
+            <a href="https://www.tablecheck.com/ja/shops/ritzcarlton-tokyo-thelobbylounge-bar/reserve">プラン・予約</a>
+          </nav>
+        </div>
+      </article>
+      <article class="cafe-card" aria-labelledby="roppongi-toraya-title">
+        <header class="cafe-card-header">
+          <p class="cafe-location">和の甘味 · ミッドタウン ガレリアB1</p>
+          <h3 id="roppongi-toraya-title">虎屋菓寮 東京ミッドタウン店</h3>
+        </header>
+        <div class="cafe-gallery">
+          <div class="cafe-photos">
+            <figure>
+              <a href="https://tblg.k-img.com/restaurant/images/Rvw/341747/640x640_rect_94501477380d0c4db5ba990e88898d33.jpg" aria-label="甘味の掲載例の元写真を開く">
+                <img src="media/cafe-toraya-sweet.webp" alt="赤いお椀に餅と小豆の甘味を盛った虎屋菓寮の一品" loading="lazy" width="640" height="640">
+              </a>
+            </figure>
+            <figure>
+              <a href="https://tblg.k-img.com/restaurant/images/Rvw/64006/640x640_rect_64006438.jpg" aria-label="店内の掲載例の元写真を開く">
+                <img src="media/cafe-toraya-interior.webp" alt="格子の仕切りと黒い椅子が並ぶ虎屋菓寮の店内" loading="lazy" width="640" height="426">
+              </a>
+            </figure>
+          </div>
+          <p class="cafe-photo-source">写真：<a href="https://tabelog.com/tokyo/A1307/A130701/13037370/">食べログ</a>（過去の掲載例）</p>
+        </div>
+        <div class="cafe-card-body">
+          <p class="cafe-recommendation">あんみつ・葛切などの和の甘味。</p>
+          <dl class="cafe-facts">
+            <div><dt>喫茶の営業</dt><dd>11:00〜20:00／L.O.19:00</dd></div>
+            <div><dt>席・予約</dt><dd>予約不可。満席時は番号札を発券。</dd></div>
+          </dl>
+          <nav class="actions" aria-label="虎屋菓寮 東京ミッドタウン店">
+            <a href="https://www.toraya-group.co.jp/shops/shop-13">メニュー・混雑状況</a>
+          </nav>
+        </div>
+      </article>
+      <aside class="cafe-card" aria-labelledby="roppongi-dinner-dessert-title">
+        <header class="cafe-card-header">
+          <p class="cafe-location">ディナーコース · ミッドタウン</p>
+          <h3 id="roppongi-dinner-dessert-title">UNION SQUARE TOKYO</h3>
+        </header>
+        <div class="cafe-card-body">
+          <p class="cafe-recommendation">あまおうのモンブランとピスタチオのシフォン。</p>
+          <nav class="actions" aria-label="UNION SQUARE TOKYOのデザート">
+            <a href="https://www.tablecheck.com/ja/shops/unionsquaretokyo/reserve">クリスマスコース</a>
+          </nav>
+        </div>
+      </aside>
     </section>
-    <article class="stop night-stop" id="lights">
+    <article class="stop night-stop" id="lights" data-stage="lights">
       <a class="photo lights" href="https://www.tokyo-midtown.com/jp/event/8187/" aria-label="17時 光の散歩道の公式案内">
         <img src="media/lights.webp" alt="東京ミッドタウンの木々を彩る冬の電飾。過去の開催時の写真。" loading="lazy">
         <div class="label">

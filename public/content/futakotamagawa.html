@@ -16,7 +16,7 @@
       </nav>
     </article>
     <article class="stop day-stop">
-      <section class="skate-gallery" aria-labelledby="futako-skate-title" style="--gallery-count: 2">
+      <section class="skate-gallery" data-stage="skate" aria-labelledby="futako-skate-title" style="--gallery-count: 2">
         <section class="skate-rating" id="futako-skate-rating" aria-labelledby="futako-skate-rating-title">
           <h3 id="futako-skate-rating-title">リンクの評価</h3>
           <dl class="skate-rating-list">
@@ -68,25 +68,136 @@
 </div>
 <div class="scene scene-sunset">
   <div class="scene-inner">
-    <section class="strawberry" aria-labelledby="futako-cafe-title">
-      <header class="break"><time datetime="2026-12-23T16:20:00+09:00">16:20</time><h2 id="futako-cafe-title">ケーキに温かいお紅茶</h2></header>
-      <article class="strawberry-feature">
-        <div class="strawberry-copy">
-          <p class="strawberry-place">カフェ · ドッグウッドプラザ2F</p>
-          <h3>HARBS 二子玉川店</h3>
-          <p>店内でひと息つけそう。いちごのケーキや温かい紅茶を頂き17時のイルミ鑑賞へ。</p>
+    <section class="cafe-section" aria-labelledby="futakotamagawa-cafe-title">
+      <header class="stop-header" data-stage="cafe">
+        <time datetime="2026-12-23T16:20:00+09:00">16:20</time>
+        <h2 id="futakotamagawa-cafe-title">カフェとスイーツ（いちご優先）</h2>
+      </header>
+      <article class="cafe-card" aria-labelledby="futakotamagawa-harbs-title">
+        <header class="cafe-card-header">
+          <p class="cafe-location">カフェ · ドッグウッドプラザ2F</p>
+          <h3 id="futakotamagawa-harbs-title">HARBS 二子玉川店</h3>
+        </header>
+        <div class="cafe-gallery">
+          <div class="cafe-photos">
+            <figure>
+              <a href="media/futako-harbs.webp" aria-label="HARBSのケーキと紅茶の写真を開く">
+                <img src="media/futako-harbs.webp" alt="HARBSのいちごと生クリームのケーキに、紅茶を添えた公式商品写真" loading="lazy" width="580" height="472">
+              </a>
+            </figure>
+          </div>
+          <p class="cafe-photo-source">写真：<a href="https://www.rise.sc/shopguide/detail/?cd=000332">二子玉川ライズ公式</a>（商品掲載例）</p>
         </div>
-        <figure class="cafe-photo">
-          <img src="media/futako-harbs.webp" alt="HARBSのいちごと生クリームのケーキに、紅茶を添えた公式商品写真" loading="lazy" width="580" height="472">
-          <figcaption>公式商品写真</figcaption>
-        </figure>
-        <div class="strawberry-copy">
-          <p>予約不可。待ち時間が長ければ食事を優先してスキップするかも</p>
-          <nav class="actions" aria-label="HARBS二子玉川店"><a href="https://www.rise.sc/shopguide/detail/?cd=000332">お店・営業時間</a><a href="https://www.harbs.co.jp/cake/">季節のケーキ</a></nav>
+        <div class="cafe-card-body">
+          <p class="cafe-recommendation">いちごのケーキと温かい紅茶。</p>
+          <dl class="cafe-facts">
+            <div><dt>営業時間</dt><dd>11:00〜20:00／L.O.19:30</dd></div>
+            <div><dt>席・予約</dt><dd>予約不可。</dd></div>
+          </dl>
+          <nav class="actions" aria-label="HARBS二子玉川店">
+            <a href="https://www.rise.sc/shopguide/detail/?cd=000332">お店・営業時間</a>
+            <a href="https://www.harbs.co.jp/cake/">季節のケーキ</a>
+          </nav>
+        </div>
+      </article>
+      <article class="cafe-card" aria-labelledby="futakotamagawa-hotel-cafe-title">
+        <header class="cafe-card-header">
+          <p class="cafe-location">ホテルのティータイム · 二子玉川エクセルホテル東急30F</p>
+          <h3 id="futakotamagawa-hotel-cafe-title">The 30th Dining Bar</h3>
+        </header>
+        <div class="cafe-gallery">
+          <div class="cafe-photos">
+            <figure>
+              <a href="https://tblg.k-img.com/restaurant/images/Rvw/283782/640x640_rect_54060fa6b0556619e1eeee130b7db17a.jpg" aria-label="過去のデザート例の元写真を開く">
+                <img src="media/cafe-hotel-sweet.webp" alt="白いお皿にベリーなどを添えたホテルのデザート" loading="lazy" width="640" height="480">
+              </a>
+            </figure>
+            <figure>
+              <a href="https://tblg.k-img.com/restaurant/images/Rvw/244251/640x640_rect_055cf69e878a7b661cb983b48b63fc32.jpg" aria-label="店内・眺望の掲載例の元写真を開く">
+                <img src="media/cafe-hotel-interior.webp" alt="大きな窓から街を見渡せるThe 30th Dining Barの店内" loading="lazy" width="640" height="480">
+              </a>
+            </figure>
+          </div>
+          <p class="cafe-photo-source">写真：<a href="https://tabelog.com/tokyo/A1317/A131708/13184730/">食べログ</a>（過去の掲載例）</p>
+        </div>
+        <div class="cafe-card-body">
+          <p class="cafe-recommendation">12月限定のバニラとレモンのムース、塩ミルクアイス添え。</p>
+          <dl class="cafe-facts">
+            <div><dt>提供時間</dt><dd>12月の単品デザートは14:00〜20:00／L.O.20:00</dd></div>
+            <div><dt>セット</dt><dd>飲み物付き1,900円（税・サービス料込。一部のお茶は追加料金あり）</dd></div>
+            <div><dt>席・予約</dt><dd>電話で空席を確認。</dd></div>
+          </dl>
+          <nav class="actions" aria-label="The 30th Dining Barのカフェ利用">
+            <a href="https://www.tokyuhotels.co.jp/futako-e/eat/dining/menu/157938/index.html">12月のデザート</a>
+            <a href="tel:0337077200">電話で空席を確認</a>
+          </nav>
+        </div>
+      </article>
+      <article class="cafe-card" aria-labelledby="futakotamagawa-triangle-title">
+        <header class="cafe-card-header">
+          <p class="cafe-location">パフェとお茶 · 玉川高島屋S.C. 南館3F</p>
+          <h3 id="futakotamagawa-triangle-title">TRIANGLE CAFE</h3>
+        </header>
+        <div class="cafe-gallery">
+          <div class="cafe-photos">
+            <figure>
+              <a href="https://tblg.k-img.com/restaurant/images/Rvw/388784/640x640_rect_a9b02c68856c97677a26298db122822d.jpg" aria-label="ケーキの掲載例の元写真を開く">
+                <img src="media/cafe-triangle-sweet.webp" alt="白いお皿に載せたTRIANGLE CAFEのケーキ" loading="lazy" width="640" height="427">
+              </a>
+            </figure>
+            <figure>
+              <a href="https://tblg.k-img.com/restaurant/images/Rvw/380748/640x640_rect_5f6c594698150bbf18d0e69907d810e5.jpg" aria-label="店内の掲載例の元写真を開く">
+                <img src="media/cafe-triangle-interior.webp" alt="木製テーブルと窓際の席が並ぶTRIANGLE CAFEの店内" loading="lazy" width="640" height="480">
+              </a>
+            </figure>
+          </div>
+          <p class="cafe-photo-source">写真：<a href="https://tabelog.com/tokyo/A1317/A131708/13243011/">食べログ</a>（過去の掲載例）</p>
+        </div>
+        <div class="cafe-card-body">
+          <p class="cafe-recommendation">季節のパフェとテリーヌショコラ。</p>
+          <dl class="cafe-facts">
+            <div><dt>営業時間</dt><dd>水曜は10:00〜20:00／L.O.19:00（通常営業）</dd></div>
+            <div><dt>席・予約</dt><dd>予約可。席のみの予約は時間帯に制限あり。</dd></div>
+          </dl>
+          <nav class="actions" aria-label="TRIANGLE CAFE">
+            <a href="https://www.takashimaya.co.jp/tamagawa/sc/shop/?id=1581">お店・メニューの紹介</a>
+            <a href="https://triangle-cafe.com/about/">公式案内・予約</a>
+          </nav>
+        </div>
+      </article>
+      <article class="cafe-card" aria-labelledby="futakotamagawa-bills-title">
+        <header class="cafe-card-header">
+          <p class="cafe-location">カジュアルなひと休み · 玉川高島屋S.C. マロニエコート3F</p>
+          <h3 id="futakotamagawa-bills-title">bills 二子玉川</h3>
+        </header>
+        <div class="cafe-gallery">
+          <div class="cafe-photos">
+            <figure>
+              <a href="https://tblg.k-img.com/restaurant/images/Rvw/42907/640x640_rect_42907565.jpg" aria-label="パンケーキの掲載例の元写真を開く">
+                <img src="media/cafe-bills-sweet.webp" alt="バナナを添えて重ねたbillsのパンケーキ" loading="lazy" width="640" height="427">
+              </a>
+            </figure>
+            <figure>
+              <a href="https://tblg.k-img.com/restaurant/images/Rvw/221233/640x640_rect_4584af78cf765cf612fd583a521ea77d.jpg" aria-label="店内の掲載例の元写真を開く">
+                <img src="media/cafe-bills-interior.webp" alt="木の天井と大きな窓、グリーンが見えるbills二子玉川の店内" loading="lazy" width="640" height="640">
+              </a>
+            </figure>
+          </div>
+          <p class="cafe-photo-source">写真：<a href="https://tabelog.com/tokyo/A1317/A131708/13186194/">食べログ</a>（過去の掲載例）</p>
+        </div>
+        <div class="cafe-card-body">
+          <p class="cafe-recommendation">パンケーキと温かい飲み物。</p>
+          <dl class="cafe-facts">
+            <div><dt>営業時間</dt><dd>8:30〜21:00（通常営業）</dd></div>
+            <div><dt>席・予約</dt><dd>予約可。</dd></div>
+          </dl>
+          <nav class="actions" aria-label="bills 二子玉川">
+            <a href="https://www.billsjapan.com/jp/locations/futakotamagawa">メニュー・予約</a>
+          </nav>
         </div>
       </article>
     </section>
-    <article class="stop night-stop" id="futako-lights" data-night-start>
+    <article class="stop night-stop" id="futako-lights" data-stage="lights">
       <a class="photo lights" href="https://www.rise.sc/eventnews/detail/?cd=001513" aria-label="17時 二子玉川ライズのイルミネーション公式案内">
         <img src="media/futako-lights.webp" alt="階段と街路樹をシャンパンゴールドの光が彩る、二子玉川ライズの公式掲載写真" loading="lazy" width="580" height="357">
         <span class="image-note">公式掲載写真</span>
@@ -169,20 +280,25 @@
         <a href="https://www.takashimaya.co.jp/tamagawa/sc/garden/osoto/">屋上庭園の案内</a>
         <a href="https://www.takashimaya.co.jp/tamagawa/sc/feature/2026_christmas/">イルミネーション</a>
       </nav>
-      <article class="strawberry strawberry-options" aria-labelledby="futako-last-cafe-title">
-        <div class="strawberry-copy">
-          <p class="strawberry-place"><time datetime="2026-12-23T21:00:00+09:00">21:00</time>〜<time datetime="2026-12-23T21:45:00+09:00">21:45</time> 目安 · 南館7F</p>
-          <h3 id="futako-last-cafe-title">温かい飲み物</h3>
+      <article class="cafe-card" aria-labelledby="futakotamagawa-last-cafe-title">
+        <header class="cafe-card-header">
+          <p class="cafe-location"><time datetime="2026-12-23T21:00:00+09:00">21:00</time>〜<time datetime="2026-12-23T21:45:00+09:00">21:45</time> 目安 · 南館7F</p>
+          <h3 id="futakotamagawa-last-cafe-title">温かい飲み物</h3>
+        </header>
+        <div class="cafe-card-body">
           <p>スターバックス コーヒー 玉川高島屋S.C.店</p>
           <p>営業時間10:00〜22:00、ラストオーダー21:30。席が空いていれば立ち寄る、くらいの気軽な候補として。</p>
-          <nav class="actions" aria-label="締めのカフェ"><a href="https://www.takashimaya.co.jp/tamagawa/sc/shop/?id=289">お店・ラストオーダー</a><a href="https://store.starbucks.co.jp/detail-461/">店舗公式</a></nav>
+          <nav class="actions" aria-label="締めのカフェ">
+            <a href="https://www.takashimaya.co.jp/tamagawa/sc/shop/?id=289">お店・ラストオーダー</a>
+            <a href="https://store.starbucks.co.jp/detail-461/">店舗公式</a>
+          </nav>
         </div>
       </article>
     </details>
     <footer>
       <details class="credits">
         <summary>写真・掲載情報について</summary>
-        <p>リンク写真は過去の開催風景。施設・商品・料理の写真は各公式掲載画像を使用し、表示サイズと範囲を調整。</p>
+        <p>リンク写真は過去の開催風景。カフェ候補の写真は食べログ掲載写真で、各写真の下に出典を記載。それ以外の施設・商品・料理の写真は各公式掲載画像を使用。商品・料理・店内は撮影当時の内容で、当日のメニューや営業状況とは異なる場合があります。</p>
         <ul>
           <li>ツリー・イルミネーション：<a href="https://www.rise.sc/eventnews/detail/?cd=001509">二子玉川ライズ</a></li>
           <li>食後のイルミネーション写真：<a href="https://www.takashimaya.co.jp/tamagawa/sc/feature/2026_christmas/">玉川高島屋S.C. 2026年クリスマス公式案内</a>。散歩先の開放時間は<a href="https://www.tokyu.co.jp/area/shibuya/article/arti-01M38X00HFF9MEP5PKN4SP4HDH/">東急電鉄の夜景スポット案内</a>も参照。</li>

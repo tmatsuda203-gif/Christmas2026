@@ -14,6 +14,7 @@
 | 丸の内の本文（検討中） | `public/content/marunouchi.html` |
 | 辰巳・台場の本文（検討中） | `public/content/tatsumi-odaiba.html` |
 | 色・文字・余白・レイアウト | `public/style.css` |
+| 全エリア共通のカフェカード・写真のレイアウト | `public/cafes.css` |
 | ボタン・リンク・開閉・写真選択の共通スタイル | `public/controls.css` |
 | タブ・写真の切り替え・雪・流れ星 | `public/story.js` |
 | 本文の読み込みと失敗時の表示 | `public/area-content.js` |
@@ -22,6 +23,27 @@
 エリアのHTMLは本文だけのファイル。`head`・`body`・外側のタブパネルは書かず、画像やリンクの相対パスは `public/index.html` を基準にする（例：`media/写真.webp`）。既存のIDはタブ内リンクやスクリプトから参照するため維持する。
 
 エリアを追加するときは `public/content/` に本文を作り、`index.html` の対応する `.area-panel` に `data-content="content/ファイル名.html"` と `aria-busy="true"` を付ける。本文を並列で読み込んでから、タブ・写真・空の演出を初期化する。あるエリアの取得に失敗しても、他のエリアは表示できる。
+
+## エリア本文の共通構造
+
+六本木・二子玉川は、昼・夕方・夜を `.scene.scene-day`・`.scene.scene-sunset`・`.scene.scene-night` に分け、その内側を `.scene-inner` で囲む。新しいエリアもこの順序で作る。スケートの評価・写真操作は既存の `.skate-gallery`、ディナーは `.restaurants` と `.restaurant` を使う。
+
+背景の変化を判定する位置は、各エリアに次の目印を1つずつ付ける。表示用のIDやクラスを変更しても、目印は維持する。検討中のエリアには付けない。
+
+| 位置 | 属性 |
+| --- | --- |
+| スケートの `.skate-gallery` | `data-stage="skate"` |
+| カフェの `.stop-header` | `data-stage="cafe"` |
+| イルミネーションの `.stop` | `data-stage="lights"` |
+
+カフェ欄は `.cafe-section` の先頭に `.stop-header`（時刻・h2見出し）を置き、各店を次の順序で記載する。HARBSも他店も同じ構造を使う。
+
+1. `article.cafe-card`：`aria-labelledby` で店名のh3と関連付ける。
+2. `header.cafe-card-header`：`.cafe-location`（種類・フロア）、h3（店名）。
+3. `div.cafe-gallery`：`.cafe-photos` 内に写真ごとのfigureを置く。その下の `.cafe-photo-source` に出典を書く。写真がなければ全体を省略する。
+4. `div.cafe-card-body`：`.cafe-recommendation`（短いおすすめ）、`dl.cafe-facts`（営業時間・予約条件）、`nav.actions`（公式案内・予約）。写真のない補足カードでは基本情報も省略できる。
+
+写真は枚数にかかわらず `.cafe-photos` を使い、各figureの内側を `a > img` とする。列数は画面幅と枚数から自動調整され、店舗別・枚数別の専用クラスは不要。写真の下には必ず `.cafe-photo-source`、本文には `.cafe-recommendation` と `dl.cafe-facts` を置く。新規IDは `marunouchi-cafe-title` のように「エリア名-役割」とし、別エリアと重複させない。カフェ見出しも `roppongi-cafe-title`・`futakotamagawa-cafe-title` の命名に揃えている。ディナーのデザート補足は `aside.cafe-card` として同じ内側の構造を使う。
 
 夜の演出はページ表示ごとに抽選する。雪は1/3、その雪が選ばれた場合にサンタのそりをさらに1/10で抽選（全体では1/30）。流れ星は夜の背景で10秒後、そりは雪が降る夜の背景で15秒後に7秒かけて横切り、それぞれ一度だけ表示する。昼の背景や非表示タブへ移ると待機・表示を中止し、未表示なら夜へ戻ってから待ち直す。動きを減らす設定では演出を表示しない。そりのシルエットは `public/media/santa-sleigh.svg`。飛行中はそりの後ろから金粉をまき、粒はその場に残って1.6〜3.4秒で消える。
 

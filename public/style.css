@@ -286,76 +286,12 @@ h2 {
 .lights { aspect-ratio: 1.12; }
 .lights img { object-position: 50% 70%; }
 .keyaki { aspect-ratio: 1.22; margin-top: .3rem; }
-.break {
+.stop-header {
   display: flex; align-items: center; gap: .8rem; padding: .95rem .2rem .1rem;
   min-height: 3.1rem; font-size: .95rem;
 }
-.break time { color: var(--berry); font-variant-numeric: tabular-nums; font-weight: 600; }
-.break h2 { margin: 0; }
-.strawberry {
-  --berry: #732a40;
-  --line: #c58b96;
-  --ink: #38272b;
-  margin-bottom: 1.3rem;
-  color: var(--ink);
-}
-.strawberry .break { margin-bottom: .65rem; }
-.strawberry-feature, .strawberry-options {
-  overflow: hidden;
-  border: 1px solid #efd8d5;
-  border-radius: .8rem;
-  background: #fff7f4;
-}
-.strawberry-photos {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: .65rem;
-  padding-inline: 1rem;
-}
-.strawberry-photos figure {
-  display: grid;
-  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
-  align-items: center;
-  min-width: 0;
-  margin: 0;
-  overflow: hidden;
-  border: 1px solid #e8cdd0;
-  border-radius: .6rem;
-  background: #fffcfa;
-}
-.strawberry-photos a {
-  display: block;
-  min-width: 0;
-  overflow: hidden;
-}
-.strawberry-photos a:focus-visible { outline-offset: -3px; }
-.strawberry-photos img {
-  display: block;
-  width: 100%;
-  height: auto;
-  aspect-ratio: 480 / 416;
-  object-fit: cover;
-}
-.strawberry-photos figcaption {
-  min-width: 0;
-  padding: .75rem;
-  color: var(--berry);
-  font-size: .875rem;
-  font-weight: 600;
-  line-height: 1.65;
-  overflow-wrap: anywhere;
-}
-@media (min-width: 38rem) {
-  .strawberry-photos { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  .strawberry-photos figure { display: flex; flex-direction: column; }
-  .strawberry-photos a { width: 100%; }
-  .strawberry-photos figcaption { padding: .7rem .45rem; text-align: center; }
-}
-.strawberry-copy { padding: .85rem 1rem; }
-.strawberry-copy h3 { margin: .16rem 0 .35rem; font: 700 1.24rem/1.25 var(--serif); }
-.strawberry-copy p { margin: .28rem 0; font-size: 1rem; line-height: 1.75; }
-.strawberry-copy .strawberry-place { color: var(--berry); font-size: .875rem; }
-.strawberry-options { margin-top: .6rem; }
+.stop-header time { color: var(--berry); font-variant-numeric: tabular-nums; font-weight: 600; }
+.stop-header h2 { margin: 0; }
 .image-note {
   position: absolute; z-index: 2; top: .68rem; right: .68rem; color: #fff8ec;
   padding: .25rem .43rem; background: #22141de6; border-radius: .25rem; font-size: .75rem;
@@ -698,9 +634,6 @@ body:not(.sky-motion) .scene-night {
 .rating-note { color: var(--restaurant-detail); font-size: .8rem; margin: .5rem 0 0; }
 .plan-intro { margin: 0 0 1.2rem; color: #622d3b; font: 500 1rem/1.9 var(--serif); }
 .stop-note { margin: .7rem .2rem .2rem; font-size: .9375rem; line-height: 1.8; }
-.cafe-photo { margin: 0 1rem; }
-.cafe-photo img { display: block; width: 100%; height: auto; aspect-ratio: 1.5; object-fit: cover; border-radius: .6rem; }
-.cafe-photo figcaption { margin-top: .4rem; color: #71534c; font-size: .8rem; line-height: 1.7; }
 .dinner-intro { margin: .7rem 0 0; font-size: .9375rem; line-height: 1.8; }
 .restaurant-pick { border-color: #b79357; box-shadow: 0 0 0 1px #b7935733; }
 .pick-label { display: inline-block; padding: .2rem .4rem; margin: .2rem 0 .1rem .25rem; border: 1px solid #b79357; border-radius: .2rem; color: var(--restaurant-detail); font: 600 .8rem/1.3 var(--sans); vertical-align: middle; }

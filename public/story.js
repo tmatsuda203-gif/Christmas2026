@@ -158,9 +158,9 @@ function initializeStory() {
 
   function updateSky() {
     const activePanel = areaPanels.find(panel => !panel.hidden);
-    const skateGallery = activePanel?.querySelector('.skate-gallery');
-    const cafe = activePanel?.querySelector('.break');
-    const lights = activePanel?.querySelector('[data-night-start], #lights');
+    const skateGallery = activePanel?.querySelector('[data-stage="skate"]');
+    const cafe = activePanel?.querySelector('[data-stage="cafe"]');
+    const lights = activePanel?.querySelector('[data-stage="lights"]');
     if (!skateGallery || !cafe || !lights) {
       sky.style.setProperty('--sunset-opacity', 0);
       sky.style.setProperty('--night-opacity', 0);
