@@ -37,7 +37,12 @@ body:not(.sky-motion) .scene-night {
   outline-offset: -5px;
   box-shadow: inset 0 0 0 7px #271b25;
 }
-.area-panel:focus-visible { outline-offset: -3px; }
+/* A fragment URL can focus an entire panel in Safari without keyboard input. */
+.area-panel:focus { outline: none; }
+.keyboard-navigation .area-panel:focus-visible {
+  outline: 3px solid var(--control-focus);
+  outline-offset: -3px;
+}
 
 /* Links used as actions share button sizing and may wrap instead of clipping. */
 :is(.actions, .dinner-jumps) {
