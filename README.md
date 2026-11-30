@@ -1,16 +1,32 @@
 # 12月23日クリスマス
 
-公開用のHTML・CSS・JavaScriptと写真は `public/` に置いている。情報更新欄は `public/index.html` の `id="updates"`。
+公開用のファイルは `public/` に置いている。ビルドや追加パッケージは不要で、Cloudflareではこれまでどおり `public/` を公開する。
+
+## 更新するファイル
+
+| 内容 | ファイル |
+| --- | --- |
+| 日付・最新情報・エリアのタブ | `public/index.html` |
+| 六本木の予定・リンク評価・お店・写真の出典 | `public/content/roppongi.html` |
+| 二子玉川の予定・リンク評価・お店・写真の出典 | `public/content/futakotamagawa.html` |
+| 色・文字・余白・レイアウト | `public/style.css` |
+| タブ・写真の切り替え・雪・流れ星 | `public/story.js` |
+| 本文の読み込みと失敗時の表示 | `public/area-content.js` |
+| 読み込みと画面初期化の順序 | `public/app.js` |
+
+エリアのHTMLは本文だけのファイル。`head`・`body`・外側のタブパネルは書かず、画像やリンクの相対パスは `public/index.html` を基準にする（例：`media/写真.webp`）。既存のIDはタブ内リンクやスクリプトから参照するため維持する。
+
+エリアを追加するときは `public/content/` に本文を作り、`index.html` の対応する `.area-panel` に `data-content="content/ファイル名.html"` と `aria-busy="true"` を付ける。本文を並列で読み込んでから、タブ・写真・空の演出を初期化する。あるエリアの取得に失敗しても、他のエリアは表示できる。
 
 ## 手元で見る
 
 リポジトリの直下で次を実行し、ブラウザーで `http://127.0.0.1:8000/` を開く。
 
 ```sh
-python3 -m http.server 8000 --bind 127.0.0.1 --directory public
+py -3 -m http.server 8000 --bind 127.0.0.1 --directory public
 ```
 
-HTML単体で開ける `preview.html` は配布用の `roppongi-date-cloudflare.zip` に収録。
+macOS/Linuxでは `py -3` を `python3` に読み替える。本文をHTTPで読み込むため、HTMLファイルの直接オープンではなく、このURLから見る。JavaScriptを有効にしておく。
 
 ## 二人だけのURLにする
 

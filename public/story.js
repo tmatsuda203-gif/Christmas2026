@@ -1,173 +1,175 @@
-const sky = document.querySelector('.sky');
-const shootingStar = sky.querySelector('.shooting-star');
-const skateGalleries = [...document.querySelectorAll('.skate-gallery')].map(gallery => ({
-  gallery,
-  layout: gallery.querySelector('.skate-layout'),
-  track: gallery.querySelector('.skate-track'),
-  thumbnails: gallery.querySelector('.gallery-thumbnails'),
-  buttons: [...gallery.querySelectorAll('.gallery-thumbnails button')]
-}));
-const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
-const areaTablist = document.querySelector('.area-tabs');
-const areaTabs = [...areaTablist.querySelectorAll('[role="tab"]')];
-const areaPanels = [...document.querySelectorAll('.area-panel')];
-let skyFrame = null;
-let starryNight = false;
-let snowSelected = null;
-let shootingStarPlayed = false;
-let shootingStarTimer = null;
+function initializeStory() {
+  const sky = document.querySelector('.sky');
+  const shootingStar = sky.querySelector('.shooting-star');
+  const skateGalleries = [...document.querySelectorAll('.skate-gallery')].map(gallery => ({
+    gallery,
+    layout: gallery.querySelector('.skate-layout'),
+    track: gallery.querySelector('.skate-track'),
+    thumbnails: gallery.querySelector('.gallery-thumbnails'),
+    buttons: [...gallery.querySelectorAll('.gallery-thumbnails button')]
+  }));
+  const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+  const areaTablist = document.querySelector('.area-tabs');
+  const areaTabs = [...areaTablist.querySelectorAll('[role="tab"]')];
+  const areaPanels = [...document.querySelectorAll('.area-panel')];
+  let skyFrame = null;
+  let starryNight = false;
+  let snowSelected = null;
+  let shootingStarPlayed = false;
+  let shootingStarTimer = null;
 
-function syncSkyEffects() {
-  const paused = reducedMotion.matches || document.hidden;
-  document.body.classList.toggle('sky-paused', paused);
-  // Keep the same one-in-three snow choice for this page view.
-  if (!paused && starryNight && snowSelected === null) snowSelected = Math.random() < 1 / 3;
-  document.body.classList.toggle('snowing', !paused && starryNight && snowSelected === true);
+  function syncSkyEffects() {
+    const paused = reducedMotion.matches || document.hidden;
+    document.body.classList.toggle('sky-paused', paused);
+    // Keep the same one-in-three snow choice for this page view.
+    if (!paused && starryNight && snowSelected === null) snowSelected = Math.random() < 1 / 3;
+    document.body.classList.toggle('snowing', !paused && starryNight && snowSelected === true);
 
-  if (paused || !starryNight) {
-    window.clearTimeout(shootingStarTimer);
-    shootingStarTimer = null;
-    shootingStar.classList.remove('is-shooting');
-    return;
+    if (paused || !starryNight) {
+      window.clearTimeout(shootingStarTimer);
+      shootingStarTimer = null;
+      shootingStar.classList.remove('is-shooting');
+      return;
+    }
+
+    if (shootingStarPlayed || shootingStarTimer !== null) return;
+
+    shootingStarTimer = window.setTimeout(() => {
+      shootingStarTimer = null;
+      shootingStarPlayed = true;
+      shootingStar.style.setProperty('--meteor-x', `${38 + Math.random() * 44}%`);
+      shootingStar.style.setProperty('--meteor-y', `${6 + Math.random() * 18}%`);
+      shootingStar.classList.add('is-shooting');
+    }, 10000);
   }
 
-  if (shootingStarPlayed || shootingStarTimer !== null) return;
+  function fadeBetween(value, start, end) {
+    const t = Math.max(0, Math.min(1, (value - start) / (end - start)));
+    return t * t * (3 - 2 * t);
+  }
 
-  shootingStarTimer = window.setTimeout(() => {
-    shootingStarTimer = null;
-    shootingStarPlayed = true;
-    shootingStar.style.setProperty('--meteor-x', `${38 + Math.random() * 44}%`);
-    shootingStar.style.setProperty('--meteor-y', `${6 + Math.random() * 18}%`);
-    shootingStar.classList.add('is-shooting');
-  }, 10000);
-}
+  function updateSky() {
+    const activePanel = areaPanels.find(panel => !panel.hidden);
+    const skateGallery = activePanel?.querySelector('.skate-gallery');
+    const cafe = activePanel?.querySelector('.break');
+    const lights = activePanel?.querySelector('[data-night-start], #lights');
+    if (!skateGallery || !cafe || !lights) {
+      sky.style.setProperty('--sunset-opacity', 0);
+      sky.style.setProperty('--night-opacity', 0);
+      document.body.classList.remove('night');
+      starryNight = false;
+      syncSkyEffects();
+      skyFrame = null;
+      return;
+    }
+    const y = window.scrollY;
+    const height = window.innerHeight;
+    const galleryTop = y + skateGallery.getBoundingClientRect().top;
+    const cafeTop = y + cafe.getBoundingClientRect().top;
+    const lightsTop = y + lights.getBoundingClientRect().top;
+    const sunsetStart = Math.max(48, galleryTop - height * .46);
+    const sunsetEnd = Math.max(sunsetStart + 96, cafeTop - height * .48);
+    const nightStart = Math.max(sunsetEnd + 36, lightsTop - height * .74);
+    const nightEnd = Math.max(nightStart + 160, lightsTop - height * .16);
+    let sunset = fadeBetween(y, sunsetStart, sunsetEnd);
+    let night = fadeBetween(y, nightStart, nightEnd);
+    if (reducedMotion.matches) {
+      sunset = Number(sunset >= .5);
+      night = Number(night >= .5);
+    }
 
-function fadeBetween(value, start, end) {
-  const t = Math.max(0, Math.min(1, (value - start) / (end - start)));
-  return t * t * (3 - 2 * t);
-}
-
-function updateSky() {
-  const activePanel = areaPanels.find(panel => !panel.hidden);
-  const skateGallery = activePanel?.querySelector('.skate-gallery');
-  const cafe = activePanel?.querySelector('.break');
-  const lights = activePanel?.querySelector('[data-night-start], #lights');
-  if (!skateGallery || !cafe || !lights) {
-    sky.style.setProperty('--sunset-opacity', 0);
-    sky.style.setProperty('--night-opacity', 0);
-    document.body.classList.remove('night');
-    starryNight = false;
+    sky.style.setProperty('--sunset-opacity', sunset);
+    sky.style.setProperty('--night-opacity', night);
+    document.body.classList.toggle('night', night >= .49);
+    document.body.classList.add('sky-motion');
+    starryNight = night >= .85;
     syncSkyEffects();
     skyFrame = null;
-    return;
-  }
-  const y = window.scrollY;
-  const height = window.innerHeight;
-  const galleryTop = y + skateGallery.getBoundingClientRect().top;
-  const cafeTop = y + cafe.getBoundingClientRect().top;
-  const lightsTop = y + lights.getBoundingClientRect().top;
-  const sunsetStart = Math.max(48, galleryTop - height * .46);
-  const sunsetEnd = Math.max(sunsetStart + 96, cafeTop - height * .48);
-  const nightStart = Math.max(sunsetEnd + 36, lightsTop - height * .74);
-  const nightEnd = Math.max(nightStart + 160, lightsTop - height * .16);
-  let sunset = fadeBetween(y, sunsetStart, sunsetEnd);
-  let night = fadeBetween(y, nightStart, nightEnd);
-  if (reducedMotion.matches) {
-    sunset = Number(sunset >= .5);
-    night = Number(night >= .5);
   }
 
-  sky.style.setProperty('--sunset-opacity', sunset);
-  sky.style.setProperty('--night-opacity', night);
-  document.body.classList.toggle('night', night >= .49);
-  document.body.classList.add('sky-motion');
-  starryNight = night >= .85;
-  syncSkyEffects();
-  skyFrame = null;
-}
+  function requestSkyUpdate() {
+    if (skyFrame === null) skyFrame = window.requestAnimationFrame(updateSky);
+  }
 
-function requestSkyUpdate() {
-  if (skyFrame === null) skyFrame = window.requestAnimationFrame(updateSky);
-}
+  if (document.body.hasAttribute('data-sky-motion')) {
+    window.addEventListener('scroll', requestSkyUpdate, { passive: true });
+    window.addEventListener('resize', requestSkyUpdate);
+    window.addEventListener('pageshow', requestSkyUpdate);
+    window.addEventListener('load', requestSkyUpdate);
+    document.addEventListener('visibilitychange', syncSkyEffects);
+    reducedMotion.addEventListener('change', requestSkyUpdate);
+    shootingStar.addEventListener('animationend', () => shootingStar.classList.remove('is-shooting'));
+    updateSky();
+  }
 
-if (document.body.hasAttribute('data-sky-motion')) {
-  window.addEventListener('scroll', requestSkyUpdate, { passive: true });
-  window.addEventListener('resize', requestSkyUpdate);
-  window.addEventListener('pageshow', requestSkyUpdate);
-  window.addEventListener('load', requestSkyUpdate);
-  document.addEventListener('visibilitychange', syncSkyEffects);
-  reducedMotion.addEventListener('change', requestSkyUpdate);
-  shootingStar.addEventListener('animationend', () => shootingStar.classList.remove('is-shooting'));
-  updateSky();
-}
+  function updateSkateThumbnails() {
+    skateGalleries.forEach(({ track, buttons }) => {
+      if (!track.clientWidth) return;
+      const active = Math.min(buttons.length - 1, Math.round(track.scrollLeft / track.clientWidth));
+      buttons.forEach((button, index) => {
+        if (index === active) button.setAttribute('aria-current', 'true');
+        else button.removeAttribute('aria-current');
+      });
+    });
+  }
 
-function updateSkateThumbnails() {
-  skateGalleries.forEach(({ track, buttons }) => {
-    if (!track.clientWidth) return;
-    const active = Math.min(buttons.length - 1, Math.round(track.scrollLeft / track.clientWidth));
+  skateGalleries.forEach(({ gallery, layout, track, thumbnails, buttons }) => {
     buttons.forEach((button, index) => {
-      if (index === active) button.setAttribute('aria-current', 'true');
-      else button.removeAttribute('aria-current');
+      button.addEventListener('click', () => {
+        track.scrollTo({ left: index * track.clientWidth, behavior: reducedMotion.matches ? 'instant' : 'smooth' });
+      });
     });
-  });
-}
-
-skateGalleries.forEach(({ gallery, layout, track, thumbnails, buttons }) => {
-  buttons.forEach((button, index) => {
-    button.addEventListener('click', () => {
-      track.scrollTo({ left: index * track.clientWidth, behavior: reducedMotion.matches ? 'instant' : 'smooth' });
+    thumbnails.hidden = false;
+    layout.addEventListener('toggle', () => {
+      if (!layout.open && gallery.getBoundingClientRect().top < 0) {
+        gallery.scrollIntoView({ block: 'start' });
+      }
+      updateSkateThumbnails();
+      if (document.body.hasAttribute('data-sky-motion')) requestSkyUpdate();
     });
+    track.addEventListener('scroll', updateSkateThumbnails, { passive: true });
   });
-  thumbnails.hidden = false;
-  layout.addEventListener('toggle', () => {
-    if (!layout.open && gallery.getBoundingClientRect().top < 0) {
-      gallery.scrollIntoView({ block: 'start' });
-    }
-    updateSkateThumbnails();
-    if (document.body.hasAttribute('data-sky-motion')) requestSkyUpdate();
-  });
-  track.addEventListener('scroll', updateSkateThumbnails, { passive: true });
-});
-window.addEventListener('resize', updateSkateThumbnails);
-updateSkateThumbnails();
-
-function selectArea(tab, updateUrl = false) {
-  const panelId = tab.getAttribute('aria-controls');
-  areaTabs.forEach(button => {
-    const selected = button === tab;
-    button.setAttribute('aria-selected', String(selected));
-    button.tabIndex = selected ? 0 : -1;
-  });
-  areaPanels.forEach(panel => { panel.hidden = panel.id !== panelId; });
-  document.querySelector('[data-active-area]').textContent = tab.textContent;
-  document.title = `12月23日・${tab.textContent}`;
-  if (updateUrl) window.history.replaceState(null, '', `#${panelId}`);
-  updateSky();
+  window.addEventListener('resize', updateSkateThumbnails);
   updateSkateThumbnails();
-}
 
-function selectAreaFromHash() {
-  const target = document.getElementById(window.location.hash.slice(1));
-  const panel = target?.closest('.area-panel');
-  const tab = areaTabs.find(button => button.getAttribute('aria-controls') === panel?.id);
-  if (tab) selectArea(tab);
-  else if (!window.location.hash) selectArea(areaTabs[0]);
-}
+  function selectArea(tab, updateUrl = false) {
+    const panelId = tab.getAttribute('aria-controls');
+    areaTabs.forEach(button => {
+      const selected = button === tab;
+      button.setAttribute('aria-selected', String(selected));
+      button.tabIndex = selected ? 0 : -1;
+    });
+    areaPanels.forEach(panel => { panel.hidden = panel.id !== panelId; });
+    document.querySelector('[data-active-area]').textContent = tab.textContent;
+    document.title = `12月23日・${tab.textContent}`;
+    if (updateUrl) window.history.replaceState(null, '', `#${panelId}`);
+    updateSky();
+    updateSkateThumbnails();
+  }
 
-areaTabs.forEach((tab, index) => {
-  tab.addEventListener('click', () => selectArea(tab, true));
-  tab.addEventListener('keydown', event => {
-    let nextIndex;
-    if (event.key === 'ArrowRight') nextIndex = (index + 1) % areaTabs.length;
-    else if (event.key === 'ArrowLeft') nextIndex = (index + areaTabs.length - 1) % areaTabs.length;
-    else if (event.key === 'Home') nextIndex = 0;
-    else if (event.key === 'End') nextIndex = areaTabs.length - 1;
-    else return;
-    event.preventDefault();
-    areaTabs[nextIndex].focus();
-    selectArea(areaTabs[nextIndex], true);
+  function selectAreaFromHash() {
+    const target = document.getElementById(window.location.hash.slice(1));
+    const panel = target?.closest('.area-panel');
+    const tab = areaTabs.find(button => button.getAttribute('aria-controls') === panel?.id);
+    if (tab) selectArea(tab);
+    else if (!window.location.hash) selectArea(areaTabs[0]);
+  }
+
+  areaTabs.forEach((tab, index) => {
+    tab.addEventListener('click', () => selectArea(tab, true));
+    tab.addEventListener('keydown', event => {
+      let nextIndex;
+      if (event.key === 'ArrowRight') nextIndex = (index + 1) % areaTabs.length;
+      else if (event.key === 'ArrowLeft') nextIndex = (index + areaTabs.length - 1) % areaTabs.length;
+      else if (event.key === 'Home') nextIndex = 0;
+      else if (event.key === 'End') nextIndex = areaTabs.length - 1;
+      else return;
+      event.preventDefault();
+      areaTabs[nextIndex].focus();
+      selectArea(areaTabs[nextIndex], true);
+    });
   });
-});
-window.addEventListener('hashchange', selectAreaFromHash);
-selectAreaFromHash();
-areaTablist.hidden = false;
+  window.addEventListener('hashchange', selectAreaFromHash);
+  selectAreaFromHash();
+  areaTablist.hidden = false;
+}
