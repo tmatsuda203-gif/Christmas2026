@@ -13,6 +13,7 @@
   <link rel="stylesheet" href="controls.css">
   <link rel="stylesheet" href="page-tools.css">
   <script src="updates.js" defer></script>
+  <script src="checklist.js" defer></script>
   <script src="area-content.js" defer></script>
   <script src="publication.js" defer></script>
   <script src="accessibility.js" defer></script>
@@ -88,8 +89,18 @@
               <li data-check-area="jingugaien"><label class="check-item"><input type="checkbox" data-check-id="jingugaien-benoit"><span class="updates-area">神宮外苑</span><span class="check-text">ブノワ青山：予約画面で12/23と入店時刻を指定して確認。20:30終了の希望を相談</span><span class="check-face" data-character="polarbear" aria-hidden="true"></span></label></li>
               <li data-check-area="jingugaien"><label class="check-item"><input type="checkbox" data-check-id="jingugaien-hamasaki"><span class="updates-area">神宮外苑</span><span class="check-text">リストランテ濱﨑：予約は電話のみ。終了時刻・当日の料理を相談</span><span class="check-face" data-character="tree" aria-hidden="true"></span></label></li>
             </ul>
+            <p class="checks-empty" data-checks-empty hidden>このエリアの確認事項はまだありません</p>
           </div>
-          <p class="checks-status" data-checks-status role="status"></p>
+          <form class="checks-add" data-checks-add hidden>
+            <label class="checks-add-label" for="checks-add-text">確認事項を追加</label>
+            <select name="area" aria-label="追加するエリア" data-checks-area-select></select>
+            <input id="checks-add-text" name="text" type="text" maxlength="200" required autocomplete="off" placeholder="確認事項を追加…">
+            <button type="submit" aria-label="追加" title="追加"></button>
+          </form>
+          <div class="checks-tools">
+            <p class="checks-status" data-checks-status role="status"></p>
+            <button class="checks-edit-toggle" type="button" data-checks-edit aria-pressed="false" hidden>編集</button>
+          </div>
           <p class="updates-help" id="checks-help"></p>
         </details>
       </div>

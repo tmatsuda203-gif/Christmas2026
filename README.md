@@ -2,15 +2,20 @@
 
 公開用のファイルは `public/` に置いている。ビルドや追加パッケージは不要で、Cloudflareではこれまでどおり `public/` を公開する。
 
-確認事項のチェック状態だけはサーバー側で共有する。本番はCloudflare Pages（christmas-date-2026.pages.dev）で、`functions/api/checks.js` が `/api/checks` を受け、`worker.js` の `handleChecks` でCloudflare KV（バインディング名 `CHECKS`）に1項目1キー（`check:<data-check-id>`）で保存する。KVのバインディングはPagesのダッシュボード（設定 → バインディング）で `CHECKS` として追加する。`wrangler.jsonc` はWorkersで公開する場合の設定で、Pagesは読まない。APIに届かないとき（ローカルの静的プレビュー等）は、ブラウザーの保存だけで動き、欄の下に「この端末だけに保存中」と表示する。確認事項の欄はエリアタブの下にあり、選択中のエリアの項目と全エリア共通の項目だけを表示する（該当がなければ欄ごと隠す）。確認事項を追加するときは、`li` に `data-check-area`（エリアパネルのid、全エリア共通は `all`）を付け、`label.check-item` 内のcheckboxにエリア名を含む新しい `data-check-id` を付け、既存のidは変えない（変えると保存済みのチェックが外れる）。右端の `span.check-face` には `data-character` でキャラクター（snowman・reindeer・gingerbread・elf・polarbear・tree）を指定する。絵は `public/media/characters/` の「名前-thinking.svg」（未確認）と「名前-happy.svg」（確認済み）で、キャラクターを足すときは2枚とも作り、`style.css` に同じ形の1行を追加する。
+確認事項はページ上で追加・編集・削除でき、チェックとあわせてサーバー側で共有する（URLを知る人は誰でも編集できる）。本番はCloudflare Pages（christmas-date-2026.pages.dev）で、`functions/api/checklist.js` が `/api/checklist` を受け、`worker.js` の `handleChecklist` がCloudflare KV（バインディング名 `CHECKS`）のキー `checklist` に一覧全体（`{ items: [{ id, area, text, character, checked }] }`）を保存する。変更は `add`・`edit`・`delete`・`check` の操作としてPOSTし、サーバーで一覧に反映する。KVのバインディングはPagesのダッシュボード（設定 → バインディング）で `CHECKS` として追加する。`wrangler.jsonc` はWorkersで公開する場合の設定で、Pagesは読まない。画面側の処理は `public/checklist.js`。
+
+`index.html` に書いた確認事項は、サーバーに一覧がまだないときの初期データ（初回に `seed` として送る）と、読み込み中の表示にだけ使う。一覧ができた後にHTMLを書き換えても本番には反映されないので、項目の変更はページの「編集」から行う。初期データの各 `li` には `data-check-area`（エリアパネルのid、全エリア共通は `all`）、checkboxに `data-check-id`、`span.check-face` に `data-character` を付ける。画面から追加した項目のキャラクター（snowman・reindeer・gingerbread・elf・polarbear・tree）は自動で割り当てる。追加先で直前に並ぶ項目（一覧の最後と、そのエリアのタブで最後に表示される項目）と同じキャラは選ばず、残りから使われている数が少ないものを選ぶ（同数ならランダム）。絵は `public/media/characters/` の「名前-thinking.svg」（未確認）と「名前-happy.svg」（確認済み）で、キャラクターを足すときは2枚とも作り、`style.css` に同じ形の1行と `worker.js` の `CHARACTERS` への追加を行う。
+
+確認事項の欄はエリアタブの下にあり、選択中のエリアの項目と全エリア共通の項目だけを表示する。サーバーに届かないとき（ローカルの静的プレビュー等）は、最後に読み込んだ一覧をブラウザーの保存から表示し、チェックだけ端末に保存してつながったときに送り直す。この間は編集ボタンを出さない。
 
 ## 更新するファイル
 
 | 内容 | ファイル |
 | --- | --- |
 | 日付・最新情報・確認事項・エリアのタブ | `public/index.html` |
-| 最新情報・確認事項の件数表示・スクロール欄の高さ調整・チェックの共有 | `public/updates.js` |
-| 確認事項のチェックを保存するAPI（Cloudflare KV） | `functions/api/checks.js`・`worker.js`（Workers用の設定は `wrangler.jsonc`） |
+| 最新情報・確認事項の件数表示・スクロール欄の高さ調整 | `public/updates.js` |
+| 確認事項の表示・エリア別の絞り込み・追加・編集・削除・共有 | `public/checklist.js` |
+| 確認事項を保存するAPI（Cloudflare KV） | `functions/api/checklist.js`・`worker.js`（Workers用の設定は `wrangler.jsonc`） |
 | 六本木の予定・リンク評価・お店・写真の出典 | `public/content/roppongi.html` |
 | 二子玉川の予定・リンク評価・お店・写真の出典 | `public/content/futakotamagawa.html` |
 | 神宮外苑・表参道の予定・リンク評価・お店・写真の出典 | `public/content/jingugaien.html` |
