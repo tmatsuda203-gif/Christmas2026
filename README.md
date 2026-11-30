@@ -16,13 +16,21 @@
 | 色・文字・余白・レイアウト | `public/style.css` |
 | 全エリア共通のカフェカード・写真のレイアウト | `public/cafes.css` |
 | ボタン・リンク・開閉・写真選択の共通スタイル | `public/controls.css` |
-| タブ・写真の切り替え・雪・流れ星 | `public/story.js` |
+| エリアタブ・URLハッシュ・キーボード操作 | `public/area-tabs.js` |
+| スケート写真の切り替え・サムネイル | `public/galleries.js` |
+| 背景色・昼夕夜の切り替え・Safariの背景追従 | `public/sky.js` |
+| 雪・流れ星・サンタと軌跡 | `public/sky-effects.js` |
+| キーボード操作時のフォーカス表示 | `public/accessibility.js` |
+| リンク評価の星・点数・読み上げ表記 | `public/ratings.js` |
 | 本文の読み込みと失敗時の表示 | `public/area-content.js` |
-| 読み込みと画面初期化の順序 | `public/app.js` |
+| 読み込みと各機能の初期化順序・連携 | `public/app.js` |
+| 構造・参照・画像ファイルの一括チェック | `scripts/check_site.py` |
 
 エリアのHTMLは本文だけのファイル。`head`・`body`・外側のタブパネルは書かず、画像やリンクの相対パスは `public/index.html` を基準にする（例：`media/写真.webp`）。既存のIDはタブ内リンクやスクリプトから参照するため維持する。
 
 エリアを追加するときは `public/content/` に本文を作り、`index.html` の対応する `.area-panel` に `data-content="content/ファイル名.html"` と `aria-busy="true"` を付ける。本文を並列で読み込んでから、タブ・写真・空の演出を初期化する。あるエリアの取得に失敗しても、他のエリアは表示できる。
+
+JavaScriptは通常の `defer` スクリプトとして読み込む。`app.js` が本文の取得後に評価・背景・写真・タブを初期化し、タブや写真レイアウトの変更時に背景の再計算を依頼する。各機能の状態やタイマーは、その機能のファイル内で管理する。
 
 ## エリア本文の共通構造
 
@@ -45,6 +53,8 @@
 
 写真は枚数にかかわらず `.cafe-photos` を使い、各figureの内側を `a > img` とする。列数は画面幅と枚数から自動調整され、店舗別・枚数別の専用クラスは不要。写真の下には必ず `.cafe-photo-source`、本文には `.cafe-recommendation` と `dl.cafe-facts` を置く。新規IDは `marunouchi-cafe-title` のように「エリア名-役割」とし、別エリアと重複させない。カフェ見出しも `roppongi-cafe-title`・`futakotamagawa-cafe-title` の命名に揃えている。ディナーのデザート補足は `aside.cafe-card` として同じ内側の構造を使う。
 
+リンク評価の点数は、各 `.skate-rating-row` の `data-score="4"` のような1〜5の値だけを編集する。`data-rating` と説明側の `data-rating-note` を同じキーにする。星の欄の `dd` と説明見出しの `dt` は空にし、`ratings.js` が同じ点数から生成する。説明本文で点数を出す場合は `<span data-rating-score></span>` を使う。スケート写真の列数も `galleries.js` がサムネイル数から設定するため、`--gallery-count` の手入力は不要。
+
 夜の演出はページ表示ごとに抽選する。雪は1/3、その雪が選ばれた場合にサンタのそりをさらに1/10で抽選（全体では1/30）。流れ星は夜の背景で10秒後、そりは雪が降る夜の背景で15秒後に7秒かけて横切り、それぞれ一度だけ表示する。昼の背景や非表示タブへ移ると待機・表示を中止し、未表示なら夜へ戻ってから待ち直す。動きを減らす設定では演出を表示しない。そりのシルエットは `public/media/santa-sleigh.svg`。飛行中はそりの後ろから金粉をまき、粒はその場に残って1.6〜3.4秒で消える。
 
 最新情報は `index.html` の `.updates-list` に新しい順で追加する。各項目はエリア名の `.updates-area` と本文の `p` で構成する。初期状態は閉じ、開くと最新3件を表示して4件目以降を欄内でスクロールする。件数と表示範囲は `updates.js` が自動計算するため、件数ごとの高さ指定は不要。内容を更新したら見出しの更新日も変更する。
@@ -60,6 +70,28 @@ py -3 -m http.server 8000 --bind 127.0.0.1 --directory public
 ```
 
 macOS/Linuxでは `py -3` を `python3` に読み替える。本文をHTTPで読み込むため、HTMLファイルの直接オープンではなく、このURLから見る。JavaScriptを有効にしておく。
+
+## 変更後の確認
+
+公開前に、リポジトリの直下で次を実行する。Python 3.9以上の標準機能だけで動き、ブラウザー・ネットワーク・追加パッケージは使わない。
+
+```sh
+py -3 scripts/check_site.py
+```
+
+全エリアを結合した状態で、HTMLの閉じ忘れ、ID重複、参照先・ローカル画像の欠落、カフェカードの必須欄、写真とサムネイルの対応、評価点と説明の対応を確認する。問題があればファイル名・行番号と理由を表示し、終了コード1を返す。
+
+チェック自体の異常検出を確かめる場合は次を実行する。一時コピーに不整合を作って検証し、元の公開ファイルは変更しない。
+
+```sh
+py -3 -B -m unittest discover -s scripts -p "test_*.py"
+```
+
+Node.jsがある環境では、タブ・URLハッシュ・キーボード、写真操作、点数の再描画、昼夜の切り替え、演出の一度限りの表示・中断・再開も確認できる。実ブラウザーの描画確認は別途行う。
+
+```sh
+node scripts/check_interactions.cjs
+```
 
 ## 二人だけのURLにする
 
