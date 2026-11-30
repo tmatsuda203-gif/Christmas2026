@@ -1,17 +1,16 @@
 const sky = document.querySelector('.sky');
 const shootingStar = sky.querySelector('.shooting-star');
-const cafe = document.querySelector('.break');
-const lights = document.querySelector('#lights');
-const skateGallery = document.querySelector('.skate-gallery');
-const skateLayout = document.querySelector('.skate-layout');
-const skateTrack = document.querySelector('.skate-track');
-const skateThumbnails = document.querySelector('.gallery-thumbnails');
-const skateButtons = [...skateThumbnails.querySelectorAll('button')];
+const skateGalleries = [...document.querySelectorAll('.skate-gallery')].map(gallery => ({
+  gallery,
+  layout: gallery.querySelector('.skate-layout'),
+  track: gallery.querySelector('.skate-track'),
+  thumbnails: gallery.querySelector('.gallery-thumbnails'),
+  buttons: [...gallery.querySelectorAll('.gallery-thumbnails button')]
+}));
 const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 const areaTablist = document.querySelector('.area-tabs');
 const areaTabs = [...areaTablist.querySelectorAll('[role="tab"]')];
 const areaPanels = [...document.querySelectorAll('.area-panel')];
-const roppongiPanel = document.querySelector('#roppongi');
 let skyFrame = null;
 let starryNight = false;
 let snowSelected = null;
@@ -49,7 +48,11 @@ function fadeBetween(value, start, end) {
 }
 
 function updateSky() {
-  if (roppongiPanel.hidden) {
+  const activePanel = areaPanels.find(panel => !panel.hidden);
+  const skateGallery = activePanel?.querySelector('.skate-gallery');
+  const cafe = activePanel?.querySelector('.break');
+  const lights = activePanel?.querySelector('[data-night-start], #lights');
+  if (!skateGallery || !cafe || !lights) {
     sky.style.setProperty('--sunset-opacity', 0);
     sky.style.setProperty('--night-opacity', 0);
     document.body.classList.remove('night');
@@ -91,6 +94,7 @@ if (document.body.hasAttribute('data-sky-motion')) {
   window.addEventListener('scroll', requestSkyUpdate, { passive: true });
   window.addEventListener('resize', requestSkyUpdate);
   window.addEventListener('pageshow', requestSkyUpdate);
+  window.addEventListener('load', requestSkyUpdate);
   document.addEventListener('visibilitychange', syncSkyEffects);
   reducedMotion.addEventListener('change', requestSkyUpdate);
   shootingStar.addEventListener('animationend', () => shootingStar.classList.remove('is-shooting'));
@@ -98,28 +102,32 @@ if (document.body.hasAttribute('data-sky-motion')) {
 }
 
 function updateSkateThumbnails() {
-  if (!skateTrack.clientWidth) return;
-  const active = Math.min(skateButtons.length - 1, Math.round(skateTrack.scrollLeft / skateTrack.clientWidth));
-  skateButtons.forEach((button, index) => {
-    if (index === active) button.setAttribute('aria-current', 'true');
-    else button.removeAttribute('aria-current');
+  skateGalleries.forEach(({ track, buttons }) => {
+    if (!track.clientWidth) return;
+    const active = Math.min(buttons.length - 1, Math.round(track.scrollLeft / track.clientWidth));
+    buttons.forEach((button, index) => {
+      if (index === active) button.setAttribute('aria-current', 'true');
+      else button.removeAttribute('aria-current');
+    });
   });
 }
 
-skateButtons.forEach((button, index) => {
-  button.addEventListener('click', () => {
-    skateTrack.scrollTo({ left: index * skateTrack.clientWidth, behavior: reducedMotion.matches ? 'instant' : 'smooth' });
+skateGalleries.forEach(({ gallery, layout, track, thumbnails, buttons }) => {
+  buttons.forEach((button, index) => {
+    button.addEventListener('click', () => {
+      track.scrollTo({ left: index * track.clientWidth, behavior: reducedMotion.matches ? 'instant' : 'smooth' });
+    });
   });
+  thumbnails.hidden = false;
+  layout.addEventListener('toggle', () => {
+    if (!layout.open && gallery.getBoundingClientRect().top < 0) {
+      gallery.scrollIntoView({ block: 'start' });
+    }
+    updateSkateThumbnails();
+    if (document.body.hasAttribute('data-sky-motion')) requestSkyUpdate();
+  });
+  track.addEventListener('scroll', updateSkateThumbnails, { passive: true });
 });
-skateThumbnails.hidden = false;
-skateLayout.addEventListener('toggle', () => {
-  if (!skateLayout.open && skateGallery.getBoundingClientRect().top < 0) {
-    skateGallery.scrollIntoView({ block: 'start' });
-  }
-  updateSkateThumbnails();
-  if (document.body.hasAttribute('data-sky-motion')) requestSkyUpdate();
-});
-skateTrack.addEventListener('scroll', updateSkateThumbnails, { passive: true });
 window.addEventListener('resize', updateSkateThumbnails);
 updateSkateThumbnails();
 

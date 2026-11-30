@@ -594,7 +594,7 @@ a:focus-visible, summary:focus-visible { outline: 2px solid #bd7f44; outline-off
 .gallery-note { pointer-events: none; }
 .gallery-thumbnails:not([hidden]) {
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-columns: repeat(var(--gallery-count, 5), minmax(0, 1fr));
   gap: .32rem;
   margin-top: .37rem;
 }
@@ -721,6 +721,15 @@ body:not(.sky-motion) .scene-night {
 .restaurant .actions { gap: .55rem; padding: 0; }
 .restaurant .actions a { padding-inline: 0; font-size: .82rem; }
 .rating-note { color: var(--restaurant-detail); font-size: .8rem; margin: .5rem 0 0; }
+.plan-intro { margin: 0 0 1.2rem; color: #622d3b; font: 500 1rem/1.9 var(--serif); }
+.stop-note { margin: .7rem .2rem .2rem; font-size: .9375rem; line-height: 1.8; }
+.cafe-photo { margin: 0 1rem; }
+.cafe-photo img { display: block; width: 100%; height: auto; aspect-ratio: 1.5; object-fit: cover; border-radius: .6rem; }
+.cafe-photo figcaption { margin-top: .4rem; color: #71534c; font-size: .8rem; line-height: 1.7; }
+.dinner-intro { margin: .7rem 0 0; font-size: .9375rem; line-height: 1.8; }
+.restaurant-pick { border-color: #b79357; box-shadow: 0 0 0 1px #b7935733; }
+.pick-label { display: inline-block; padding: .2rem .4rem; margin: .2rem 0 .1rem .25rem; border: 1px solid #b79357; border-radius: .2rem; color: var(--restaurant-detail); font: 600 .8rem/1.3 var(--sans); vertical-align: middle; }
+.course-caution { margin: .5rem 0 .2rem; color: var(--restaurant-detail); font-size: .8125rem; line-height: 1.7; }
 @media (min-width: 35rem) {
   .restaurants { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .gallery-thumbnails img { height: 3.45rem; }
