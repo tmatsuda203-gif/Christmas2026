@@ -9,6 +9,9 @@
 | 日付・最新情報・エリアのタブ | `public/index.html` |
 | 六本木の予定・リンク評価・お店・写真の出典 | `public/content/roppongi.html` |
 | 二子玉川の予定・リンク評価・お店・写真の出典 | `public/content/futakotamagawa.html` |
+| 神宮外苑の本文（検討中） | `public/content/jingugaien.html` |
+| 丸の内の本文（検討中） | `public/content/marunouchi.html` |
+| 辰巳・台場の本文（検討中） | `public/content/tatsumi-odaiba.html` |
 | 色・文字・余白・レイアウト | `public/style.css` |
 | タブ・写真の切り替え・雪・流れ星 | `public/story.js` |
 | 本文の読み込みと失敗時の表示 | `public/area-content.js` |

@@ -240,6 +240,9 @@ body:not(.sky-motion) .scene-night::before {
   background: #e8cda2;
 }
 .area-tabs button:not([aria-selected="true"]):hover { background: #ffffff80; }
+@media (min-width: 38rem) {
+  .area-tabs { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+}
 .area-tabs button:focus-visible, .area-panel:focus-visible {
   outline: 2px solid #bd7f44;
   outline-offset: 3px;
