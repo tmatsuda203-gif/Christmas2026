@@ -1,6 +1,7 @@
 """Validate the assembled static site without a browser or third-party packages."""
 
 import argparse
+from datetime import date
 from collections import Counter
 from html.parser import HTMLParser
 from pathlib import Path
@@ -63,6 +64,80 @@ class Parser(HTMLParser):
         return self.root
 
 
+def matches(node, tag, class_name=None):
+    return node.tag == tag and (class_name is None or node.has_class(class_name))
+
+
+def expect_children(node, expected, report, message):
+    valid = len(node.children) == len(expected) and all(
+        matches(child, *spec) for child, spec in zip(node.children, expected))
+    if not valid:
+        report(node, message)
+    return valid
+
+
+def check_area_structure(panel, report):
+    scenes = (('div', 'scene-day'), ('div', 'scene-sunset'), ('div', 'scene-night'))
+    if not expect_children(panel, scenes, report, 'Area requires day, sunset and night scenes in this order'):
+        return
+    inners = []
+    for scene in panel.children:
+        if not scene.has_class('scene'):
+            report(scene, 'Area scene requires the shared scene class')
+        if not expect_children(scene, (('div', 'scene-inner'),), report,
+                               'Each scene requires exactly one scene-inner wrapper'):
+            return
+        inners.append(scene.children[0])
+    day, sunset, night = inners
+    maps = [n for n in day.children if matches(n, 'section', 'walk-map')]
+    if len(maps) != 1 or day.children[-1] is not maps[0]:
+        report(day, 'Day scene requires one independent walk-map after the stops')
+    day_stops = [n for n in day.children if not matches(n, 'section', 'walk-map')]
+    if len(day_stops) < 2 or any(not matches(n, 'article', 'day-stop') or not n.has_class('stop')
+                               for n in day_stops):
+        report(day, 'Day scene requires meeting and skate articles, followed by optional transfer articles')
+    else:
+        meeting, skate, *transfers = day_stops
+        if expect_children(meeting, (('section', 'meeting'), ('nav', 'actions')), report,
+                           'Meeting requires photo section then actions'):
+            if not meeting.children[0].has_class('photo'):
+                report(meeting, 'Meeting section requires the shared photo class')
+        if expect_children(skate, (('section', 'skate-gallery'),), report,
+                           'Skate stop requires a skate-gallery section'):
+            gallery = skate.children[0]
+            required = [n for n in gallery.children if not n.has_class('stop-note')]
+            expected = (('section', 'skate-rating'), ('details', 'skate-layout'),
+                        ('div', 'gallery-stage'), ('div', 'gallery-thumbnails'), ('nav', 'actions'))
+            if len(required) != len(expected) or any(not matches(n, *s) for n, s in zip(required, expected)):
+                report(gallery, 'Skate requires rating, layout, stage, thumbnails and actions in this order')
+        for transfer in transfers:
+            expect_children(transfer, (('header', 'stop-header'), ('p', 'stop-note'), ('nav', 'actions')),
+                            report, 'Transfer requires stop-header, stop-note and actions')
+    if expect_children(sunset, (('section', 'cafe-section'), ('article', 'night-stop')), report,
+                       'Sunset scene requires cafe section then lights article'):
+        lights = sunset.children[1]
+        if not lights.has_class('stop') or lights.attrs.get('data-stage') != 'lights':
+            report(lights, 'Lights article requires stop class and lights data-stage')
+        if not lights.find('light-gallery'):
+            report(lights, 'Lights article requires shared light-gallery events')
+    required = [n for n in night.children if not matches(n, 'details', 'extra')]
+    if len(required) != 2 or not matches(required[0], 'section', 'dinner-stop') or required[1].tag != 'footer':
+        report(night, 'Night scene requires dinner section then credits footer, with optional extra details')
+    elif night.children[0] is not required[0] or night.children[-1] is not required[-1]:
+        report(night, 'Optional extra details must be between dinner and footer')
+    else:
+        dinner, footer = required
+        if not dinner.has_class('stop') or not dinner.has_class('night-stop'):
+            report(dinner, 'Dinner section requires stop and night-stop classes')
+        if (len(dinner.children) < 2 or not matches(dinner.children[0], 'header', 'dinner-header')
+                or any(not (matches(n, 'div', 'restaurants') or matches(n, 'section', 'restaurant-group'))
+                       for n in dinner.children[1:])):
+            report(dinner, 'Dinner requires dinner-header then restaurants or restaurant groups')
+        if 'data-publication' not in footer.attrs:
+            report(footer, 'Footer requires shared publication notice')
+        expect_children(footer, (('ul', 'credits-sources'),), report, 'Footer contains only the area source list')
+
+
 def check(public_dir):
     root = Path(public_dir).resolve()
     errors = []
@@ -88,6 +163,13 @@ def check(public_dir):
         return path
 
     page = read('index.html')
+    updated = [n for n in page.walk() if 'data-site-updated' in n.attrs]
+    try:
+        if len(updated) != 1:
+            raise ValueError()
+        date.fromisoformat(updated[0].attrs.get('datetime', ''))
+    except ValueError:
+        report(page, 'Use one valid data-site-updated date as the publication date source')
     panels = [n for n in page.walk() if 'data-content' in n.attrs]
     for panel in panels:
         relative = panel.attrs['data-content']
@@ -128,14 +210,29 @@ def check(public_dir):
             report(panel, 'Use exactly one skate, cafe and lights data-stage per populated area')
         if panel.find('cafe-section') and not stages:
             report(panel, 'Populated area is missing data-stage markers')
+        if stages or panel.find('cafe-section'):
+            check_area_structure(panel, report)
 
     for section in [n for n in nodes if n.has_class('cafe-section')]:
+        if (not section.children or not matches(section.children[0], 'header', 'stop-header')
+                or section.children[0].attrs.get('data-stage') != 'cafe'):
+            report(section, 'Cafe section must start with a stop-header carrying cafe data-stage')
+        else:
+            expect_children(section.children[0], (('time',), ('h2',)), report,
+                            'Cafe heading requires time then h2')
+        if any(not (matches(n, 'article', 'cafe-card') or matches(n, 'aside', 'cafe-card'))
+               for n in section.children[1:]):
+            report(section, 'Cafe section requires shared cafe-card articles or supplementary asides')
         for card in [n for n in section.children if n.tag == 'article' and n.has_class('cafe-card')]:
             expected = ('cafe-card-header', 'cafe-gallery', 'cafe-card-body')
             if len(card.children) != 3 or not all(n.has_class(c) for n, c in zip(card.children, expected)):
                 report(card, 'Cafe requires header, gallery and body in this order')
                 continue
             header, gallery, body = card.children
+            expect_children(header, (('p', 'cafe-location'), ('h3',)), report,
+                            'Cafe header requires location then h3')
+            expect_children(body, (('p', 'cafe-recommendation'), ('dl', 'cafe-facts'), ('nav', 'actions')),
+                            report, 'Cafe body requires recommendation, facts and actions in this order')
             heading = next((n for n in header.children if n.tag == 'h3'), None)
             if heading is None or card.attrs.get('aria-labelledby') != heading.attrs.get('id'):
                 report(card, 'Cafe aria-labelledby must point to its own h3')
@@ -148,6 +245,8 @@ def check(public_dir):
             for name in ('cafe-recommendation', 'cafe-facts', 'actions'):
                 if not body.find(name):
                     report(card, f'Cafe missing {name}')
+            if not body.find('store-actions'):
+                report(card, 'Store requires shared store-actions')
             photos = gallery.find('cafe-photos')
             if photos:
                 if not photos.children:
@@ -158,16 +257,74 @@ def check(public_dir):
                             or [n.tag for n in figure.children[0].children] != ['img']):
                         report(figure, 'Each cafe photo must use figure > a > img')
 
-    for gallery in [n for n in nodes if n.has_class('skate-gallery')]:
-        track = gallery.find('skate-track')
-        thumbnails = gallery.find('gallery-thumbnails')
-        if not track or not thumbnails or not gallery.find('skate-layout'):
-            report(gallery, 'Skate gallery requires track, thumbnails and layout control')
+    for card in [n for n in nodes if n.has_class('restaurant')]:
+        if not expect_children(card, (('a', 'restaurant-photo'), ('div', 'restaurant-copy')), report,
+                               'Restaurant requires photo link then restaurant-copy'):
             continue
-        slides = [n for n in track.children if n.has_class('skate-slide')]
+        copy = card.children[1]
+        if not copy.find('store-actions'):
+            report(card, 'Store requires shared store-actions')
+        required = [n for n in copy.children if not (matches(n, 'p', 'award') or matches(n, 'p', 'course-caution'))]
+        expected = (('div', 'restaurant-meta'), ('h4',), ('p', 'recommendation'),
+                    ('div', 'course-meta'), ('nav', 'actions'))
+        if len(required) != len(expected) or any(not matches(n, *s) for n, s in zip(required, expected)):
+            report(copy, 'Restaurant copy requires meta, h4, recommendation, course and actions in this order')
+        else:
+            heading_index = copy.children.index(required[1])
+            course_index = copy.children.index(required[3])
+            actions_index = copy.children.index(required[4])
+            for index, child in enumerate(copy.children):
+                if child.has_class('award') and not heading_index < index < copy.children.index(required[2]):
+                    report(child, 'Restaurant award belongs after the h4')
+                if child.has_class('course-caution') and not course_index < index < actions_index:
+                    report(child, 'Restaurant caution belongs after the course')
+
+    for actions in [n for n in nodes if n.has_class('store-actions')]:
+        if [n.attrs.get('data-store-action') for n in actions.children] != ['info', 'menu', 'booking', 'photos']:
+            report(actions, 'Store actions require info, menu, booking and photos in this order')
+        for item in actions.children:
+            if item.tag == 'a' and item.attrs.get('href', '').startswith('https://www.google.com/maps/dir/'):
+                report(item, 'Walking routes belong in walk-map, not store actions')
+            if item.tag not in {'a', 'span'} or (item.tag == 'span' and not item.has_class('action-unavailable')):
+                report(item, 'Store action must be a link or an unavailable state')
+
+    for gallery in [n for n in nodes if n.has_class('skate-gallery') or n.has_class('light-gallery')]:
+        illumination = gallery.has_class('light-gallery')
+        track = gallery.find('gallery-track' if illumination else 'skate-track')
+        thumbnails = gallery.find('gallery-thumbnails')
+        layout = gallery.find('gallery-layout' if illumination else 'skate-layout')
+        if not track or not thumbnails or not layout:
+            report(gallery, 'Gallery requires track, thumbnails and layout control')
+            continue
+        if illumination:
+            expected = (('header', 'light-gallery-header'), ('details', 'gallery-layout'),
+                        ('div', 'gallery-stage'), ('div', 'gallery-thumbnails'),
+                        ('p', 'gallery-source'), ('p', 'stop-note'), ('nav', 'actions'))
+            expect_children(gallery, expected, report, 'Light event requires header, layout, stage, thumbnails, source, note and actions')
+            header = gallery.children[0]
+            heading = next((n for n in header.children if n.tag == 'h3'), None)
+            if heading is None or gallery.attrs.get('aria-labelledby') != heading.attrs.get('id'):
+                report(gallery, 'Light event aria-labelledby must point to its own h3')
+            source = gallery.find('gallery-source')
+            if not source or not any(n.tag == 'a' and n.attrs.get('href', '').startswith('https://') for n in source.walk()):
+                report(gallery, 'Light event requires a linked photo source')
+            summary = next((n for n in layout.children if n.tag == 'summary'), None)
+            if not summary or summary.attrs.get('aria-controls') != track.attrs.get('id'):
+                report(layout, 'Gallery layout must control its own photo track')
+        slides = [n for n in track.children if n.has_class('gallery-slide' if illumination else 'skate-slide')]
         buttons = [n for n in thumbnails.children if n.tag == 'button']
         if not slides or len(slides) != len(buttons):
             report(gallery, 'Slide and thumbnail counts must match and be non-zero')
+        if illumination:
+            images = [n.attrs.get('src') for slide in slides for n in slide.walk() if n.tag == 'img']
+            if not 5 <= len(slides) <= 6:
+                report(gallery, 'Light event requires 5 or 6 photos')
+            if len(set(images)) != len(slides):
+                report(gallery, 'Light event photos must be distinct')
+            for slide in slides:
+                expect_children(slide, (('img',), ('figcaption',)), report, 'Light photo requires image then caption')
+                if any(n.tag == 'img' and n.attrs.get('loading') != 'lazy' for n in slide.children):
+                    report(slide, 'Light photos must use lazy loading')
         for slide, button in zip(slides, buttons):
             images = [n for n in slide.walk() if n.tag == 'img']
             thumbs = [n for n in button.walk() if n.tag == 'img']
@@ -197,7 +354,10 @@ def check(public_dir):
     if errors:
         print(f'FAIL: {len(errors)} issue(s)', file=sys.stderr)
         return 1
-    print(f'PASS: {len(panels)} areas; HTML, IDs, references, assets, cafe cards, galleries and ratings')
+    light_events = [n for n in nodes if n.has_class('light-gallery')]
+    photo_count = sum(1 for event in light_events for n in event.walk() if n.has_class('gallery-slide'))
+    print(f'PASS: {len(panels)} areas; HTML, IDs, references, assets, cafe cards, galleries and ratings; '
+          f'{len(light_events)} illumination events, {photo_count} photos')
     return 0
 
 

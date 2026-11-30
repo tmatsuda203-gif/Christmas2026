@@ -1,11 +1,11 @@
-function initializeSky() {
+function initializeSky(preferences) {
   const sky = document.querySelector('.sky');
   if (!sky || !document.body.hasAttribute('data-sky-motion')) return () => {};
   const pageRoot = document.documentElement;
   const themeColor = document.querySelector('meta[name="theme-color"]');
   const areaPanels = [...document.querySelectorAll('.area-panel')];
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
-  const setNight = initializeSkyEffects(sky, reducedMotion);
+  const setNight = initializeSkyEffects(sky, reducedMotion, preferences);
   let skyFrame = null;
   let pageBackground = '';
 

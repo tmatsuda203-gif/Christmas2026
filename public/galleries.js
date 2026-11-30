@@ -1,15 +1,15 @@
 function initializeGalleries(onLayoutChange = () => {}) {
-  const skateGalleries = [...document.querySelectorAll('.skate-gallery')].map(gallery => ({
+  const galleries = [...document.querySelectorAll('.skate-gallery'), ...document.querySelectorAll('.light-gallery')].map(gallery => ({
     gallery,
-    layout: gallery.querySelector('.skate-layout'),
-    track: gallery.querySelector('.skate-track'),
+    layout: gallery.querySelector('.skate-layout') || gallery.querySelector('.gallery-layout'),
+    track: gallery.querySelector('.skate-track') || gallery.querySelector('.gallery-track'),
     thumbnails: gallery.querySelector('.gallery-thumbnails'),
     buttons: [...gallery.querySelectorAll('.gallery-thumbnails button')]
   })).filter(({ layout, track, thumbnails, buttons }) => layout && track && thumbnails && buttons.length);
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 
-  function updateSkateThumbnails() {
-    skateGalleries.forEach(({ track, buttons }) => {
+  function updateThumbnails() {
+    galleries.forEach(({ track, buttons }) => {
       if (!track.clientWidth) return;
       const active = Math.min(buttons.length - 1, Math.round(track.scrollLeft / track.clientWidth));
       buttons.forEach((button, index) => {
@@ -19,7 +19,7 @@ function initializeGalleries(onLayoutChange = () => {}) {
     });
   }
 
-  skateGalleries.forEach(({ gallery, layout, track, thumbnails, buttons }) => {
+  galleries.forEach(({ gallery, layout, track, thumbnails, buttons }) => {
     buttons.forEach((button, index) => {
       button.addEventListener('click', () => {
         track.scrollTo({ left: index * track.clientWidth, behavior: reducedMotion.matches ? 'instant' : 'smooth' });
@@ -31,13 +31,13 @@ function initializeGalleries(onLayoutChange = () => {}) {
       if (!layout.open && gallery.getBoundingClientRect().top < 0) {
         gallery.scrollIntoView({ block: 'start' });
       }
-      updateSkateThumbnails();
+      updateThumbnails();
       onLayoutChange();
     });
-    track.addEventListener('scroll', updateSkateThumbnails, { passive: true });
+    track.addEventListener('scroll', updateThumbnails, { passive: true });
   });
-  window.addEventListener('resize', updateSkateThumbnails);
-  updateSkateThumbnails();
+  window.addEventListener('resize', updateThumbnails);
+  updateThumbnails();
 
-  return updateSkateThumbnails;
+  return updateThumbnails;
 }

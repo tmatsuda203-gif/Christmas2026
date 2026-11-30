@@ -8,15 +8,20 @@
   <title>12月23日</title>
   <link rel="stylesheet" href="style.css">
   <link rel="stylesheet" href="cafes.css">
+  <link rel="stylesheet" href="illuminations.css">
+  <link rel="stylesheet" href="routes.css">
   <link rel="stylesheet" href="controls.css">
+  <link rel="stylesheet" href="page-tools.css">
   <script src="updates.js" defer></script>
   <script src="area-content.js" defer></script>
+  <script src="publication.js" defer></script>
   <script src="accessibility.js" defer></script>
   <script src="ratings.js" defer></script>
   <script src="sky-effects.js" defer></script>
   <script src="sky.js" defer></script>
   <script src="galleries.js" defer></script>
   <script src="area-tabs.js" defer></script>
+  <script src="page-tools.js" defer></script>
   <script src="app.js" defer></script>
 </head>
 <body data-sky-motion>
@@ -47,13 +52,16 @@
           <span class="place"><span aria-hidden="true">✦</span> <span data-active-area>六本木</span></span>
         </header>
         <details class="updates" id="updates">
-          <summary><span class="updates-title" id="updates-title">最新情報</span><span class="updates-count" data-updates-count>5件</span><time datetime="2026-11-30">11/30 更新</time><span class="toggle" aria-hidden="true"></span></summary>
+          <summary><span class="updates-title" id="updates-title">最新情報</span><span class="updates-count" data-updates-count>7件</span><time data-site-updated datetime="2026-11-30">11/30 更新</time><span class="toggle" aria-hidden="true"></span></summary>
           <div class="updates-scroll" role="region" aria-labelledby="updates-title" aria-describedby="updates-help" tabindex="0">
             <ul class="updates-list">
-              <li><span class="updates-area">二子玉川</span><p>スケート・カフェ・イルミ・ディナー候補4軒を追加。</p></li>
-              <li><span class="updates-area">全エリア</span><p>スケートリンクの評価6項目を追加。</p></li>
-              <li><span class="updates-area">六本木</span><p>いちご特集に写真3枚を追加。</p></li>
-              <li><span class="updates-area">六本木</span><p>ディナー候補7軒のクリスマスコース情報を掲載。</p></li>
+              <li><span class="updates-area">全エリア</span><p>散歩コースを地図に集約。店舗リンク・掲載情報を統一し、六本木ヒルズは食後の寄り道へ。</p></li>
+              <li><span class="updates-area">全エリア</span><p>イルミ写真をイベントごとに5〜6枚掲載。六本木ヒルズの周辺スポットも追加。</p></li>
+              <li><span class="updates-area">神宮外苑</span><p>スケート・カフェ・イルミ・ディナー候補を追加（神宮外苑から表参道へ）。</p></li>
+              <li><span class="updates-area">二子玉川</span><p>スケート・カフェ・イルミ・ディナー候補を追加。</p></li>
+              <li><span class="updates-area">全エリア</span><p>スケートリンクの評価項目を追加。</p></li>
+              <li><span class="updates-area">六本木</span><p>いちご特集に写真を追加。</p></li>
+              <li><span class="updates-area">六本木</span><p>ディナー候補のクリスマスコース情報を掲載。</p></li>
             </ul>
           </div>
           <p class="updates-help" id="updates-help"></p>
@@ -73,7 +81,7 @@
     <section class="area-panel" id="futakotamagawa" data-content="content/futakotamagawa.html" aria-busy="true" role="tabpanel" aria-labelledby="tab-futakotamagawa" tabindex="0" hidden>
       <div class="scene-inner"><p role="status">予定を読み込んでいます…</p></div>
     </section>
-    <section class="area-panel area-empty" id="jingugaien" data-content="content/jingugaien.html" aria-busy="true" role="tabpanel" aria-labelledby="tab-jingugaien" tabindex="0" hidden>
+    <section class="area-panel" id="jingugaien" data-content="content/jingugaien.html" aria-busy="true" role="tabpanel" aria-labelledby="tab-jingugaien" tabindex="0" hidden>
       <div class="scene-inner"><p role="status">予定を読み込んでいます…</p></div>
     </section>
     <section class="area-panel area-empty" id="marunouchi" data-content="content/marunouchi.html" aria-busy="true" role="tabpanel" aria-labelledby="tab-marunouchi" tabindex="0" hidden>
@@ -83,5 +91,41 @@
       <div class="scene-inner"><p role="status">予定を読み込んでいます…</p></div>
     </section>
   </main>
+  <aside class="page-tools" aria-label="ページ操作" hidden>
+    <section class="page-tools-panel" id="page-tools-panel" data-tools-panel aria-labelledby="page-tools-title" hidden>
+      <header class="page-tools-header">
+        <h2 id="page-tools-title">ページ操作</h2>
+        <button class="page-tools-close" type="button" data-tools-close aria-label="操作パネルを閉じる">閉じる</button>
+      </header>
+      <label class="page-tools-label" for="page-tools-area">エリア</label>
+      <select id="page-tools-area" data-tools-area></select>
+      <nav aria-label="表示中のエリアの予定へ移動">
+        <p class="page-tools-label">予定へ移動</p>
+        <div class="page-tools-jumps">
+          <button type="button" data-tools-jump="route">散歩コース</button>
+          <button type="button" data-tools-jump="skate">スケート</button>
+          <button type="button" data-tools-jump="cafe">カフェ</button>
+          <button type="button" data-tools-jump="lights">イルミ</button>
+          <button type="button" data-tools-jump="dinner">ディナー</button>
+        </div>
+        <button class="page-tools-secondary" type="button" data-tools-top>ページの先頭へ</button>
+      </nav>
+      <section class="page-tools-settings" aria-labelledby="page-tools-settings-title">
+        <h3 id="page-tools-settings-title">表示設定</h3>
+        <button class="page-tools-effects" type="button" data-tools-effects aria-pressed="true" aria-describedby="page-tools-effects-help"><span>雪・流れ星などの演出</span><span data-effects-state>オン</span></button>
+        <p class="page-tools-help" id="page-tools-effects-help" data-effects-help></p>
+      </section>
+      <button class="page-tools-secondary" type="button" data-tools-copy>このエリアのURLをコピー</button>
+      <div data-tools-url-fallback hidden>
+        <label class="page-tools-label" for="page-tools-url">コピーするURL</label>
+        <input id="page-tools-url" type="url" data-tools-url readonly>
+      </div>
+      <p class="page-tools-status" role="status" aria-live="polite"></p>
+    </section>
+    <button class="page-tools-toggle" type="button" data-tools-toggle aria-expanded="false" aria-controls="page-tools-panel">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true" focusable="false"><path d="M4 7h16M4 17h16"/><circle cx="9" cy="7" r="3" fill="currentColor" stroke="none"/><circle cx="15" cy="17" r="3" fill="currentColor" stroke="none"/></svg>
+      <span>操作</span>
+    </button>
+  </aside>
 </body>
 </html>

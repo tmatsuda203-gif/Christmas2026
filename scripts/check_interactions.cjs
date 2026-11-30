@@ -27,6 +27,7 @@ class Element {
     this.top = 0;
   }
   get id() { return this.attrs.id; }
+  get parentElement() { return this.parent; }
   get className() { return this.attrs.class || ''; }
   set className(value) { this.attrs.class = value; }
   get textContent() { return this.text + this.children.map(child => child.textContent).join(''); }
@@ -40,7 +41,8 @@ class Element {
   replaceChildren(...nodes) { this.children = []; this.text = ''; this.append(...nodes); }
   remove() { this.parent.children = this.parent.children.filter(child => child !== this); }
   addEventListener(type, listener) { (this.events[type] ||= []).push(listener); }
-  emit(type, data = {}) { (this.events[type] || []).forEach(fn => fn({ preventDefault() {}, ...data })); }
+  emit(type, data = {}) { return Promise.all((this.events[type] || []).map(fn => fn({ preventDefault() {}, ...data }))); }
+  contains(node) { return node === this || this.children.some(child => child.contains(node)); }
   matches(selector) {
     const tag = selector.match(/^[\w-]+/);
     if (tag && this.tag !== tag[0]) return false;
@@ -71,7 +73,13 @@ class Element {
   getBoundingClientRect() { return { top: this.top - (this.scrollY?.() || 0), left: 0, width: 320, height: 100 }; }
   scrollTo(options) { this.scrollLeft = options.left; this.emit('scroll'); this.lastScroll = options; }
   scrollIntoView() { this.scrolledIntoView = true; }
-  focus() { this.focused = true; }
+  focus() {
+    this.focused = true;
+    let root = this;
+    while (root.parent) root = root.parent;
+    if (root.tag === 'document') root.activeElement = this;
+  }
+  select() { this.selected = true; }
 }
 
 const element = (tag, cls, text) => new Element(tag, cls ? { class: cls } : {}, text);
@@ -91,7 +99,7 @@ function environment(randomValues = [0, 0]) {
   window.matchMedia = () => media;
   window.scrollY = 0;
   window.innerHeight = 800;
-  window.location = { hash: '' };
+  window.location = { hash: '', href: 'https://example.test/' };
   window.history = { replaceState(_state, _title, url) { window.location.hash = url; } };
   window.visualViewport = new Element('viewport');
   let now = 0;
@@ -104,7 +112,7 @@ function environment(randomValues = [0, 0]) {
   window.cancelAnimationFrame = id => frames.delete(id);
   const math = Object.create(Math);
   math.random = () => randomValues.shift() ?? .5;
-  const context = vm.createContext({ document, window, Math: math, performance: { now: () => now }, console });
+  const context = vm.createContext({ document, window, URL, Math: math, performance: { now: () => now }, console });
   const load = names => names.forEach(name => new vm.Script(fs.readFileSync(path.join(publicDir, name), 'utf8'), { filename: name }).runInContext(context));
   const flush = () => { const pending = [...frames.values()]; frames.clear(); pending.forEach(fn => fn(now)); };
   const advance = ms => {
@@ -121,12 +129,12 @@ function addSky(env) {
   return sky;
 }
 
-function addGallery(panel, count = 2) {
-  const gallery = element('section', 'skate-gallery');
-  gallery.setAttribute('data-stage', 'skate');
-  const layout = element('details', 'skate-layout');
-  layout.open = true;
-  const track = element('div', 'skate-track');
+function addGallery(panel, count = 2, illumination = false) {
+  const gallery = element('section', illumination ? 'light-gallery' : 'skate-gallery');
+  if (!illumination) gallery.setAttribute('data-stage', 'skate');
+  const layout = element('details', illumination ? 'gallery-layout' : 'skate-layout');
+  layout.open = !illumination;
+  const track = element('div', illumination ? 'gallery-track' : 'skate-track');
   const thumbnails = element('div', 'gallery-thumbnails');
   for (let i = 0; i < count; i++) thumbnails.append(element('button'));
   gallery.append(layout, track, thumbnails);
@@ -170,7 +178,11 @@ function checkTabsAndGalleries() {
   });
   const first = addGallery(panels[0], 5);
   const second = addGallery(panels[1], 2);
+  const lights = addGallery(panels[0], 6, true);
+  const otherLights = addGallery(panels[1], 5, true);
   const nested = new Element('h3', { id: 'nested-cafe' }); panels[1].append(nested);
+  const extra = element('details', 'extra'); extra.open = false;
+  const optionalEvent = new Element('section', { id: 'optional-event' }); extra.append(optionalEvent); panels[0].append(extra);
   env.window.location.hash = '#nested-cafe';
   env.load(['area-tabs.js', 'galleries.js', 'accessibility.js']);
   let changes = 0; let layoutChanges = 0;
@@ -196,6 +208,21 @@ function checkTabsAndGalleries() {
   assert.equal(layoutChanges, 1);
   assert.equal(first.gallery.scrolledIntoView, true);
   assert.equal(changes, 3);
+  lights.thumbnails.children[5].emit('click');
+  assert.equal(lights.track.scrollLeft, 1600);
+  assert.equal(lights.thumbnails.children[5].getAttribute('aria-current'), 'true');
+  assert.equal(lights.track.lastScroll.behavior, 'instant');
+  assert.equal(first.track.scrollLeft, 960, 'Illumination selection does not move the skate gallery');
+  assert.equal(otherLights.track.scrollLeft, 0, 'Events have independent selections');
+  assert.equal(lights.gallery.style.values['--gallery-count'], 6);
+  assert.equal(otherLights.gallery.style.values['--gallery-count'], 5);
+  lights.layout.open = true; lights.layout.emit('toggle');
+  lights.gallery.top = -20; lights.layout.open = false; lights.layout.emit('toggle');
+  assert.equal(lights.gallery.scrolledIntoView, true);
+  assert.equal(layoutChanges, 3, 'Both gallery types notify sky layout recalculation');
+  env.window.location.hash = '#optional-event'; env.window.emit('hashchange'); env.flush();
+  assert.equal(extra.open, true, 'Map links reveal their destination inside collapsed extra details');
+  assert.equal(optionalEvent.scrolledIntoView, true);
   env.context.initializeKeyboardFocus();
   env.document.emit('keydown', { key: 'Tab' });
   assert.equal(env.document.documentElement.classList.contains('keyboard-navigation'), true);
@@ -253,6 +280,114 @@ function checkSky() {
   assert.equal(env.timers.size, 0, 'Leaving the active area cancels effects');
 }
 
+async function checkPageTools() {
+  const env = environment();
+  const saved = new Map([['christmas2026.effects', 'off']]);
+  env.window.localStorage = { getItem: key => saved.get(key) ?? null, setItem: (key, value) => saved.set(key, value) };
+  env.load(['page-tools.js', 'sky-effects.js', 'area-tabs.js']);
+  const preference = env.context.initializeEffectsPreference();
+  const sky = addSky(env);
+  env.context.initializeSkyEffects(sky, env.media, preference)(true);
+  assert.equal(env.document.body.classList.contains('effects-disabled'), true);
+  assert.equal(env.timers.size, 0, 'Saved off preference prevents animation timers');
+
+  const tools = element('aside', 'page-tools'); tools.hidden = true;
+  const add = (parent, tag, attr, value = '') => {
+    const node = new Element(tag, { [attr]: value }); parent.append(node); return node;
+  };
+  const panel = add(tools, 'section', 'data-tools-panel'); panel.hidden = true;
+  const select = add(panel, 'select', 'data-tools-area');
+  const close = add(panel, 'button', 'data-tools-close');
+  const jumps = ['skate', 'cafe', 'lights', 'dinner', 'route'].map(name => add(panel, 'button', 'data-tools-jump', name));
+  const motion = add(panel, 'button', 'data-tools-effects');
+  const state = add(motion, 'span', 'data-effects-state');
+  add(panel, 'p', 'data-effects-help');
+  add(panel, 'p', 'role', 'status');
+  const copy = add(panel, 'button', 'data-tools-copy');
+  const fallback = add(panel, 'div', 'data-tools-url-fallback');
+  const url = add(fallback, 'input', 'data-tools-url');
+  const top = add(panel, 'button', 'data-tools-top');
+  const toggle = add(tools, 'button', 'data-tools-toggle');
+  const tablist = element('div', 'area-tabs');
+  const label = add(env.document.body, 'span', 'data-active-area');
+  const date = element('header', 'date');
+  env.document.body.append(tools, tablist, date);
+  const areas = ['complete', 'pending'].map((id, i) => {
+    const area = new Element('section', { class: 'area-panel', id }); area.hidden = i !== 0;
+    const heading = element('h2', '', id); area.append(heading);
+    tablist.append(new Element('button', { role: 'tab', 'aria-controls': id }, id));
+    env.document.body.append(area); return area;
+  });
+  for (const stage of ['skate', 'cafe', 'lights']) add(areas[0], 'section', 'data-stage', stage);
+  areas[0].append(element('section', 'dinner-stop'));
+  const routeMap = element('section', 'walk-map'); areas[0].append(routeMap);
+  let refresh = () => {};
+  const selectArea = env.context.initializeAreaTabs(() => refresh());
+  refresh = env.context.initializePageTools(selectArea, preference);
+  assert.equal(tools.hidden, false);
+  assert.equal(panel.hidden, true);
+  assert.equal(select.children.length, 2, 'Options come from the existing tabs');
+  toggle.emit('click');
+  assert.equal(toggle.getAttribute('aria-expanded'), 'true');
+  assert.equal(env.document.activeElement, select);
+  select.value = 'pending'; select.emit('change');
+  assert.equal(label.textContent, 'pending');
+  assert.equal(env.window.location.hash, '#pending');
+  assert.equal(jumps.every(button => button.disabled), true, 'Pending areas have no jump destinations');
+  assert.equal(panel.hidden, true);
+  selectArea('complete');
+  toggle.emit('click'); jumps[1].emit('click');
+  assert.equal(areas[0].querySelector('[data-stage="cafe"]').scrolledIntoView, true);
+  assert.equal(panel.hidden, true);
+  toggle.emit('click'); jumps[4].emit('click');
+  assert.equal(routeMap.scrolledIntoView, true);
+  assert.equal(panel.hidden, true);
+  toggle.emit('click'); tools.emit('keydown', { key: 'Escape' });
+  assert.equal(env.document.activeElement, toggle);
+  toggle.emit('click'); close.emit('click');
+  assert.equal(panel.hidden, true);
+  toggle.emit('click'); env.document.emit('pointerdown', { target: date });
+  assert.equal(panel.hidden, true);
+  toggle.emit('click'); tools.emit('focusout', { relatedTarget: date });
+  assert.equal(panel.hidden, true);
+  toggle.emit('click'); top.emit('click'); assert.equal(date.scrolledIntoView, true);
+
+  toggle.emit('click'); motion.emit('click');
+  assert.equal(saved.get('christmas2026.effects'), 'on');
+  assert.equal(motion.getAttribute('aria-pressed'), 'true');
+  assert.equal(state.textContent, 'オン');
+  assert.equal(env.timers.size, 2, 'Enabling effects starts the night timers');
+  motion.emit('click');
+  assert.equal(env.timers.size, 0, 'Disabling effects cancels pending timers');
+  assert.equal(env.document.body.classList.contains('snowing'), false);
+  preference.setEnabled(true);
+  env.advance(15000);
+  assert.equal(sky.querySelector('.santa-sleigh').classList.contains('is-flying'), true);
+  preference.setEnabled(false);
+  assert.equal(sky.querySelector('.santa-sleigh').classList.contains('is-flying'), false);
+  preference.setEnabled(true);
+  assert.equal(env.timers.size, 0, 'Toggling effects does not replay completed one-off effects');
+  env.media.matches = true; env.media.emit('change');
+  assert.equal(motion.disabled, true);
+  assert.equal(state.textContent, 'オフ');
+  assert.equal(env.document.body.classList.contains('snowing'), false);
+
+  let copied;
+  env.window.navigator = { clipboard: { async writeText(value) { copied = value; } } };
+  await copy.emit('click');
+  assert.equal(copied, 'https://example.test/#complete');
+  env.window.navigator.clipboard.writeText = async () => { throw new Error('Clipboard denied'); };
+  await copy.emit('click');
+  assert.equal(fallback.hidden, false);
+  assert.equal(url.selected, true);
+  assert.equal(env.document.activeElement, url);
+
+  Object.defineProperty(env.window, 'localStorage', { get() { throw new Error('Storage unavailable'); } });
+  const privatePreference = env.context.initializeEffectsPreference();
+  privatePreference.setEnabled(false);
+  assert.equal(privatePreference.isEnabled(), false, 'Storage failures do not disable the controls');
+}
+
 function checkInitialization() {
   const calls = [];
   let ready;
@@ -261,23 +396,51 @@ function checkInitialization() {
   const context = {
     initializeUpdates() { calls.push('updates'); },
     initializeKeyboardFocus() { calls.push('focus'); },
+    initializeEffectsPreference() { calls.push('preference'); return {}; },
     loadAreaPanels() { calls.push('load'); return { then(callback) { ready = callback; } }; },
+    initializePublicationNotes() { calls.push('publication'); },
     initializeRatings() { calls.push('ratings'); },
     initializeSky() { calls.push('sky'); return () => calls.push('refresh-sky'); },
     initializeGalleries(callback) {
       calls.push('galleries'); onLayoutChange = callback;
       return () => calls.push('refresh-galleries');
     },
-    initializeAreaTabs(callback) { calls.push('tabs'); onTabChange = callback; }
+    initializeAreaTabs(callback) { calls.push('tabs'); onTabChange = callback; },
+    initializePageTools() { calls.push('tools'); return () => calls.push('refresh-tools'); }
   };
   new vm.Script(fs.readFileSync(path.join(publicDir, 'app.js'), 'utf8')).runInNewContext(context);
-  assert.deepEqual(calls, ['updates', 'focus', 'load']);
+  assert.deepEqual(calls, ['updates', 'focus', 'preference', 'load']);
   ready();
-  assert.deepEqual(calls, ['updates', 'focus', 'load', 'ratings', 'sky', 'galleries', 'tabs']);
+  assert.deepEqual(calls, ['updates', 'focus', 'preference', 'load', 'publication', 'ratings', 'sky', 'galleries', 'tabs', 'tools']);
   onTabChange();
-  assert.deepEqual(calls.slice(-2), ['refresh-sky', 'refresh-galleries']);
+  assert.deepEqual(calls.slice(-3), ['refresh-sky', 'refresh-galleries', 'refresh-tools']);
   onLayoutChange();
   assert.equal(calls[calls.length - 1], 'refresh-sky');
+}
+
+function checkPublication() {
+  const env = environment();
+  const updated = new Element('time', { 'data-site-updated': '', datetime: '2026-11-30' });
+  env.document.body.append(updated);
+  const footers = [0, 1, 2].map(index => {
+    const footer = new Element('footer', { 'data-publication': '' });
+    const sources = element('ul', 'credits-sources'); sources.append(element('li', '', `source-${index}`));
+    footer.append(sources); env.document.body.append(footer); return footer;
+  });
+  env.load(['publication.js']); env.context.initializePublicationNotes();
+  assert.equal(updated.textContent, '11/30 更新');
+  assert.equal(new Set(footers.map(footer => footer.querySelector('.credits').children.slice(0, 4).map(n => n.textContent).join('|'))).size, 1);
+  footers.forEach((footer, index) => {
+    assert.equal(footer.querySelector('time').getAttribute('datetime'), '2026-11-30');
+    assert.equal(footer.querySelector('.credits-sources').textContent, `source-${index}`);
+  });
+  updated.setAttribute('datetime', '2026-12-01');
+  env.context.initializePublicationNotes();
+  assert.equal(updated.textContent, '12/1 更新');
+  footers.forEach(footer => {
+    assert.equal(footer.querySelector('time').getAttribute('datetime'), '2026-12-01');
+    assert.equal(footer.children.length, 1, 'Refreshing metadata does not duplicate notices');
+  });
 }
 
 for (const name of fs.readdirSync(publicDir).filter(name => name.endsWith('.js'))) {
@@ -288,4 +451,6 @@ checkTabsAndGalleries();
 checkEffects();
 checkSky();
 checkInitialization();
-console.log('PASS: JS syntax, ratings, tabs/hash/keyboard, galleries, sky/effects lifecycle and startup order');
+checkPublication();
+checkPageTools().then(() => console.log('PASS: JS syntax, ratings, tabs/hash/keyboard, galleries, sky/effects, route navigation, publication dates, preferences and startup order'))
+  .catch(error => { console.error(error); throw error; });

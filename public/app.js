@@ -1,11 +1,16 @@
 initializeUpdates();
 initializeKeyboardFocus();
+const effectsPreference = initializeEffectsPreference();
 loadAreaPanels().then(() => {
+  initializePublicationNotes();
   initializeRatings();
-  const updateSky = initializeSky();
+  const updateSky = initializeSky(effectsPreference);
   const updateGalleries = initializeGalleries(updateSky);
-  initializeAreaTabs(() => {
+  let updatePageTools = () => {};
+  const selectArea = initializeAreaTabs(() => {
     updateSky();
     updateGalleries();
+    updatePageTools();
   });
+  updatePageTools = initializePageTools(selectArea, effectsPreference);
 });

@@ -23,7 +23,15 @@ function initializeAreaTabs(onChange = () => {}) {
     const target = document.getElementById(window.location.hash.slice(1));
     const panel = target?.closest('.area-panel');
     const tab = areaTabs.find(button => button.getAttribute('aria-controls') === panel?.id);
-    if (tab) selectArea(tab);
+    if (tab) {
+      let disclosure = target.closest('details');
+      while (disclosure) {
+        disclosure.open = true;
+        disclosure = disclosure.parentElement?.closest('details');
+      }
+      selectArea(tab);
+      if (target !== panel) window.requestAnimationFrame(() => target.scrollIntoView({ block: 'start' }));
+    }
     else if (!window.location.hash) selectArea(areaTabs[0]);
   }
 
@@ -44,4 +52,10 @@ function initializeAreaTabs(onChange = () => {}) {
   window.addEventListener('hashchange', selectAreaFromHash);
   selectAreaFromHash();
   areaTablist.hidden = false;
+  return panelId => {
+    const tab = areaTabs.find(button => button.getAttribute('aria-controls') === panelId);
+    if (!tab) return false;
+    selectArea(tab, true);
+    return true;
+  };
 }

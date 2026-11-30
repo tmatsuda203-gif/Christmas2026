@@ -86,6 +86,75 @@ class SiteValidationTests(unittest.TestCase):
     def test_path_outside_public(self):
         self.rejects('content/roppongi.html', lambda s: s.replace('media/galleria.webp', '../README.md'), 'Local path escapes public/')
 
+    def test_area_scene_order(self):
+        self.rejects('content/jingugaien.html', lambda s: s.replace('scene scene-day', 'scene scene-night', 1),
+                     'requires day, sunset and night scenes')
+
+    def test_area_scene_wrapper(self):
+        self.rejects('content/jingugaien.html', lambda s: s.replace('class="scene-inner"', 'class="wrapper-typo"', 1),
+                     'exactly one scene-inner wrapper')
+
+    def test_skate_shared_order(self):
+        self.rejects('content/jingugaien.html', lambda s: s.replace('class="gallery-stage"', 'class="stage-typo"', 1),
+                     'Skate requires rating, layout, stage, thumbnails and actions')
+
+    def test_cafe_header_order(self):
+        self.rejects('content/jingugaien.html', lambda s: re.sub(
+            r'(<header class="stop-header" data-stage="cafe">\s*)(<time[^>]*>.*?</time>)(\s*)(<h2[^>]*>.*?</h2>)',
+            r'\1\4\3\2', s, count=1), 'Cafe heading requires time then h2')
+
+    def test_cafe_body_order(self):
+        self.rejects('content/jingugaien.html', lambda s: re.sub(
+            r'(<p class="cafe-recommendation">.*?</p>)(\s*)(<dl class="cafe-facts">.*?</dl>)',
+            r'\3\2\1', s, count=1, flags=re.S), 'Cafe body requires recommendation, facts and actions')
+
+    def test_restaurant_photo_wrapper(self):
+        self.rejects('content/jingugaien.html', lambda s: s.replace('class="restaurant-photo"', 'class="photo-typo"', 1),
+                     'Restaurant requires photo link then restaurant-copy')
+
+    def test_restaurant_heading_level(self):
+        self.rejects('content/jingugaien.html', lambda s: re.sub(r'<h4>(.*?)</h4>', r'<h3>\1</h3>', s, count=1),
+                     'Restaurant copy requires meta, h4, recommendation, course and actions')
+
+    def test_light_photo_minimum(self):
+        self.rejects('content/jingugaien.html', lambda s: re.sub(
+            r'<figure class="gallery-slide">.*?</figure>', '', s, count=2, flags=re.S),
+            'Light event requires 5 or 6 photos')
+
+    def test_light_photo_duplicates(self):
+        self.rejects('content/jingugaien.html', lambda s: s.replace('illum-omotesando-02.webp', 'illum-omotesando-01.webp'),
+                     'Light event photos must be distinct')
+
+    def test_light_photo_source(self):
+        self.rejects('content/jingugaien.html', lambda s: s.replace('class="gallery-source"', 'class="source-typo"', 1),
+                     'Light event requires a linked photo source')
+
+    def test_light_photo_caption(self):
+        self.rejects('content/jingugaien.html', lambda s: re.sub(r'<figcaption><span>.*?</figcaption>', '', s, count=1),
+                     'Light photo requires image then caption')
+
+    def test_light_layout_reference(self):
+        self.rejects('content/jingugaien.html', lambda s: s.replace(
+            '<summary aria-controls="jingugaien-omotesando-lights-photos">',
+            '<summary aria-controls="jingugaien-skate-photos">'),
+            'Gallery layout must control its own photo track')
+
+    def test_missing_walk_map(self):
+        self.rejects('content/jingugaien.html', lambda s: s.replace('class="walk-map"', 'class="map-typo"', 1),
+                     'one independent walk-map')
+
+    def test_store_action_order(self):
+        self.rejects('content/jingugaien.html', lambda s: s.replace('data-store-action="menu"', 'data-store-action="info"', 1),
+                     'Store actions require info, menu, booking and photos')
+
+    def test_footer_is_sources_only(self):
+        self.rejects('content/jingugaien.html', lambda s: s.replace('<footer data-publication>', '<footer data-publication><p>custom notice</p>', 1),
+                     'Footer contains only the area source list')
+
+    def test_invalid_update_date(self):
+        self.rejects('index.html', lambda s: s.replace('data-site-updated datetime="2026-11-30"', 'data-site-updated datetime="2026-02-30"'),
+                     'valid data-site-updated date')
+
 
 if __name__ == '__main__':
     unittest.main()

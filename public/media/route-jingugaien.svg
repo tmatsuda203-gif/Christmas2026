@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 420 320" role="img" aria-labelledby="title desc">
+<title id="title">表参道 青山の散歩コース概略</title>
+<desc id="desc">実線は基本の移動、破線は食後または夕食の別候補。縮尺不同の概略図です。</desc>
+<rect width="420" height="320" rx="16" fill="#fffaf4"/>
+<rect x="250" y="15" width="140" height="85" rx="28" fill="#e5edde"/>
+<path d="M45 210 Q200 140 390 105" stroke="#e9dace" stroke-width="24" fill="none"/>
+<path d="M315 55 Q345 135 235 165 Q170 185 140 265" stroke="#753b4c" stroke-width="6" fill="none" stroke-linecap="round"/>
+<path d="M235 165 Q120 160 80 65" stroke="#a57835" stroke-width="5" fill="none" stroke-dasharray="8 9" stroke-linecap="round"/>
+<circle cx="315" cy="55" r="18" fill="#753b4c" stroke="#fffaf4" stroke-width="3"/>
+<text x="315" y="62" text-anchor="middle" font-family="sans-serif" font-size="21" font-weight="700" fill="#ffffff">1</text>
+<text x="315" y="94" text-anchor="middle" font-family="sans-serif" font-size="19" font-weight="600" fill="#4f303b">神宮外苑</text>
+<circle cx="235" cy="165" r="18" fill="#753b4c" stroke="#fffaf4" stroke-width="3"/>
+<text x="235" y="172" text-anchor="middle" font-family="sans-serif" font-size="21" font-weight="700" fill="#ffffff">2</text>
+<text x="235" y="204" text-anchor="middle" font-family="sans-serif" font-size="19" font-weight="600" fill="#4f303b">表参道</text>
+<circle cx="140" cy="265" r="18" fill="#753b4c" stroke="#fffaf4" stroke-width="3"/>
+<text x="140" y="272" text-anchor="middle" font-family="sans-serif" font-size="21" font-weight="700" fill="#ffffff">3</text>
+<text x="140" y="304" text-anchor="middle" font-family="sans-serif" font-size="19" font-weight="600" fill="#4f303b">青山方面</text>
+<circle cx="80" cy="65" r="18" fill="#753b4c" stroke="#fffaf4" stroke-width="3"/>
+<text x="80" y="72" text-anchor="middle" font-family="sans-serif" font-size="21" font-weight="700" fill="#ffffff">4</text>
+<text x="80" y="104" text-anchor="middle" font-family="sans-serif" font-size="19" font-weight="600" fill="#4f303b">原宿方面</text>
+</svg>
