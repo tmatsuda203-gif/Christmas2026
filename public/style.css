@@ -379,7 +379,7 @@ footer { padding: 1rem .2rem 0; }
   line-height: 1.5;
   text-align: center;
 }
-.updates-list p { min-width: 0; margin: 0; overflow-wrap: anywhere; }
+.updates-list p { min-width: 0; margin: 0; font-size: .875rem; overflow-wrap: anywhere; }
 .updates-list time { margin-top: .2rem; color: #7a5a50; font-size: .875rem; font-weight: 600; line-height: 1.5; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .updates-help {
   margin: 0;
