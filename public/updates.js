@@ -1,16 +1,29 @@
+// Shared by the update log and the checklist: each scrolls after three entries.
 function initializeUpdates() {
-  const updates = document.querySelector('.updates');
-  if (!updates) return;
+  document.querySelectorAll('.updates').forEach(initializeUpdatePanel);
+}
+
+function initializeUpdatePanel(updates) {
   const viewport = updates.querySelector('.updates-scroll');
-  const list = updates.querySelector('.updates-list');
+  const list = viewport.querySelector('ul');
   const count = updates.querySelector('[data-updates-count]');
   const help = updates.querySelector('.updates-help');
+  const checks = [...list.querySelectorAll('input[type="checkbox"][data-check-id]')];
   const visibleCount = 3;
+
+  function showCount() {
+    const items = list.children.length;
+    count.textContent = checks.length
+      ? `${checks.filter(box => box.checked).length}/${checks.length} 確認済み`
+      : `${items}件`;
+  }
+
+  if (checks.length) initializeChecklist(updates, checks, showCount);
 
   function resize() {
     const items = [...list.children];
     const overflowing = items.length > visibleCount;
-    count.textContent = `${items.length}件`;
+    showCount();
     help.hidden = !overflowing;
     viewport.tabIndex = overflowing ? 0 : -1;
     if (overflowing) viewport.setAttribute('aria-describedby', help.id);
@@ -35,4 +48,102 @@ function initializeUpdates() {
   }
   if (document.fonts) document.fonts.ready.then(resize);
   resize();
+}
+
+// Checks are shared through the Worker's /api/checks (Cloudflare KV).
+// The browser copy shows them instantly and keeps them when the API is unreachable.
+function initializeChecklist(panel, checks, showCount) {
+  const status = panel.querySelector('[data-checks-status]');
+  const saved = readSavedChecks();
+  const ids = checks.map(box => box.dataset.checkId);
+  // Ticks that failed to reach the server: kept locally and sent again on the next pull.
+  const unsynced = new Set();
+  let localChanges = 0;
+
+  function apply(values) {
+    checks.forEach(box => {
+      const id = box.dataset.checkId;
+      if (typeof values[id] === 'boolean' && !unsynced.has(id)) box.checked = values[id];
+    });
+    showCount();
+  }
+
+  function setShared(shared) {
+    if (!status) return;
+    status.dataset.shared = String(shared);
+    status.textContent = shared
+      ? 'チェックは互いに共有されるよ'
+      : 'サーバーに接続できないため、この端末だけに保存中…';
+  }
+
+  async function pull() {
+    const changesAtStart = localChanges;
+    try {
+      const response = await fetch(`/api/checks?ids=${ids.join(',')}`, { cache: 'no-store' });
+      if (!response.ok) throw new Error(response.status);
+      const { checks: values } = await response.json();
+      // Skip a stale answer if someone ticked a box while it was loading.
+      if (localChanges !== changesAtStart) return;
+      apply(values);
+      checks.forEach(box => { saved[box.dataset.checkId] = box.checked; });
+      writeSavedChecks(saved);
+      setShared(true);
+      unsynced.forEach(id => push(id, saved[id] === true));
+    } catch {
+      setShared(false);
+    }
+  }
+
+  async function push(id, checked) {
+    try {
+      const response = await fetch('/api/checks', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id, checked })
+      });
+      if (!response.ok) throw new Error(response.status);
+      unsynced.delete(id);
+      setShared(true);
+    } catch {
+      unsynced.add(id);
+      setShared(false);
+    }
+  }
+
+  apply(saved);
+  checks.forEach(box => {
+    box.addEventListener('change', () => {
+      localChanges += 1;
+      box.closest('.check-item')?.setAttribute('data-check-changed', '');
+      saved[box.dataset.checkId] = box.checked;
+      writeSavedChecks(saved);
+      showCount();
+      push(box.dataset.checkId, box.checked);
+    });
+  });
+  // Pick up the other person's ticks when the list is opened or the tab comes back.
+  panel.addEventListener('toggle', () => { if (panel.open) pull(); });
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') pull();
+  });
+  pull();
+}
+
+const savedChecksKey = 'christmas2026-checks';
+
+function readSavedChecks() {
+  try {
+    const value = JSON.parse(window.localStorage.getItem(savedChecksKey));
+    return value && typeof value === 'object' ? value : {};
+  } catch {
+    return {};
+  }
+}
+
+function writeSavedChecks(value) {
+  try {
+    window.localStorage.setItem(savedChecksKey, JSON.stringify(value));
+  } catch {
+    // Private browsing may block storage: the checks still work until reload.
+  }
 }

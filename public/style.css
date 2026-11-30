@@ -246,16 +246,42 @@ body:not(.sky-motion) .scene-night::before {
   mask-image: linear-gradient(transparent, black 12rem);
 }
 .scene-day article:last-child { margin-bottom: 0; }
+/* Date masthead: a fading hairline with a centered star instead of a heavy rule. */
 .date {
-  display: flex; justify-content: space-between; align-items: baseline; gap: 1rem;
-  padding: .2rem .2rem 1.2rem; margin-bottom: 1.15rem;
-  border-bottom: 3px double #aa8c7780; color: #622d3b;
+  --date-rule: #a9805f8c;
+  position: relative;
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: .35rem 1rem;
+  padding: .55rem .2rem 1.45rem; margin-bottom: 1.35rem;
+  color: #622d3b;
 }
-.date time { display: flex; align-items: baseline; gap: .85rem; font-family: var(--serif); }
-.date time span:first-child { font-size: clamp(2.7rem, 10vw, 3.35rem); line-height: 1; letter-spacing: -.055em; font-weight: 400; }
+.date::before, .date::after { content: ""; position: absolute; bottom: 0; pointer-events: none; }
+.date::before {
+  inset-inline: 0; height: 1px;
+  background: linear-gradient(90deg,
+    transparent, var(--date-rule) 18%, var(--date-rule) calc(50% - 1.1rem),
+    transparent calc(50% - 1.1rem), transparent calc(50% + 1.1rem),
+    var(--date-rule) calc(50% + 1.1rem), var(--date-rule) 82%, transparent);
+}
+.date::after {
+  content: "✦"; left: 50%; transform: translate(-50%, 50%);
+  color: #b07a3c; font-size: .8rem; line-height: 1;
+}
+.date-eyebrow {
+  grid-column: 1 / -1; margin: 0;
+  color: #9b682d; font: italic 400 .8rem/1.4 Georgia, var(--serif); letter-spacing: .32em; text-transform: uppercase;
+}
+.date time { display: flex; align-items: center; gap: .9rem; font-family: var(--serif); }
+.date time span:first-child {
+  font-size: clamp(2.9rem, 11vw, 3.6rem); line-height: 1; letter-spacing: -.04em; font-weight: 400;
+  background: linear-gradient(160deg, #7a3044 20%, #4d1f2c 85%); -webkit-background-clip: text; background-clip: text; color: transparent;
+}
 .weekday, .place { font-size: .88rem; }
-.weekday { letter-spacing: .08em; }
-.place { font-family: var(--serif); letter-spacing: .13em; }
+.weekday { padding-inline-start: .9rem; border-inline-start: 1px solid var(--date-rule); letter-spacing: .14em; line-height: 1.5; }
+.place {
+  display: inline-flex; align-items: center; gap: .35rem; margin-bottom: .2rem; padding: .3rem .75rem;
+  border: 1px solid #c9a98c99; border-radius: 999px; background: #fffaf466;
+  font-family: var(--serif); letter-spacing: .13em; white-space: nowrap;
+}
 .place > [aria-hidden] { color: #9b682d; }
 [hidden] { display: none !important; }
 .area-panel .scene-day .scene-inner { padding-top: 0; }
@@ -372,7 +398,41 @@ footer { padding: 1rem .2rem 0; }
   font-size: 1rem;
   line-height: 1.7;
 }
-.updates-list li + li { border-top: 1px solid #e8ddd5; }
+.checks-list { margin: 0; padding: 0; list-style: none; }
+/* Each check has a Christmas character: thinking while open, smiling once confirmed. */
+.check-item {
+  display: grid;
+  grid-template-columns: auto 5em minmax(0, 1fr) 2.6rem;
+  grid-template-areas: "box area text face";
+  align-items: center;
+  gap: .7rem;
+  padding: .75rem;
+  line-height: 1.7;
+  cursor: pointer;
+}
+.check-item:hover { background: #fbf5f1; }
+.check-item input { grid-area: box; width: 1.25rem; height: 1.25rem; margin: 0; accent-color: #6d3847; cursor: pointer; }
+.check-item .updates-area { grid-area: area; margin-top: 0; }
+.check-text { grid-area: text; min-width: 0; font-size: .875rem; overflow-wrap: anywhere; transition: color .2s; }
+.check-face {
+  grid-area: face; width: 2.6rem; aspect-ratio: 1;
+  background: var(--face-thinking) center / contain no-repeat;
+}
+.check-item input:checked ~ .check-face { background-image: var(--face-happy); }
+.check-face[data-character="snowman"] { --face-thinking: url("media/characters/snowman-thinking.svg"); --face-happy: url("media/characters/snowman-happy.svg"); }
+.check-face[data-character="reindeer"] { --face-thinking: url("media/characters/reindeer-thinking.svg"); --face-happy: url("media/characters/reindeer-happy.svg"); }
+.check-face[data-character="gingerbread"] { --face-thinking: url("media/characters/gingerbread-thinking.svg"); --face-happy: url("media/characters/gingerbread-happy.svg"); }
+.check-face[data-character="elf"] { --face-thinking: url("media/characters/elf-thinking.svg"); --face-happy: url("media/characters/elf-happy.svg"); }
+.check-face[data-character="polarbear"] { --face-thinking: url("media/characters/polarbear-thinking.svg"); --face-happy: url("media/characters/polarbear-happy.svg"); }
+.check-face[data-character="tree"] { --face-thinking: url("media/characters/tree-thinking.svg"); --face-happy: url("media/characters/tree-happy.svg"); }
+.check-item input:checked ~ .check-text { color: #8b7a73; text-decoration: line-through; text-decoration-color: #b99b8c; }
+@media (prefers-reduced-motion: no-preference) {
+  .check-item[data-check-changed] input:checked ~ .check-face { animation: face-hop .45s ease-out; }
+  .check-item[data-check-changed] input:not(:checked) ~ .check-face { animation: face-ponder .6s ease-in-out; }
+}
+@keyframes face-hop { 40% { transform: translateY(-.35rem) rotate(-8deg) scale(1.08); } }
+@keyframes face-ponder { 30% { transform: rotate(-10deg); } 70% { transform: rotate(6deg); } }
+:is(.updates-list, .checks-list) li + li { border-top: 1px solid #e8ddd5; }
 .updates-area {
   margin-top: .1rem;
   padding: .2rem .35rem;
@@ -397,10 +457,28 @@ footer { padding: 1rem .2rem 0; }
   line-height: 1.6;
 }
 .updates-help:empty { display: none; }
+.checks-status {
+  margin: 0;
+  padding: .55rem .75rem;
+  border-top: 1px solid #dfcec3;
+  background: #f8f1ec;
+  color: #5d6b4a;
+  font-size: .8125rem;
+  line-height: 1.6;
+}
+.checks-status::before { content: "✓ "; }
+.checks-status[data-shared="false"] { color: #8a4727; }
+.checks-status[data-shared="false"]::before { content: "! "; }
+.checks-status:empty { display: none; }
 @media (max-width: 22rem) {
   .updates-list li { grid-template-columns: auto minmax(0, 1fr); gap: .4rem .6rem; }
   .updates-list p { grid-column: 1 / -1; }
   .updates-area { justify-self: start; }
+}
+@media (max-width: 30rem) {
+  .check-item { grid-template-columns: auto minmax(0, 1fr) 2.4rem; grid-template-areas: "box area face" "box text face"; gap: .3rem .65rem; }
+  .check-item .updates-area { justify-self: start; }
+  .check-face { width: 2.4rem; }
 }
 .credits { font-size: .875rem; line-height: 1.9; }
 .credits ul { padding-left: 1.2rem; }

@@ -80,7 +80,9 @@ function initializeSky() {
   window.addEventListener('pageshow', requestSkyUpdate);
   window.addEventListener('load', requestSkyUpdate);
   window.visualViewport?.addEventListener('resize', requestSkyUpdate);
-  document.querySelector('.updates')?.addEventListener('toggle', requestSkyUpdate);
+  document.querySelectorAll('.updates').forEach(panel => {
+    panel.addEventListener('toggle', requestSkyUpdate);
+  });
   document.querySelectorAll('.walk-map-disclosure').forEach(disclosure => {
     disclosure.addEventListener('toggle', requestSkyUpdate);
   });
