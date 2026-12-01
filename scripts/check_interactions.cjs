@@ -90,6 +90,11 @@ class Element {
     if (root.tag === 'document') root.activeElement = this;
   }
   select() { this.selected = true; }
+  cloneNode(deep = false) {
+    const clone = new Element(this.tag, this.attrs, this.text);
+    if (deep) clone.append(...this.children.map(child => child.cloneNode(true)));
+    return clone;
+  }
 }
 
 const element = (tag, cls, text) => new Element(tag, cls ? { class: cls } : {}, text);
@@ -389,6 +394,7 @@ function checkInitialization() {
     createChecklistGateway: () => ({}), createChecklistCache: () => ({}),
     initializeUpdates() { calls.push('updates'); },
     initializeKeyboardFocus() { calls.push('focus'); },
+    initializeStorePhotos() { calls.push('store-photos'); return root => { assert.equal(root, panel); calls.push('enhance-photos'); }; },
     loadAreaPanels(callback) { calls.push('load'); ready = callback; },
     initializePublicationNotes(root) { assert.equal(root, panel); calls.push('publication'); },
     initializeRatings(root) { assert.equal(root, panel); calls.push('ratings'); },
@@ -399,9 +405,9 @@ function checkInitialization() {
     initializePageTools() { calls.push('tools'); return () => calls.push('refresh-tools'); }
   };
   new vm.Script(withoutImports(fs.readFileSync(path.join(publicDir, 'js/app.js'), 'utf8'))).runInNewContext(context);
-  assert.deepEqual(calls, ['updates', 'focus', 'sky', 'tabs', 'tools', 'load'], 'Navigation is ready before any area content returns');
+  assert.deepEqual(calls, ['updates', 'focus', 'store-photos', 'sky', 'tabs', 'tools', 'load'], 'Navigation is ready before any area content returns');
   ready(panel, true);
-  assert.deepEqual(calls.slice(6), ['publication', 'ratings', 'maps', 'galleries', 'hash', 'refresh-sky', 'refresh-tools']);
+  assert.deepEqual(calls.slice(7), ['publication', 'enhance-photos', 'ratings', 'maps', 'galleries', 'hash', 'refresh-sky', 'refresh-tools']);
   onTabChange('first');
   assert.deepEqual(calls.slice(-3), ['refresh-sky', 'refresh-galleries', 'refresh-tools']);
   onLayoutChange();
@@ -640,6 +646,112 @@ async function checkAreaLoading() {
   assert.deepEqual(results, [false, true], 'Only the latest retry initializes the recovered area');
 }
 
+async function checkStorePhotos() {
+  const env = environment();
+  const { document, window } = env;
+  const dialog = element('dialog', 'store-photo-viewer');
+  dialog.showModal = () => { dialog.open = true; };
+  dialog.close = () => { dialog.open = false; return dialog.emit('close'); };
+  const content = element('div', 'store-photo-content');
+  const stage = element('div', 'store-photo-stage');
+  const status = element('p', 'store-photo-status'); stage.append(status);
+  for (const name of ['title', 'caption', 'position', 'source', 'credits-content']) content.append(element('div', `store-photo-${name}`));
+  const credits = element('details', 'store-photo-credits');
+  const close = new Element('button', { 'data-photo-close': '' });
+  const previous = new Element('button', { 'data-photo-previous': '' });
+  const next = new Element('button', { 'data-photo-next': '' });
+  const more = new Element('a', { 'data-photo-more': '' });
+  content.append(stage, credits, close, previous, next, more); dialog.append(content); document.body.append(dialog);
+  const panel = element('section', 'area-panel');
+  const sources = element('ul', 'credits-sources'); sources.append(element('li', '', 'Photographer / license / year'));
+  const card = element('article', 'cafe-card');
+  const pictures = element('div', 'cafe-photos');
+  const images = [], links = [];
+  for (let index = 0; index < 2; index++) {
+    const figure = element('figure');
+    const link = new Element('a', { href: `https://external.test/original-${index}.jpg` });
+    const image = new Element('img', { src: `media/photo-${index}.webp` }); image.alt = `Photo ${index}`;
+    link.append(image); figure.append(link); pictures.append(figure); images.push(image); links.push(link);
+  }
+  const photoSource = element('p', 'cafe-photo-source', 'Other store / past example');
+  photoSource.append(new Element('a', { href: 'https://source.test/' }, 'Photo source'));
+  const photosLink = new Element('a', { 'data-store-action': 'photos', href: 'https://external.test/gallery/' });
+  card.append(element('h3', '', 'Cafe'), pictures, photoSource, photosLink);
+  panel.append(card, sources); document.body.append(panel);
+  const noPhoto = element('aside', 'cafe-card');
+  const noPhotoLink = new Element('a', { 'data-store-action': 'photos', href: 'https://external.test/other/' });
+  noPhoto.append(noPhotoLink); panel.append(noPhoto);
+  window.scrollX = 5; window.scrollY = 1234;
+  window.scrollTo = options => { window.lastScroll = options; };
+  document.body.style.position = 'relative'; document.body.style.top = '2px';
+  env.load(['js/ui/store-photos.js']);
+  const enhance = env.context.initializeStorePhotos();
+  enhance(panel); enhance(panel);
+  assert.equal(photosLink.events.click.length, 1, 'Retrying enhancement must not bind a link twice');
+  assert.equal(noPhotoLink.hasAttribute('aria-haspopup'), false, 'Cards without images retain navigation');
+  assert.equal(photosLink.getAttribute('href'), 'https://external.test/gallery/', 'Original links stay intact');
+  await photosLink.emit('click', { ctrlKey: true });
+  assert.ok(!dialog.open, 'Modified clicks retain normal link behavior');
+  await links[1].emit('click');
+  assert.equal(dialog.open, true);
+  assert.equal(dialog.getAttribute('aria-label'), 'Cafeの写真');
+  assert.equal(stage.querySelector('img').src, 'media/photo-1.webp', 'The clicked photograph opens using its local source');
+  assert.equal(dialog.querySelector('.store-photo-position').textContent, '2 / 2枚');
+  assert.equal(document.body.style.top, '-1234px');
+  assert.equal(close.focused, true);
+  assert.equal(more.getAttribute('href'), 'https://external.test/gallery/');
+  const clonedSource = dialog.querySelector('.store-photo-source').querySelector('a');
+  assert.equal(clonedSource.getAttribute('target'), '_blank');
+  assert.equal(photoSource.querySelector('a').hasAttribute('target'), false, 'Original credit markup stays intact');
+  assert.equal(dialog.querySelector('.store-photo-credits-content').textContent, sources.textContent);
+  const oldImage = stage.querySelector('img');
+  await next.emit('click');
+  const current = stage.querySelector('img');
+  assert.equal(current.src, 'media/photo-0.webp', 'Next wraps to the first photograph');
+  await oldImage.emit('error');
+  assert.equal(status.textContent, '写真を読み込んでいます…', 'A stale image error cannot overwrite the current status');
+  await current.emit('error');
+  assert.match(status.textContent, /読み込めません/);
+  assert.equal(next.hidden, false, 'A broken image does not prevent moving to another photograph');
+  await dialog.emit('keydown', { key: 'ArrowLeft' });
+  const loaded = stage.querySelector('img'); await loaded.emit('load');
+  assert.equal(loaded.hidden, false); assert.equal(status.hidden, true);
+  assert.equal(dialog.querySelector('.store-photo-position').textContent, '2 / 2枚');
+  await stage.emit('touchstart', { touches: [{ clientX: 200, clientY: 40 }] });
+  await stage.emit('touchend', { touches: [], changedTouches: [{ clientX: 100, clientY: 44 }] });
+  assert.equal(dialog.querySelector('.store-photo-position').textContent, '1 / 2枚', 'Horizontal swipes change photographs');
+  await stage.emit('touchstart', { touches: [{ clientX: 200, clientY: 40 }] });
+  await stage.emit('touchend', { touches: [], changedTouches: [{ clientX: 190, clientY: 200 }] });
+  assert.equal(dialog.querySelector('.store-photo-position').textContent, '1 / 2枚', 'Vertical scrolling must not change photographs');
+  await dialog.emit('cancel');
+  assert.equal(dialog.open, false);
+  assert.equal(document.body.style.position, 'relative'); assert.equal(document.body.style.top, '2px');
+  assert.equal(window.lastScroll.top, 1234); assert.equal(window.lastScroll.left, 5);
+  assert.equal(document.activeElement, links[1], 'Escape returns focus to the opening photograph');
+  assert.equal(stage.querySelector('img'), null);
+
+  // Dinner cards have one photo, a caption, and area-level attribution rather than cafe credits.
+  const dinner = element('article', 'restaurant');
+  const dinnerLink = new Element('a', { class: 'restaurant-photo', href: 'https://official.test/' });
+  const dinnerImage = new Element('img', { src: 'media/dinner.webp' }); dinnerImage.alt = 'Stock example';
+  dinnerLink.append(dinnerImage, element('span', 'restaurant-photo-caption', '料理イメージ'));
+  const dinnerPhotos = new Element('a', { 'data-store-action': 'photos', href: 'https://external.test/dinner/' });
+  dinner.append(dinnerLink, element('h4', '', 'Dinner'), dinnerPhotos); panel.append(dinner); enhance(panel);
+  await dinnerPhotos.emit('click');
+  assert.equal(previous.hidden, true); assert.equal(next.hidden, true);
+  assert.equal(dialog.querySelector('.store-photo-source').textContent, '', 'Opening a dinner does not retain cafe credits');
+  assert.match(dialog.querySelector('.store-photo-caption').textContent, /料理イメージ/);
+  await dialog.emit('pointerdown', { target: dialog }); await dialog.emit('click', { target: content });
+  assert.equal(dialog.open, true, 'An outside press ending inside must not close the viewer');
+  await close.emit('click');
+  assert.equal(dialog.open, false); assert.equal(document.activeElement, dinnerPhotos);
+  await dinnerLink.emit('click');
+  await dialog.emit('pointerdown', { target: dialog }); await dialog.emit('click', { target: dialog });
+  assert.equal(dialog.open, false, 'A backdrop click closes the viewer');
+  dialog.showModal = undefined;
+  assert.equal(typeof env.context.initializeStorePhotos(), 'function', 'Unsupported browsers keep ordinary links');
+}
+
 for (const filename of moduleFiles(publicDir)) {
   new vm.Script(compileModule(fs.readFileSync(filename, 'utf8')), { filename });
 }
@@ -649,5 +761,5 @@ checkEffects();
 checkSky();
 checkInitialization();
 checkPublication();
-Promise.all([checkPageTools(), checkChecklistOrdering(), checkChecklistOrdering(false), checkAreaLoading()]).then(() => console.log('PASS: JS syntax, ratings, tabs/hash/keyboard, galleries, sky/effects, route navigation, publication dates, checklist ordering/cold start and independent area loading'))
+Promise.all([checkPageTools(), checkStorePhotos(), checkChecklistOrdering(), checkChecklistOrdering(false), checkAreaLoading()]).then(() => console.log('PASS: JS syntax, ratings, tabs/hash/keyboard, galleries, store photo viewer, sky/effects, route navigation, publication dates, checklist ordering/cold start and independent area loading'))
   .catch(error => { console.error(error); throw error; });

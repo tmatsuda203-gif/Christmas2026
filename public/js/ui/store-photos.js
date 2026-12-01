@@ -1,0 +1,163 @@
+// Reuse the photographs already published in each card; never fetch a third-party gallery.
+export function initializeStorePhotos() {
+  const dialog = document.querySelector('.store-photo-viewer');
+  if (!dialog || typeof dialog.showModal !== 'function') return () => {};
+  const title = dialog.querySelector('.store-photo-title');
+  const stage = dialog.querySelector('.store-photo-stage');
+  const status = dialog.querySelector('.store-photo-status');
+  const caption = dialog.querySelector('.store-photo-caption');
+  const position = dialog.querySelector('.store-photo-position');
+  const previous = dialog.querySelector('[data-photo-previous]');
+  const next = dialog.querySelector('[data-photo-next]');
+  const close = dialog.querySelector('[data-photo-close]');
+  const source = dialog.querySelector('.store-photo-source');
+  const credits = dialog.querySelector('.store-photo-credits');
+  const creditContent = dialog.querySelector('.store-photo-credits-content');
+  const more = dialog.querySelector('[data-photo-more]');
+  const bound = new WeakSet();
+  let photos = [], index = 0, opener, currentImage, scroll, savedStyles, touch;
+
+  function showPhoto(value) {
+    index = (value + photos.length) % photos.length;
+    const original = photos[index];
+    const image = document.createElement('img');
+    currentImage?.remove();
+    currentImage = image;
+    image.alt = original.alt || '店舗の掲載写真';
+    image.hidden = true;
+    image.draggable = false;
+    status.hidden = false;
+    status.textContent = '写真を読み込んでいます…';
+    stage.setAttribute('aria-busy', 'true');
+    const photoNote = original.closest('figure')?.querySelector('figcaption')
+      || original.closest('.restaurant-photo')?.querySelector('.restaurant-photo-caption');
+    caption.textContent = [image.alt, photoNote?.textContent.trim()].filter(Boolean).join(' ／ ');
+    position.textContent = `${index + 1} / ${photos.length}枚`;
+    previous.hidden = next.hidden = photos.length < 2;
+    image.addEventListener('load', () => {
+      if (currentImage !== image) return;
+      image.hidden = false;
+      status.hidden = true;
+      stage.removeAttribute('aria-busy');
+    });
+    image.addEventListener('error', () => {
+      if (currentImage !== image) return;
+      status.textContent = '写真を読み込めませんでした。別の写真を選ぶか、下の外部サイトをご覧ください。';
+      stage.removeAttribute('aria-busy');
+    });
+    stage.append(image);
+    // src is the local, published image, not the external link wrapped around it.
+    image.src = original.getAttribute('src');
+  }
+
+  function open(card, images, trigger, selected) {
+    if (dialog.open) return;
+    photos = images;
+    opener = trigger;
+    const heading = card.querySelector('h3') || card.querySelector('h4');
+    title.textContent = heading?.textContent.trim() || '店舗の写真';
+    dialog.setAttribute('aria-label', `${title.textContent}の写真`);
+    const photoSource = card.querySelector('.cafe-photo-source');
+    source.replaceChildren();
+    if (photoSource) source.append(photoSource.cloneNode(true));
+    // Keep attribution and license notices, including stock/other-store image notices.
+    const areaCredits = card.closest('.area-panel')?.querySelector('.credits-sources');
+    creditContent.replaceChildren();
+    if (areaCredits) creditContent.append(areaCredits.cloneNode(true));
+    [...source.querySelectorAll('a'), ...creditContent.querySelectorAll('a')].forEach(link => {
+      link.setAttribute('target', '_blank');
+      link.setAttribute('rel', 'noopener noreferrer');
+    });
+    credits.hidden = !areaCredits;
+    credits.open = false;
+    const external = card.querySelector('[data-store-action="photos"]');
+    more.hidden = !external;
+    if (external) more.setAttribute('href', external.getAttribute('href'));
+    else more.removeAttribute('href');
+    showPhoto(selected);
+    scroll = { x: window.scrollX, y: window.scrollY };
+    const body = document.body.style;
+    savedStyles = Object.fromEntries(['position', 'top', 'left', 'width'].map(key => [key, body[key]]));
+    // Fixed positioning also locks background scrolling in mobile Safari.
+    body.position = 'fixed';
+    body.top = `-${scroll.y}px`;
+    body.left = `-${scroll.x}px`;
+    body.width = '100%';
+    document.documentElement.classList.add('store-photo-open');
+    dialog.showModal();
+    dialog.scrollTop = 0;
+    close.focus({ preventScroll: true });
+  }
+
+  close.addEventListener('click', () => dialog.close());
+  dialog.addEventListener('cancel', event => {
+    event.preventDefault();
+    dialog.close();
+  });
+  dialog.addEventListener('close', () => {
+    if (!savedStyles) return;
+    Object.assign(document.body.style, savedStyles);
+    document.documentElement.classList.remove('store-photo-open');
+    window.scrollTo({ left: scroll.x, top: scroll.y, behavior: 'instant' });
+    opener?.focus({ preventScroll: true });
+    currentImage?.remove();
+    currentImage = null;
+    savedStyles = null;
+    photos = [];
+    touch = null;
+  });
+  // Require both ends of a click outside the dialog, so dragging an image cannot close it.
+  let backdropPress = false;
+  dialog.addEventListener('pointerdown', event => { backdropPress = event.target === dialog; });
+  dialog.addEventListener('click', event => {
+    if (backdropPress && event.target === dialog) dialog.close();
+    backdropPress = false;
+  });
+  previous.addEventListener('click', () => showPhoto(index - 1));
+  next.addEventListener('click', () => showPhoto(index + 1));
+  dialog.addEventListener('keydown', event => {
+    if (photos.length < 2 || event.altKey || event.ctrlKey || event.metaKey) return;
+    if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
+      event.preventDefault();
+      showPhoto(index + (event.key === 'ArrowRight' ? 1 : -1));
+    }
+  });
+  stage.addEventListener('touchstart', event => {
+    touch = event.touches.length === 1 ? { x: event.touches[0].clientX, y: event.touches[0].clientY } : null;
+  }, { passive: true });
+  stage.addEventListener('touchend', event => {
+    if (!touch || event.touches.length || !event.changedTouches.length) return;
+    const dx = event.changedTouches[0].clientX - touch.x;
+    const dy = event.changedTouches[0].clientY - touch.y;
+    touch = null;
+    if (photos.length > 1 && Math.abs(dx) >= 50 && Math.abs(dx) > Math.abs(dy) * 1.5) {
+      showPhoto(index + (dx < 0 ? 1 : -1));
+    }
+  }, { passive: true });
+  stage.addEventListener('touchcancel', () => { touch = null; });
+
+  return function enhance(root) {
+    const cards = [...root.querySelectorAll('.cafe-card'), ...root.querySelectorAll('.restaurant')];
+    cards.forEach(card => {
+      const images = [...card.querySelectorAll('.cafe-photos img'), ...card.querySelectorAll('.restaurant-photo img')]
+        .filter(image => image.getAttribute('src'));
+      if (!images.length) return; // Retain ordinary external navigation when no local photograph exists.
+      const triggers = [...card.querySelectorAll('[data-store-action="photos"]'),
+        ...card.querySelectorAll('.cafe-photos a'), ...card.querySelectorAll('a.restaurant-photo')];
+      triggers.forEach(trigger => {
+        if (bound.has(trigger)) return;
+        bound.add(trigger);
+        trigger.setAttribute('aria-haspopup', 'dialog');
+        if (!trigger.hasAttribute('data-store-action')) {
+          trigger.setAttribute('aria-label', `${(trigger.querySelector('img')?.alt || '店舗の写真')}を拡大して見る`);
+        }
+        trigger.addEventListener('click', event => {
+          if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey
+            || (event.button !== undefined && event.button !== 0)) return;
+          event.preventDefault();
+          open(card, images, trigger, Math.max(0, images.indexOf(trigger.querySelector('img'))));
+        });
+      });
+    });
+  };
+}

@@ -177,6 +177,22 @@ def check(public_dir):
         return path
 
     page = read('index.html')
+    viewers = [n for n in page.walk() if n.has_class('store-photo-viewer')]
+    if len(viewers) != 1 or viewers[0].tag != 'dialog' or not viewers[0].attrs.get('aria-label'):
+        report(page, 'Use one labelled native dialog for the shared store photo viewer')
+    else:
+        viewer = viewers[0]
+        for name in ('store-photo-title', 'store-photo-stage', 'store-photo-status',
+                     'store-photo-caption', 'store-photo-position', 'store-photo-source',
+                     'store-photo-credits', 'store-photo-credits-content'):
+            if not viewer.find(name):
+                report(viewer, f'Store photo viewer missing {name}')
+        for attr in ('data-photo-close', 'data-photo-previous', 'data-photo-next', 'data-photo-more'):
+            controls = [n for n in viewer.walk() if attr in n.attrs]
+            if len(controls) != 1:
+                report(viewer, f'Store photo viewer requires one {attr} control')
+        if not any(n.attrs.get('role') == 'status' for n in viewer.walk()):
+            report(viewer, 'Store photo viewer requires a loading and error status')
     # Native modules have transitive references that are not visible in HTML src attributes.
     scripts = [n for n in page.walk() if n.tag == 'script' and 'src' in n.attrs]
     if len(scripts) != 1 or scripts[0].attrs.get('type') != 'module' or scripts[0].attrs['src'] != 'js/app.js':

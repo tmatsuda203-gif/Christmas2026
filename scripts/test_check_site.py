@@ -53,6 +53,14 @@ class SiteValidationTests(unittest.TestCase):
         status, output = self.run_check()
         self.assertEqual(status, 0, output)
 
+    def test_missing_store_photo_dialog(self):
+        self.rejects('index.html', lambda s: s.replace('class="store-photo-viewer"', 'class="missing-viewer"'),
+                     'Use one labelled native dialog')
+
+    def test_missing_store_photo_close(self):
+        self.rejects('index.html', lambda s: s.replace('data-photo-close', 'data-missing-close'),
+                     'Store photo viewer requires one data-photo-close control')
+
     def test_missing_module_dependency(self):
         self.rejects('js/checklist/checklist-controller.js', lambda s: s.replace('./checklist-model.js', './missing-module.js'), 'Missing local module')
 

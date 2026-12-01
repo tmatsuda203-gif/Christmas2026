@@ -13,6 +13,7 @@
   <link rel="stylesheet" href="css/routes.css">
   <link rel="stylesheet" href="css/controls.css">
   <link rel="stylesheet" href="css/page-tools.css">
+  <link rel="stylesheet" href="css/store-photos.css">
   <script type="module" src="js/app.js"></script>
 </head>
 <body data-sky-motion>
@@ -35,7 +36,7 @@
     </div>
   </div>
   <main class="itinerary" aria-label="12月23日の予定">
-    <noscript><p class="scene-inner">予定の表示にはJavaScriptを有効にしてください/p></noscript>
+    <noscript><p class="scene-inner">予定の表示にはJavaScriptを有効にしてください</p></noscript>
     <div class="scene scene-day">
       <div class="scene-inner">
         <header class="date">
@@ -47,6 +48,7 @@
           <summary><span class="updates-title" id="updates-title">最新情報</span><span class="updates-count" data-updates-count>9件</span><time data-site-updated datetime="2026-12-01">12/01 更新</time><span class="toggle" aria-hidden="true"></span></summary>
           <div class="updates-scroll" role="region" aria-labelledby="updates-title" aria-describedby="updates-help" tabindex="0">
             <ul class="updates-list">
+              <li><time datetime="2026-12-01">12/01</time><span class="updates-area">全エリア</span><p>お店の写真をページ内で拡大して見られるようにしました</p></li>
               <li><time datetime="2026-12-01">12/01</time><span class="updates-area">丸の内</span><p>スケート・カフェ・イルミ・ディナー候補を公開</p></li>
               <li><time datetime="2026-11-30">11/30</time><span class="updates-area">全エリア</span><p>ディナー候補にお酒評価を追加</p></li>
               <li><time datetime="2026-11-30">11/30</time><span class="updates-area">全エリア</span><p>周辺の簡単な地図を追加</p></li>
@@ -110,6 +112,33 @@
       <div class="scene-inner"><p role="status">予定を読み込んでいます…</p></div>
     </section>
   </main>
+  <dialog class="store-photo-viewer" aria-label="店舗の写真">
+    <div class="store-photo-content">
+      <header class="store-photo-header">
+        <h2 class="store-photo-title"></h2>
+        <button type="button" data-photo-close autofocus aria-label="写真を閉じる">閉じる</button>
+      </header>
+      <figure class="store-photo-figure">
+        <div class="store-photo-stage">
+          <p class="store-photo-status" role="status"></p>
+        </div>
+        <figcaption class="store-photo-caption"></figcaption>
+      </figure>
+      <div class="store-photo-navigation">
+        <button type="button" data-photo-previous aria-label="前の写真">前の写真</button>
+        <p class="store-photo-position" aria-live="polite" aria-atomic="true"></p>
+        <button type="button" data-photo-next aria-label="次の写真">次の写真</button>
+      </div>
+      <div class="store-photo-source"></div>
+      <details class="store-photo-credits">
+        <summary>写真の出典・掲載注記</summary>
+        <div class="store-photo-credits-content"></div>
+      </details>
+      <nav class="actions" aria-label="写真の関連リンク">
+        <a data-photo-more target="_blank" rel="noopener noreferrer">写真をもっと見る（外部サイト）</a>
+      </nav>
+    </div>
+  </dialog>
   <aside class="page-tools" aria-label="ページ操作" hidden>
     <section class="page-tools-panel" id="page-tools-panel" data-tools-panel aria-labelledby="page-tools-title" hidden>
       <header class="page-tools-header">
