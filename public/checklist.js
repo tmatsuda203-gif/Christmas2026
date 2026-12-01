@@ -160,7 +160,9 @@ function initializeChecklist(panel, list, refresh) {
   }
 
   function render() {
-    list.replaceChildren(...items.map(renderItem));
+    // Keep shared items first without changing the server/cache order or the order within each group.
+    const orderedItems = [...items].sort((left, right) => Number(right.area === 'all') - Number(left.area === 'all'));
+    list.replaceChildren(...orderedItems.map(renderItem));
     filterByArea();
   }
 

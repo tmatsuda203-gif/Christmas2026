@@ -419,6 +419,78 @@ function checkPublication() {
   });
 }
 
+async function checkChecklistOrdering() {
+  const env = environment();
+  const item = (id, area, checked = false) => ({ id, area, checked, text: id, character: 'snowman' });
+  const cached = [item('local-1', 'roppongi'), item('shared-1', 'all', true), item('other', 'marunouchi'),
+    item('shared-2', 'all'), item('local-2', 'roppongi')];
+  let serverItems = [...cached];
+  const storage = new Map([['christmas2026-checklist', JSON.stringify(cached)]]);
+  env.window.localStorage = { getItem: key => storage.get(key) ?? null, setItem: (key, value) => storage.set(key, value) };
+  let changedArea;
+  env.context.MutationObserver = class { constructor(callback) { changedArea = callback; } observe() {} };
+  env.context.Option = function (name, value, _default, selected) {
+    const option = element('option', '', name); option.value = value; option.selected = selected; return option;
+  };
+  env.document.createElement = tag => {
+    const node = element(tag);
+    if (tag === 'select') Object.defineProperty(node, 'options', { get: () => node.children });
+    return node;
+  };
+  const tabs = element('div', 'area-tabs');
+  const roppongi = new Element('button', { role: 'tab', 'aria-controls': 'roppongi', 'aria-selected': 'true' }, '六本木');
+  const marunouchi = new Element('button', { role: 'tab', 'aria-controls': 'marunouchi', 'aria-selected': 'false' }, '丸の内');
+  tabs.append(roppongi, marunouchi);
+  const panel = element('details');
+  panel.toggleAttribute = (key, on) => { if (on) panel.setAttribute(key, ''); else panel.removeAttribute(key); };
+  const list = element('ul', 'checks-list');
+  const add = (tag, attr) => { const node = new Element(tag, { [attr]: '' }); panel.append(node); return node; };
+  add('span', 'data-checks-status'); add('p', 'data-checks-empty'); add('span', 'data-checks-area');
+  const edit = add('button', 'data-checks-edit');
+  const form = add('form', 'data-checks-add');
+  form.elements = { text: element('input'), area: element('select') };
+  form.append(form.elements.text, form.elements.area);
+  const seed = new Element('li', { 'data-check-area': 'roppongi' });
+  seed.append(new Element('input', { type: 'checkbox', 'data-check-id': 'seed' }),
+    element('span', 'check-text', 'seed'), new Element('span', { class: 'check-face', 'data-character': 'snowman' }));
+  list.append(seed); panel.append(list); env.document.body.append(tabs, panel);
+  let finishFirstPull;
+  let firstPull = true;
+  const response = () => ({ ok: true, json: async () => ({ items: serverItems.map(entry => ({ ...entry })) }) });
+  env.context.fetch = async (_url, options) => {
+    if (firstPull) { firstPull = false; return new Promise(resolve => { finishFirstPull = () => resolve(response()); }); }
+    const body = JSON.parse(options.body);
+    if (body.op === 'add') serverItems = [...serverItems, item('shared-new', body.area)];
+    if (body.op === 'edit') serverItems = serverItems.map(entry => entry.id === body.id ? { ...entry, area: body.area, text: body.text } : entry);
+    return response();
+  };
+  // Flush only the deterministic promise chain of the mocked fetch and JSON response.
+  const settle = async () => { for (let i = 0; i < 10; i++) await Promise.resolve(); };
+  const idOf = li => li.children[0].children[0].dataset.checkId;
+  const ids = (visibleOnly = false) => list.children.filter(li => !visibleOnly || !li.hidden).map(idOf);
+  env.load(['checklist.js']);
+  env.context.initializeChecklist(panel, list, () => {});
+  assert.deepEqual(ids(), ['shared-1', 'shared-2', 'local-1', 'other', 'local-2'], 'Cached shared items are grouped first');
+  assert.deepEqual(ids(true), ['shared-1', 'shared-2', 'local-1', 'local-2']);
+  assert.equal(list.children[0].children[0].children[0].checked, true, 'Sorting preserves check state');
+  serverItems = [cached[4], cached[3], cached[2], cached[1], cached[0]];
+  finishFirstPull(); await settle();
+  assert.deepEqual(ids(), ['shared-2', 'shared-1', 'local-2', 'other', 'local-1'], 'Server updates preserve order within each group');
+  assert.deepEqual(JSON.parse(storage.get('christmas2026-checklist')).map(entry => entry.id), serverItems.map(entry => entry.id), 'Rendering does not sort the saved server copy');
+  await edit.emit('click');
+  form.elements.text.value = 'new shared item'; form.elements.area.value = 'all';
+  await form.emit('submit'); await settle();
+  assert.deepEqual(ids(true), ['shared-2', 'shared-1', 'shared-new', 'local-2', 'local-1'], 'New shared items move above area-specific items');
+  const localRow = list.children.find(li => idOf(li) === 'local-1');
+  await localRow.children[1].children[0].emit('click');
+  const editor = list.children.find(li => li.children[0].tag === 'form').children[0];
+  editor.children[1].children[0].value = 'all';
+  await editor.emit('submit'); await settle();
+  assert.deepEqual(ids(true), ['shared-2', 'shared-1', 'local-1', 'shared-new', 'local-2'], 'Changing an item to all moves it into the shared group');
+  roppongi.setAttribute('aria-selected', 'false'); marunouchi.setAttribute('aria-selected', 'true'); changedArea();
+  assert.deepEqual(ids(true), ['shared-2', 'shared-1', 'local-1', 'shared-new', 'other'], 'Every area shows the shared group first');
+}
+
 for (const name of fs.readdirSync(publicDir).filter(name => name.endsWith('.js'))) {
   new vm.Script(fs.readFileSync(path.join(publicDir, name), 'utf8'), { filename: name });
 }
@@ -428,5 +500,5 @@ checkEffects();
 checkSky();
 checkInitialization();
 checkPublication();
-checkPageTools().then(() => console.log('PASS: JS syntax, ratings, tabs/hash/keyboard, galleries, sky/effects, route navigation, publication dates and startup order'))
+Promise.all([checkPageTools(), checkChecklistOrdering()]).then(() => console.log('PASS: JS syntax, ratings, tabs/hash/keyboard, galleries, sky/effects, route navigation, publication dates, checklist ordering and startup order'))
   .catch(error => { console.error(error); throw error; });
