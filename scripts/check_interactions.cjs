@@ -435,6 +435,15 @@ async function checkChecklistOrdering() {
   env.document.createElement = tag => {
     const node = element(tag);
     if (tag === 'select') Object.defineProperty(node, 'options', { get: () => node.children });
+    if (tag === 'input') {
+      // Reflect the properties used by checklist.js so its real checkbox selector is exercised.
+      Object.defineProperty(node, 'type', { get: () => node.getAttribute('type'), set: value => node.setAttribute('type', value) });
+      node.dataset = new Proxy(node.dataset, { set(target, key, value) {
+        target[key] = value;
+        node.setAttribute(`data-${key.replace(/[A-Z]/g, c => `-${c.toLowerCase()}`)}`, value);
+        return true;
+      } });
+    }
     return node;
   };
   const tabs = element('div', 'area-tabs');
@@ -455,11 +464,18 @@ async function checkChecklistOrdering() {
     element('span', 'check-text', 'seed'), new Element('span', { class: 'check-face', 'data-character': 'snowman' }));
   list.append(seed); panel.append(list); env.document.body.append(tabs, panel);
   let finishFirstPull;
+  let finishCheck;
   let firstPull = true;
   const response = () => ({ ok: true, json: async () => ({ items: serverItems.map(entry => ({ ...entry })) }) });
   env.context.fetch = async (_url, options) => {
     if (firstPull) { firstPull = false; return new Promise(resolve => { finishFirstPull = () => resolve(response()); }); }
     const body = JSON.parse(options.body);
+    if (body.op === 'check') {
+      return new Promise(resolve => { finishCheck = () => {
+        serverItems = serverItems.map(entry => entry.id === body.id ? { ...entry, checked: body.checked } : entry);
+        resolve(response());
+      }; });
+    }
     if (body.op === 'add') serverItems = [...serverItems, item('shared-new', body.area)];
     if (body.op === 'edit') serverItems = serverItems.map(entry => entry.id === body.id ? { ...entry, area: body.area, text: body.text } : entry);
     return response();
@@ -477,6 +493,19 @@ async function checkChecklistOrdering() {
   finishFirstPull(); await settle();
   assert.deepEqual(ids(), ['shared-2', 'shared-1', 'local-2', 'other', 'local-1'], 'Server updates preserve order within each group');
   assert.deepEqual(JSON.parse(storage.get('christmas2026-checklist')).map(entry => entry.id), serverItems.map(entry => entry.id), 'Rendering does not sort the saved server copy');
+  const rows = [...list.children];
+  const checkedRow = rows[0];
+  const checkBox = checkedRow.querySelector('input[type="checkbox"][data-check-id]');
+  const face = checkedRow.querySelector('.check-face');
+  for (const checked of [true, false]) {
+    checkBox.checked = checked;
+    await checkBox.emit('change');
+    assert.equal(checkBox.checked, checked, 'The chosen expression is shown while saving');
+    finishCheck(); await settle();
+    rows.forEach((row, index) => assert.equal(list.children[index], row, 'Saving a tick preserves every row'));
+    assert.equal(checkedRow.querySelector('.check-face'), face, 'Saving does not replace the animated character');
+    assert.equal(checkBox.checked, checked, 'The save response preserves the selected expression');
+  }
   await edit.emit('click');
   form.elements.text.value = 'new shared item'; form.elements.area.value = 'all';
   await form.emit('submit'); await settle();

@@ -456,15 +456,16 @@ footer { padding: 1rem .2rem 0; }
 .check-text { grid-area: text; min-width: 0; font-size: .875rem; overflow-wrap: anywhere; transition: color .2s; }
 .check-face {
   grid-area: face; width: 2.6rem; aspect-ratio: 1;
-  background: var(--face-thinking) center / contain no-repeat;
+  /* Both expressions load together; checking only moves the same image. */
+  background: var(--face-image) left center / 200% 100% no-repeat;
 }
-.check-item input:checked ~ .check-face { background-image: var(--face-happy); }
-.check-face[data-character="snowman"] { --face-thinking: url("media/characters/snowman-thinking.svg"); --face-happy: url("media/characters/snowman-happy.svg"); }
-.check-face[data-character="reindeer"] { --face-thinking: url("media/characters/reindeer-thinking.svg"); --face-happy: url("media/characters/reindeer-happy.svg"); }
-.check-face[data-character="gingerbread"] { --face-thinking: url("media/characters/gingerbread-thinking.svg"); --face-happy: url("media/characters/gingerbread-happy.svg"); }
-.check-face[data-character="elf"] { --face-thinking: url("media/characters/elf-thinking.svg"); --face-happy: url("media/characters/elf-happy.svg"); }
-.check-face[data-character="polarbear"] { --face-thinking: url("media/characters/polarbear-thinking.svg"); --face-happy: url("media/characters/polarbear-happy.svg"); }
-.check-face[data-character="tree"] { --face-thinking: url("media/characters/tree-thinking.svg"); --face-happy: url("media/characters/tree-happy.svg"); }
+.check-item input:checked ~ .check-face { background-position: right center; }
+.check-face[data-character="snowman"] { --face-image: url("media/characters/snowman.svg"); }
+.check-face[data-character="reindeer"] { --face-image: url("media/characters/reindeer.svg"); }
+.check-face[data-character="gingerbread"] { --face-image: url("media/characters/gingerbread.svg"); }
+.check-face[data-character="elf"] { --face-image: url("media/characters/elf.svg"); }
+.check-face[data-character="polarbear"] { --face-image: url("media/characters/polarbear.svg"); }
+.check-face[data-character="tree"] { --face-image: url("media/characters/tree.svg"); }
 .check-item input:checked ~ .check-text { color: #8b7a73; text-decoration: line-through; text-decoration-color: #b99b8c; }
 @media (prefers-reduced-motion: no-preference) {
   .check-item[data-check-changed] input:checked ~ .check-face { animation: face-hop .45s ease-out; }
