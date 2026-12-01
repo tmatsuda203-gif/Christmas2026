@@ -1,6 +1,7 @@
 import contextlib
 import importlib.util
 import io
+import json
 from pathlib import Path
 import re
 import shutil
@@ -60,6 +61,23 @@ class SiteValidationTests(unittest.TestCase):
     def test_missing_store_photo_close(self):
         self.rejects('index.html', lambda s: s.replace('data-photo-close', 'data-missing-close'),
                      'Store photo viewer requires one data-photo-close control')
+
+    def test_missing_store_photo_collection(self):
+        self.rejects('content/store-photos.json', lambda s: json.dumps({}),
+                     'Store photo manifest must cover every store card ID')
+
+    def test_insufficient_store_photo_category(self):
+        def remove_interiors(text):
+            data = json.loads(text)
+            store = next(iter(data.values()))
+            store['photos'] = [p for p in store['photos'] if p['category'] != 'interior']
+            return json.dumps(data)
+        self.rejects('content/store-photos.json', remove_interiors,
+                     'requires at least 5 food and 5 interior photos')
+
+    def test_missing_collection_photo(self):
+        self.rejects('content/store-photos.json', lambda s: s.replace('/food-01.webp', '/not-found.webp', 1),
+                     'Missing local file')
 
     def test_missing_module_dependency(self):
         self.rejects('js/checklist/checklist-controller.js', lambda s: s.replace('./checklist-model.js', './missing-module.js'), 'Missing local module')

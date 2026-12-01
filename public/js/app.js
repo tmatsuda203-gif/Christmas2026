@@ -11,7 +11,7 @@ import { initializeSky } from './effects/sky.js';
 import { initializeGalleries } from './ui/galleries.js';
 import { initializeAreaTabs } from './areas/area-tabs.js';
 import { initializePageTools } from './ui/page-tools.js';
-import { initializeStorePhotos } from './ui/store-photos.js';
+import { initializeStorePhotos, createStorePhotoLoader } from './ui/store-photos.js';
 
 // Composition root: concrete browser services are supplied at the edge of the application.
 const areas = createAreaState(document.querySelector('.area-tabs [aria-selected="true"]')?.getAttribute('aria-controls'));
@@ -20,7 +20,7 @@ const gateway = createChecklistGateway((...args) => fetch(...args));
 const cache = createChecklistCache(() => window.localStorage);
 initializeUpdates((panel, list, refresh) => initializeChecklist(panel, list, refresh, { gateway, cache, areas }));
 initializeKeyboardFocus();
-const storePhotos = initializeStorePhotos();
+const storePhotos = initializeStorePhotos(createStorePhotoLoader((...args) => fetch(...args)));
 const updateSky = initializeSky(activePanel);
 const galleries = new Map();
 let updatePageTools = () => {};

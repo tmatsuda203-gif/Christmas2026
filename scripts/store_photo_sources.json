@@ -1,0 +1,478 @@
+[
+  {
+    "id": "futakotamagawa-cafe-1",
+    "name": "HARBS 二子玉川店",
+    "area": "futakotamagawa",
+    "page": "https://tabelog.com/tokyo/A1317/A131708/13123983/",
+    "selection": {
+      "food": [
+        0,
+        1,
+        4,
+        5,
+        19,
+        23
+      ]
+    }
+  },
+  {
+    "id": "futakotamagawa-cafe-2",
+    "name": "The 30th Dining Bar",
+    "area": "futakotamagawa",
+    "page": "https://tabelog.com/tokyo/A1317/A131708/13184730/",
+    "selection": {
+      "food": [
+        4,
+        5,
+        6,
+        15,
+        24,
+        12
+      ],
+      "interior": [
+        2,
+        3,
+        5,
+        6,
+        8,
+        10
+      ]
+    }
+  },
+  {
+    "id": "futakotamagawa-cafe-3",
+    "name": "TRIANGLE CAFE",
+    "area": "futakotamagawa",
+    "page": "https://tabelog.com/tokyo/A1317/A131708/13243011/"
+  },
+  {
+    "id": "futakotamagawa-cafe-4",
+    "name": "bills 二子玉川",
+    "area": "futakotamagawa",
+    "page": "https://tabelog.com/tokyo/A1317/A131708/13186194/",
+    "selection": {
+      "interior": [
+        0,
+        6,
+        8,
+        13,
+        20,
+        14
+      ]
+    }
+  },
+  {
+    "id": "futakotamagawa-dinner-1",
+    "name": "マヨルカ本命",
+    "area": "futakotamagawa",
+    "page": "https://tabelog.com/tokyo/A1317/A131708/13181404/"
+  },
+  {
+    "id": "futakotamagawa-dinner-2",
+    "name": "Arcon（アルコン）",
+    "area": "futakotamagawa",
+    "page": "https://tabelog.com/tokyo/A1317/A131708/13274556/",
+    "selection": {
+      "food": [
+        0,
+        1,
+        4,
+        6,
+        9,
+        11
+      ],
+      "interior": [
+        0,
+        2,
+        6,
+        7,
+        10,
+        11
+      ]
+    }
+  },
+  {
+    "id": "futakotamagawa-dinner-3",
+    "name": "STEAMAN（スチーマン）",
+    "area": "futakotamagawa",
+    "page": "https://tabelog.com/tokyo/A1317/A131708/13285971/"
+  },
+  {
+    "id": "futakotamagawa-dinner-4",
+    "name": "The 30th Restaurant",
+    "area": "futakotamagawa",
+    "page": "https://tabelog.com/tokyo/A1317/A131708/13185143/",
+    "selection": {
+      "food": [
+        1,
+        2,
+        3,
+        6,
+        8,
+        9
+      ]
+    }
+  },
+  {
+    "id": "jingugaien-cafe-1",
+    "name": "ピエール・エルメ・パリ 青山",
+    "area": "jingugaien",
+    "page": "https://tabelog.com/tokyo/A1306/A130602/13014316/"
+  },
+  {
+    "id": "jingugaien-cafe-2",
+    "name": "Cafe & Dining ZelkovA",
+    "area": "jingugaien",
+    "page": "https://tabelog.com/tokyo/A1306/A130602/13214044/",
+    "selection": {
+      "food": [
+        0,
+        3,
+        12,
+        15,
+        16,
+        13
+      ]
+    }
+  },
+  {
+    "id": "jingugaien-cafe-3",
+    "name": "アニヴェルセル カフェ 表参道",
+    "area": "jingugaien",
+    "page": "https://tabelog.com/tokyo/A1306/A130602/13004409/",
+    "selection": {
+      "interior": [
+        0,
+        1,
+        2,
+        7,
+        9,
+        16
+      ]
+    }
+  },
+  {
+    "id": "jingugaien-dinner-1",
+    "name": "Benoit Alain Ducasse（ブノワ青山）本命",
+    "area": "jingugaien",
+    "page": "https://tabelog.com/tokyo/A1306/A130602/13019489/"
+  },
+  {
+    "id": "jingugaien-dinner-2",
+    "name": "LATURE（ラチュレ）",
+    "area": "jingugaien",
+    "page": "https://tabelog.com/tokyo/A1303/A130301/13198692/",
+    "selection": {
+      "interior": [
+        3,
+        4,
+        5,
+        15,
+        16,
+        19
+      ]
+    }
+  },
+  {
+    "id": "jingugaien-dinner-3",
+    "name": "リストランテ濱﨑",
+    "area": "jingugaien",
+    "page": "https://tabelog.com/tokyo/A1306/A130601/13270773/"
+  },
+  {
+    "id": "marunouchi-cafe-harbs",
+    "name": "HARBS 丸ビル店",
+    "area": "marunouchi",
+    "page": "https://tabelog.com/tokyo/A1302/A130201/13090618/",
+    "selection": {
+      "interior": [
+        0,
+        1,
+        8,
+        12,
+        26,
+        13
+      ]
+    }
+  },
+  {
+    "id": "marunouchi-cafe-laduree",
+    "name": "カフェ・ラデュレ",
+    "area": "marunouchi",
+    "page": "https://tabelog.com/tokyo/A1302/A130201/13328555/",
+    "selection": {
+      "food": [
+        1,
+        8,
+        17,
+        21,
+        26,
+        10
+      ],
+      "interior": [
+        0,
+        1,
+        2,
+        3,
+        7,
+        6
+      ]
+    }
+  },
+  {
+    "id": "marunouchi-cafe-sembikiya",
+    "name": "千疋屋総本店 KITTE丸の内店",
+    "area": "marunouchi",
+    "page": "https://tabelog.com/tokyo/A1302/A130201/13153664/"
+  },
+  {
+    "id": "marunouchi-cafe-delimmo",
+    "name": "Pâtisserie & Café DEL'IMMO 日比谷",
+    "area": "marunouchi",
+    "page": "https://tabelog.com/tokyo/A1301/A130102/13217479/",
+    "selection": {
+      "food": [
+        0,
+        3,
+        4,
+        10,
+        25,
+        22
+      ]
+    }
+  },
+  {
+    "id": "marunouchi-cafe-hayashiya",
+    "name": "林屋新兵衛",
+    "area": "marunouchi",
+    "page": "https://tabelog.com/tokyo/A1301/A130102/13219601/",
+    "selection": {
+      "food": [
+        0,
+        6,
+        7,
+        18,
+        21,
+        28
+      ]
+    }
+  },
+  {
+    "id": "marunouchi-dinner-tokyo",
+    "name": "オザミトーキョー",
+    "area": "marunouchi",
+    "page": "https://tabelog.com/tokyo/A1302/A130201/13004059/",
+    "selection": {
+      "food": [
+        0,
+        2,
+        3,
+        4,
+        5,
+        6
+      ]
+    }
+  },
+  {
+    "id": "marunouchi-dinner-breeze",
+    "name": "BREEZE OF TOKYO",
+    "area": "marunouchi",
+    "page": "https://tabelog.com/tokyo/A1302/A130201/13009053/",
+    "selection": {
+      "interior": [
+        0,
+        3,
+        4,
+        7,
+        11,
+        19
+      ]
+    }
+  },
+  {
+    "id": "marunouchi-dinner-hiro",
+    "name": "RISTORANTE HiRo CENTRO",
+    "area": "marunouchi",
+    "page": "https://tabelog.com/tokyo/A1302/A130201/13004069/",
+    "selection": {
+      "food": [
+        1,
+        5,
+        6,
+        9,
+        15,
+        17
+      ]
+    }
+  },
+  {
+    "id": "marunouchi-dinner-rigoletto",
+    "name": "RIGOLETTO WINE AND BAR",
+    "area": "marunouchi",
+    "page": "https://tabelog.com/tokyo/A1302/A130201/13038510/"
+  },
+  {
+    "id": "marunouchi-dinner-brasserie",
+    "name": "ブラッスリーオザミ 丸の内店",
+    "area": "marunouchi",
+    "page": "https://tabelog.com/tokyo/A1301/A130102/13005655/",
+    "selection": {
+      "food": [
+        0,
+        1,
+        2,
+        4,
+        8,
+        10
+      ]
+    }
+  },
+  {
+    "id": "marunouchi-dinner-toyo",
+    "name": "Restaurant TOYO Tokyo",
+    "area": "marunouchi",
+    "page": "https://tabelog.com/tokyo/A1301/A130102/13219633/"
+  },
+  {
+    "id": "marunouchi-dinner-drawing",
+    "name": "DRAWING HOUSE OF HIBIYA",
+    "area": "marunouchi",
+    "page": "https://tabelog.com/tokyo/A1301/A130102/13219362/",
+    "selection": {
+      "interior": [
+        0,
+        1,
+        2,
+        18,
+        23,
+        19
+      ]
+    }
+  },
+  {
+    "id": "roppongi-cafe-1",
+    "name": "HARBS",
+    "area": "roppongi",
+    "page": "https://tabelog.com/tokyo/A1307/A130701/13222028/"
+  },
+  {
+    "id": "roppongi-cafe-2",
+    "name": "ニナ ザ・リッツ・カールトン東京",
+    "area": "roppongi",
+    "page": "https://tabelog.com/tokyo/A1307/A130701/13320818/"
+  },
+  {
+    "id": "roppongi-cafe-3",
+    "name": "ザ・ロビーラウンジ",
+    "area": "roppongi",
+    "page": "https://tabelog.com/tokyo/A1307/A130701/13037931/",
+    "selection": {
+      "food": [
+        0,
+        2,
+        6,
+        7,
+        13,
+        22
+      ]
+    }
+  },
+  {
+    "id": "roppongi-cafe-4",
+    "name": "虎屋菓寮 東京ミッドタウン店",
+    "area": "roppongi",
+    "page": "https://tabelog.com/tokyo/A1307/A130701/13037370/",
+    "selection": {
+      "interior": [
+        0,
+        1,
+        3,
+        4,
+        17,
+        19
+      ]
+    }
+  },
+  {
+    "id": "roppongi-dinner-1",
+    "name": "フィリップ・ミル 東京",
+    "area": "roppongi",
+    "page": "https://tabelog.com/tokyo/A1307/A130701/13205772/",
+    "selection": {
+      "interior": [
+        0,
+        1,
+        2,
+        4,
+        10,
+        13
+      ]
+    }
+  },
+  {
+    "id": "roppongi-dinner-2",
+    "name": "喜扇亭 東京ミッドタウン店",
+    "area": "roppongi",
+    "page": "https://tabelog.com/tokyo/A1307/A130701/13037362/"
+  },
+  {
+    "id": "roppongi-dinner-3",
+    "name": "UNION SQUARE TOKYO",
+    "area": "roppongi",
+    "page": "https://tabelog.com/tokyo/A1307/A130701/13037339/",
+    "selection": {
+      "interior": [
+        1,
+        5,
+        6,
+        7,
+        8,
+        10
+      ]
+    }
+  },
+  {
+    "id": "roppongi-dinner-4",
+    "name": "ナプレ 東京ミッドタウン店",
+    "area": "roppongi",
+    "page": "https://tabelog.com/tokyo/A1307/A130701/13037338/",
+    "selection": {
+      "interior": [
+        1,
+        2,
+        4,
+        5,
+        13,
+        23
+      ]
+    }
+  },
+  {
+    "id": "roppongi-dinner-5",
+    "name": "ラトリエ ドゥ ジョエル・ロブション",
+    "area": "roppongi",
+    "page": "https://tabelog.com/tokyo/A1307/A130701/13005334/"
+  },
+  {
+    "id": "roppongi-dinner-6",
+    "name": "Adesso（アデッソ）",
+    "area": "roppongi",
+    "page": "https://tabelog.com/tokyo/A1307/A130701/13162051/"
+  },
+  {
+    "id": "roppongi-dinner-7",
+    "name": "レストラン リューズ",
+    "area": "roppongi",
+    "page": "https://tabelog.com/tokyo/A1307/A130701/13122126/",
+    "selection": {
+      "interior": [
+        0,
+        1,
+        2,
+        6,
+        8,
+        10
+      ]
+    }
+  }
+]

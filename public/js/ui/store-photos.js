@@ -1,21 +1,38 @@
-// Reuse the photographs already published in each card; never fetch a third-party gallery.
-export function initializeStorePhotos() {
+// Only local, curated metadata is fetched by visitors; external galleries are collected offline.
+export function createStorePhotoLoader(fetchPhotos) {
+  let pending;
+  return () => {
+    if (!pending) {
+      pending = fetchPhotos('content/store-photos.json').then(response => {
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        return response.json();
+      }).catch(error => {
+        pending = null;
+        throw error;
+      });
+    }
+    return pending;
+  };
+}
+
+export function initializeStorePhotos(loadCollections = async () => ({})) {
   const dialog = document.querySelector('.store-photo-viewer');
   if (!dialog || typeof dialog.showModal !== 'function') return () => {};
   const title = dialog.querySelector('.store-photo-title');
   const stage = dialog.querySelector('.store-photo-stage');
   const status = dialog.querySelector('.store-photo-status');
-  const caption = dialog.querySelector('.store-photo-caption');
   const position = dialog.querySelector('.store-photo-position');
   const previous = dialog.querySelector('[data-photo-previous]');
   const next = dialog.querySelector('[data-photo-next]');
   const close = dialog.querySelector('[data-photo-close]');
-  const source = dialog.querySelector('.store-photo-source');
-  const credits = dialog.querySelector('.store-photo-credits');
-  const creditContent = dialog.querySelector('.store-photo-credits-content');
   const more = dialog.querySelector('[data-photo-more]');
   const bound = new WeakSet();
-  let photos = [], index = 0, opener, currentImage, scroll, savedStyles, touch;
+  let photos = [], index = 0, opener, currentImage, scroll, savedStyles, touch, version = 0;
+
+  function updatePosition() {
+    position.textContent = `${index + 1} / ${photos.length}枚`;
+    previous.hidden = next.hidden = photos.length < 2;
+  }
 
   function showPhoto(value) {
     index = (value + photos.length) % photos.length;
@@ -29,11 +46,7 @@ export function initializeStorePhotos() {
     status.hidden = false;
     status.textContent = '写真を読み込んでいます…';
     stage.setAttribute('aria-busy', 'true');
-    const photoNote = original.closest('figure')?.querySelector('figcaption')
-      || original.closest('.restaurant-photo')?.querySelector('.restaurant-photo-caption');
-    caption.textContent = [image.alt, photoNote?.textContent.trim()].filter(Boolean).join(' ／ ');
-    position.textContent = `${index + 1} / ${photos.length}枚`;
-    previous.hidden = next.hidden = photos.length < 2;
+    updatePosition();
     image.addEventListener('load', () => {
       if (currentImage !== image) return;
       image.hidden = false;
@@ -47,29 +60,17 @@ export function initializeStorePhotos() {
     });
     stage.append(image);
     // src is the local, published image, not the external link wrapped around it.
-    image.src = original.getAttribute('src');
+    image.src = original.src;
   }
 
   function open(card, images, trigger, selected) {
     if (dialog.open) return;
-    photos = images;
+    photos = images.map(image => ({ src: image.getAttribute('src'), alt: image.alt }));
+    const openedVersion = ++version;
     opener = trigger;
     const heading = card.querySelector('h3') || card.querySelector('h4');
     title.textContent = heading?.textContent.trim() || '店舗の写真';
     dialog.setAttribute('aria-label', `${title.textContent}の写真`);
-    const photoSource = card.querySelector('.cafe-photo-source');
-    source.replaceChildren();
-    if (photoSource) source.append(photoSource.cloneNode(true));
-    // Keep attribution and license notices, including stock/other-store image notices.
-    const areaCredits = card.closest('.area-panel')?.querySelector('.credits-sources');
-    creditContent.replaceChildren();
-    if (areaCredits) creditContent.append(areaCredits.cloneNode(true));
-    [...source.querySelectorAll('a'), ...creditContent.querySelectorAll('a')].forEach(link => {
-      link.setAttribute('target', '_blank');
-      link.setAttribute('rel', 'noopener noreferrer');
-    });
-    credits.hidden = !areaCredits;
-    credits.open = false;
     const external = card.querySelector('[data-store-action="photos"]');
     more.hidden = !external;
     if (external) more.setAttribute('href', external.getAttribute('href'));
@@ -87,6 +88,19 @@ export function initializeStorePhotos() {
     dialog.showModal();
     dialog.scrollTop = 0;
     close.focus({ preventScroll: true });
+    void loadCollections().then(collections => {
+      if (!dialog.open || version !== openedVersion) return;
+      const known = new Set(photos.map(photo => photo.src));
+      (collections[card.id]?.photos || []).forEach(photo => {
+        if (known.has(photo.src)) return;
+        known.add(photo.src);
+        photos.push({ src: photo.src, alt: `${title.textContent}の${photo.category === 'interior' ? '内観' : '料理'}` });
+      });
+      // Do not replace the current photograph or move focus when the manifest arrives.
+      updatePosition();
+    }).catch(() => {
+      if (dialog.open && version === openedVersion) position.textContent += '（追加写真を読み込めませんでした）';
+    });
   }
 
   close.addEventListener('click', () => dialog.close());
@@ -104,6 +118,7 @@ export function initializeStorePhotos() {
     currentImage = null;
     savedStyles = null;
     photos = [];
+    version++;
     touch = null;
   });
   // Require both ends of a click outside the dialog, so dragging an image cannot close it.

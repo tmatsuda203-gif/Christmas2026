@@ -395,6 +395,7 @@ function checkInitialization() {
     initializeUpdates() { calls.push('updates'); },
     initializeKeyboardFocus() { calls.push('focus'); },
     initializeStorePhotos() { calls.push('store-photos'); return root => { assert.equal(root, panel); calls.push('enhance-photos'); }; },
+    createStorePhotoLoader: () => () => Promise.resolve({}),
     loadAreaPanels(callback) { calls.push('load'); ready = callback; },
     initializePublicationNotes(root) { assert.equal(root, panel); calls.push('publication'); },
     initializeRatings(root) { assert.equal(root, panel); calls.push('ratings'); },
@@ -655,13 +656,12 @@ async function checkStorePhotos() {
   const content = element('div', 'store-photo-content');
   const stage = element('div', 'store-photo-stage');
   const status = element('p', 'store-photo-status'); stage.append(status);
-  for (const name of ['title', 'caption', 'position', 'source', 'credits-content']) content.append(element('div', `store-photo-${name}`));
-  const credits = element('details', 'store-photo-credits');
+  for (const name of ['title', 'position']) content.append(element('div', `store-photo-${name}`));
   const close = new Element('button', { 'data-photo-close': '' });
   const previous = new Element('button', { 'data-photo-previous': '' });
   const next = new Element('button', { 'data-photo-next': '' });
   const more = new Element('a', { 'data-photo-more': '' });
-  content.append(stage, credits, close, previous, next, more); dialog.append(content); document.body.append(dialog);
+  content.append(stage, close, previous, next, more); dialog.append(content); document.body.append(dialog);
   const panel = element('section', 'area-panel');
   const sources = element('ul', 'credits-sources'); sources.append(element('li', '', 'Photographer / license / year'));
   const card = element('article', 'cafe-card');
@@ -685,7 +685,8 @@ async function checkStorePhotos() {
   window.scrollTo = options => { window.lastScroll = options; };
   document.body.style.position = 'relative'; document.body.style.top = '2px';
   env.load(['js/ui/store-photos.js']);
-  const enhance = env.context.initializeStorePhotos();
+  let collectionsProvider = async () => ({});
+  const enhance = env.context.initializeStorePhotos(() => collectionsProvider());
   enhance(panel); enhance(panel);
   assert.equal(photosLink.events.click.length, 1, 'Retrying enhancement must not bind a link twice');
   assert.equal(noPhotoLink.hasAttribute('aria-haspopup'), false, 'Cards without images retain navigation');
@@ -700,10 +701,9 @@ async function checkStorePhotos() {
   assert.equal(document.body.style.top, '-1234px');
   assert.equal(close.focused, true);
   assert.equal(more.getAttribute('href'), 'https://external.test/gallery/');
-  const clonedSource = dialog.querySelector('.store-photo-source').querySelector('a');
-  assert.equal(clonedSource.getAttribute('target'), '_blank');
   assert.equal(photoSource.querySelector('a').hasAttribute('target'), false, 'Original credit markup stays intact');
-  assert.equal(dialog.querySelector('.store-photo-credits-content').textContent, sources.textContent);
+  assert.equal(dialog.querySelector('.store-photo-source'), null, 'Do not duplicate page credits in the popup');
+  assert.equal(dialog.querySelector('.store-photo-caption'), null, 'Do not add per-photo commentary');
   const oldImage = stage.querySelector('img');
   await next.emit('click');
   const current = stage.querySelector('img');
@@ -739,8 +739,6 @@ async function checkStorePhotos() {
   dinner.append(dinnerLink, element('h4', '', 'Dinner'), dinnerPhotos); panel.append(dinner); enhance(panel);
   await dinnerPhotos.emit('click');
   assert.equal(previous.hidden, true); assert.equal(next.hidden, true);
-  assert.equal(dialog.querySelector('.store-photo-source').textContent, '', 'Opening a dinner does not retain cafe credits');
-  assert.match(dialog.querySelector('.store-photo-caption').textContent, /料理イメージ/);
   await dialog.emit('pointerdown', { target: dialog }); await dialog.emit('click', { target: content });
   assert.equal(dialog.open, true, 'An outside press ending inside must not close the viewer');
   await close.emit('click');
@@ -748,6 +746,38 @@ async function checkStorePhotos() {
   await dinnerLink.emit('click');
   await dialog.emit('pointerdown', { target: dialog }); await dialog.emit('click', { target: dialog });
   assert.equal(dialog.open, false, 'A backdrop click closes the viewer');
+
+  // Additional photos arrive lazily, without resetting the selected image or reviving closed stores.
+  card.setAttribute('id', 'cafe'); dinner.setAttribute('id', 'dinner');
+  let finishCollection;
+  const pendingCollections = () => new Promise(resolve => { finishCollection = resolve; });
+  // Fresh links avoid binding a second viewer to already enhanced cards.
+  const lateCard = element('article', 'cafe-card'); lateCard.setAttribute('id', 'late');
+  const latePicture = element('div', 'cafe-photos'); const lateImage = new Element('img', { src: 'media/local.webp' }); latePicture.append(lateImage);
+  const lateLink = new Element('a', { 'data-store-action': 'photos', href: 'https://external.test/late/' });
+  lateCard.append(element('h3', '', 'Late cafe'), latePicture, lateLink); panel.append(lateCard);
+  collectionsProvider = pendingCollections;
+  enhance(panel);
+  await lateLink.emit('click');
+  const initial = stage.querySelector('img');
+  finishCollection({ late: { photos: [{ src: 'media/extra.webp', category: 'food' }] } });
+  for (let i = 0; i < 5; i++) await Promise.resolve();
+  assert.equal(stage.querySelector('img'), initial, 'Manifest arrival preserves the current image');
+  assert.equal(dialog.querySelector('.store-photo-position').textContent, '1 / 2枚');
+  await next.emit('click'); assert.equal(stage.querySelector('img').src, 'media/extra.webp');
+  await close.emit('click');
+  await lateLink.emit('click'); await close.emit('click');
+  finishCollection({ late: { photos: [{ src: 'media/stale.webp', category: 'food' }] } });
+  for (let i = 0; i < 5; i++) await Promise.resolve();
+  assert.equal(stage.querySelector('img'), null, 'Closing while metadata loads leaves the viewer closed');
+  let requests = 0;
+  const loader = env.context.createStorePhotoLoader(async () => {
+    requests++;
+    return requests === 1 ? { ok: false, status: 503 } : { ok: true, json: async () => ({ late: {} }) };
+  });
+  await assert.rejects(loader(), /503/);
+  await Promise.all([loader(), loader()]);
+  assert.equal(requests, 2, 'Failed metadata can retry; concurrent opens share the cached request');
   dialog.showModal = undefined;
   assert.equal(typeof env.context.initializeStorePhotos(), 'function', 'Unsupported browsers keep ordinary links');
 }

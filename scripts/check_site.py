@@ -1,6 +1,7 @@
 """Validate the assembled static site without a browser or third-party packages."""
 
 import argparse
+import json
 from datetime import date
 from collections import Counter
 from html.parser import HTMLParser
@@ -182,9 +183,7 @@ def check(public_dir):
         report(page, 'Use one labelled native dialog for the shared store photo viewer')
     else:
         viewer = viewers[0]
-        for name in ('store-photo-title', 'store-photo-stage', 'store-photo-status',
-                     'store-photo-caption', 'store-photo-position', 'store-photo-source',
-                     'store-photo-credits', 'store-photo-credits-content'):
+        for name in ('store-photo-title', 'store-photo-stage', 'store-photo-status', 'store-photo-position'):
             if not viewer.find(name):
                 report(viewer, f'Store photo viewer missing {name}')
         for attr in ('data-photo-close', 'data-photo-previous', 'data-photo-next', 'data-photo-more'):
@@ -193,6 +192,8 @@ def check(public_dir):
                 report(viewer, f'Store photo viewer requires one {attr} control')
         if not any(n.attrs.get('role') == 'status' for n in viewer.walk()):
             report(viewer, 'Store photo viewer requires a loading and error status')
+        if any(viewer.find(name) for name in ('store-photo-caption', 'store-photo-source', 'store-photo-credits')):
+            report(viewer, 'Keep photo comments and credits outside the store photo viewer')
     # Native modules have transitive references that are not visible in HTML src attributes.
     scripts = [n for n in page.walk() if n.tag == 'script' and 'src' in n.attrs]
     if len(scripts) != 1 or scripts[0].attrs.get('type') != 'module' or scripts[0].attrs['src'] != 'js/app.js':
@@ -256,6 +257,48 @@ def check(public_dir):
         panel.children = fragment.children
 
     nodes = list(page.walk())
+    stores = {n.attrs['id']: n for n in nodes
+              if 'id' in n.attrs and (n.has_class('cafe-card') or n.has_class('restaurant'))}
+    manifest_node = Node(source='content/store-photos.json')
+    collections = {}
+    try:
+        data = json.loads((root / 'content/store-photos.json').read_text(encoding='utf-8'))
+        if not isinstance(data, dict):
+            raise ValueError('Expected a store ID mapping')
+        collections = data
+    except (OSError, ValueError) as error:
+        report(manifest_node, f'Invalid store photo manifest: {error}')
+    if collections.keys() != stores.keys():
+        report(manifest_node, 'Store photo manifest must cover every store card ID exactly once')
+    photo_paths = set()
+    original_urls = set()
+    source_links = {(n.source, n.attrs.get('href')) for n in nodes if n.tag == 'a'}
+    for store_id, collection in collections.items():
+        if not isinstance(collection, dict) or not isinstance(collection.get('photos'), list):
+            report(manifest_node, f'{store_id}: invalid photo collection')
+            continue
+        photos = collection.get('photos', [])
+        if any(not isinstance(photo, dict) for photo in photos):
+            report(manifest_node, f'{store_id}: invalid photo entry')
+            continue
+        counts = Counter(photo.get('category') for photo in photos)
+        if counts['food'] < 5 or counts['interior'] < 5:
+            report(manifest_node, f'{store_id}: requires at least 5 food and 5 interior photos')
+        for photo in photos:
+            src = photo.get('src', '')
+            if not src.startswith(f'media/stores/{store_id}/') or not src.endswith('.webp'):
+                report(manifest_node, f'{store_id}: use a local WebP within the store directory')
+            local_path(manifest_node, src)
+            if src in photo_paths or photo.get('original') in original_urls:
+                report(manifest_node, f'{store_id}: duplicate store photograph')
+            photo_paths.add(src)
+            original_urls.add(photo.get('original'))
+            category = photo.get('category')
+            suffix = {'food': 'dtlphotolst/1/smp2/', 'interior': 'dtlphotolst/3/smp2/'}.get(category)
+            if not suffix or photo.get('source') != collection.get('page', '') + suffix:
+                report(manifest_node, f'{store_id}: photo source must match its store and category')
+            if (stores.get(store_id, Node()).source, photo.get('source')) not in source_links:
+                report(manifest_node, f'{store_id}: photo source must remain linked from its area')
     ids = {}
     for node in nodes:
         value = node.attrs.get('id')

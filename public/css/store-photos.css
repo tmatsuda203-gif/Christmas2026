@@ -20,8 +20,7 @@ html.store-photo-open { overflow: hidden; }
 .store-photo-header { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
 .store-photo-title { margin: 0; font: 700 1.25rem/1.5 var(--serif); overflow-wrap: anywhere; }
 .store-photo-viewer button,
-.store-photo-viewer .actions a,
-.store-photo-credits summary {
+.store-photo-viewer .actions a {
   min-width: 2.75rem;
   min-height: 2.75rem;
   padding: .6rem .85rem;
@@ -33,12 +32,10 @@ html.store-photo-open { overflow: hidden; }
   cursor: pointer;
   touch-action: manipulation;
 }
-.store-photo-viewer button:active,
-.store-photo-credits summary:active { background: #5b4150; }
+.store-photo-viewer button:active { background: #5b4150; }
 @media (hover: hover) {
   .store-photo-viewer button:hover,
-  .store-photo-viewer .actions a:hover,
-  .store-photo-credits summary:hover { background: #483340; }
+  .store-photo-viewer .actions a:hover { background: #483340; }
 }
 .store-photo-figure { margin: 1rem 0 .5rem; }
 .store-photo-stage {
@@ -54,16 +51,8 @@ html.store-photo-open { overflow: hidden; }
 }
 .store-photo-stage img { display: block; width: 100%; height: 100%; min-height: 0; object-fit: contain; }
 .store-photo-status { margin: 0; padding: 1.5rem; line-height: 1.8; }
-.store-photo-caption { margin-top: .75rem; font-size: 1rem; line-height: 1.7; overflow-wrap: anywhere; }
 .store-photo-navigation { display: flex; align-items: center; justify-content: center; gap: 1rem; }
 .store-photo-position { min-width: 4rem; margin: .5rem 0; text-align: center; font-variant-numeric: tabular-nums; }
-.store-photo-source { font-size: .875rem; line-height: 1.8; }
-.store-photo-source .cafe-photo-source { margin: .75rem 0; color: inherit; }
-.store-photo-source a,
-.store-photo-credits a { color: #ffda9a; text-decoration: underline; text-underline-offset: .2em; }
-.store-photo-credits { margin-block: .75rem; font-size: .875rem; line-height: 1.8; }
-.store-photo-credits-content .credits-sources { display: block; padding-left: 1.5rem; color: inherit; }
-.store-photo-credits-content li { margin-block: .5rem; overflow-wrap: anywhere; }
 @media (max-width: 36rem) {
   .store-photo-viewer { width: calc(100% - 1rem); max-height: calc(100dvh - 1rem); }
   .store-photo-content { padding: .875rem; }
