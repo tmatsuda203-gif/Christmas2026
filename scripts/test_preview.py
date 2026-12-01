@@ -33,13 +33,14 @@ class PreviewTests(unittest.TestCase):
 
     def test_module_mime_ignores_windows_registry_mapping(self):
         with patch.dict(mimetypes.types_map, {'.js': 'text/plain'}):
-            for name in ('app.js', 'checklist-controller.js', 'checklist-model.js'):
+            for module in sorted(PUBLIC_DIR.rglob('*.js')):
+                name = module.relative_to(PUBLIC_DIR).as_posix()
                 with self.subTest(module=name), urlopen(f'{self.url}/{name}', timeout=5) as response:
                     self.assertEqual(response.status, 200)
                     self.assertEqual(response.headers.get_content_type(), 'text/javascript')
 
     def test_conditional_reload_refreshes_previously_wrong_mime(self):
-        request = Request(f'{self.url}/app.js', headers={
+        request = Request(f'{self.url}/js/app.js', headers={
             'If-Modified-Since': 'Fri, 01 Jan 2100 00:00:00 GMT',
             'If-None-Match': 'previous-version',
         })
@@ -50,11 +51,12 @@ class PreviewTests(unittest.TestCase):
 
     def test_public_root_and_styles(self):
         with urlopen(f'{self.url}/', timeout=5) as response:
-            self.assertIn('type="module" src="app.js"', response.read().decode('utf-8'))
-        with urlopen(f'{self.url}/updates.css', timeout=5) as response:
-            self.assertEqual(response.headers.get_content_type(), 'text/css')
+            self.assertIn('type="module" src="js/app.js"', response.read().decode('utf-8'))
+        for style in sorted((PUBLIC_DIR / 'css').glob('*.css')):
+            with self.subTest(style=style.name), urlopen(f'{self.url}/css/{style.name}', timeout=5) as response:
+                self.assertEqual(response.headers.get_content_type(), 'text/css')
         with self.assertRaises(HTTPError) as error:
-            urlopen(f'{self.url}/server/checklist-http.js', timeout=5)
+            urlopen(f'{self.url}/server/checklist/checklist-http.js', timeout=5)
         self.assertEqual(error.exception.code, 404, 'Only public/ is served')
 
 

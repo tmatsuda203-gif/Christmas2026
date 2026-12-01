@@ -31,14 +31,14 @@ class CheckFaceTests(unittest.TestCase):
                                      [drawing(child) for child in original])
 
     def test_checking_changes_position_without_loading_another_image(self):
-        css = (CHARACTERS.parents[1] / 'updates.css').read_text(encoding='utf-8')
+        css = (CHARACTERS.parents[1] / 'css/updates.css').read_text(encoding='utf-8')
         normal = re.search(r'\.check-face\s*\{([^}]+)\}', css)[1]
         checked = re.search(r'\.check-item input:checked ~ \.check-face\s*\{([^}]+)\}', css)[1]
         self.assertIn('left center / 200% 100%', normal)
         self.assertEqual(checked.strip(), 'background-position: right center;')
         for source in CHARACTERS.glob('*-thinking.svg'):
             name = source.stem.removesuffix('-thinking')
-            self.assertIn(f'--face-image: url("media/characters/{name}.svg")', css)
+            self.assertIn(f'--face-image: url("../media/characters/{name}.svg")', css)
 
 
 if __name__ == '__main__':

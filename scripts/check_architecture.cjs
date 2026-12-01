@@ -2,18 +2,18 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
-const { createModuleLoader, compileModule } = require('./module_harness.cjs');
+const { createModuleLoader, compileModule, moduleFiles } = require('./module_harness.cjs');
 const root = path.join(__dirname, '..');
 const load = createModuleLoader(vm.createContext({ Response, URL, crypto: { randomUUID: () => '12345678-test' }, setTimeout, clearTimeout }));
-const { createChecklistController } = load(path.join(root, 'public/checklist-controller.js'));
-const { createChecklistCache, createChecklistGateway } = load(path.join(root, 'public/checklist-adapters.js'));
-const { orderChecklistItems } = load(path.join(root, 'public/checklist-model.js'));
-const { applyChecklistOperation, pickCharacter } = load(path.join(root, 'server/checklist-domain.js'));
-const { handleChecklistRequest } = load(path.join(root, 'server/checklist-http.js'));
-const { createKVChecklistRepository } = load(path.join(root, 'server/checklist-kv.js'));
-const { ChecklistStore } = load(path.join(root, 'server/checklist-object.js'));
-const { buildWalkMap } = load(path.join(root, 'public/walk-map-layout.js'));
-const { WALK_MAPS } = load(path.join(root, 'public/walk-maps.js'));
+const { createChecklistController } = load(path.join(root, 'public/js/checklist/checklist-controller.js'));
+const { createChecklistCache, createChecklistGateway } = load(path.join(root, 'public/js/checklist/checklist-adapters.js'));
+const { orderChecklistItems } = load(path.join(root, 'public/js/checklist/checklist-model.js'));
+const { applyChecklistOperation, pickCharacter } = load(path.join(root, 'server/checklist/checklist-domain.js'));
+const { handleChecklistRequest } = load(path.join(root, 'server/checklist/checklist-http.js'));
+const { createKVChecklistRepository } = load(path.join(root, 'server/checklist/checklist-kv.js'));
+const { ChecklistStore } = load(path.join(root, 'server/checklist/checklist-object.js'));
+const { buildWalkMap } = load(path.join(root, 'public/js/walk-map/walk-map-layout.js'));
+const { WALK_MAPS } = load(path.join(root, 'public/js/walk-map/walk-maps.js'));
 const clone = value => value === undefined ? undefined : JSON.parse(JSON.stringify(value));
 const item = (id, area = 'all') => ({ id, area, text: id, character: 'snowman', checked: false });
 const settle = async () => { for (let i = 0; i < 60; i++) await Promise.resolve(); };
@@ -218,11 +218,11 @@ async function checkAtomicStore() {
 
 async function main() {
   for (const directory of ['public', 'server']) {
-    for (const name of fs.readdirSync(path.join(root, directory)).filter(name => name.endsWith('.js'))) {
-      new vm.Script(compileModule(fs.readFileSync(path.join(root, directory, name), 'utf8')));
+    for (const filename of moduleFiles(path.join(root, directory))) {
+      new vm.Script(compileModule(fs.readFileSync(filename, 'utf8')), { filename });
     }
   }
-  for (const name of ['checklist-model.js', 'checklist-controller.js', 'checklist-rules.js', 'area-state.js', 'walk-map-layout.js']) {
+  for (const name of ['js/checklist/checklist-model.js', 'js/checklist/checklist-controller.js', 'js/shared/checklist-rules.js', 'js/areas/area-state.js', 'js/walk-map/walk-map-layout.js']) {
     assert.doesNotMatch(fs.readFileSync(path.join(root, 'public', name), 'utf8'), /\b(document|window|localStorage)\s*\.|\bfetch\s*\(/);
   }
   checkRules();

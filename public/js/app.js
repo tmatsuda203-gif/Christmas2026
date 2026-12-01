@@ -1,16 +1,16 @@
-import { initializeUpdates } from './updates.js';
-import { initializeChecklist } from './checklist.js';
-import { createChecklistCache, createChecklistGateway } from './checklist-adapters.js';
-import { createAreaState } from './area-state.js';
-import { initializeKeyboardFocus } from './accessibility.js';
-import { loadAreaPanels } from './area-content.js';
-import { initializePublicationNotes } from './publication.js';
-import { initializeRatings } from './ratings.js';
-import { initializeWalkMaps } from './walk-map.js';
-import { initializeSky } from './sky.js';
-import { initializeGalleries } from './galleries.js';
-import { initializeAreaTabs } from './area-tabs.js';
-import { initializePageTools } from './page-tools.js';
+import { initializeUpdates } from './ui/updates.js';
+import { initializeChecklist } from './checklist/checklist.js';
+import { createChecklistCache, createChecklistGateway } from './checklist/checklist-adapters.js';
+import { createAreaState } from './areas/area-state.js';
+import { initializeKeyboardFocus } from './ui/accessibility.js';
+import { loadAreaPanels } from './areas/area-content.js';
+import { initializePublicationNotes } from './ui/publication.js';
+import { initializeRatings } from './ui/ratings.js';
+import { initializeWalkMaps } from './walk-map/walk-map.js';
+import { initializeSky } from './effects/sky.js';
+import { initializeGalleries } from './ui/galleries.js';
+import { initializeAreaTabs } from './areas/area-tabs.js';
+import { initializePageTools } from './ui/page-tools.js';
 
 // Composition root: concrete browser services are supplied at the edge of the application.
 const areas = createAreaState(document.querySelector('.area-tabs [aria-selected="true"]')?.getAttribute('aria-controls'));

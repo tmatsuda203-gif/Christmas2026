@@ -1,6 +1,6 @@
 import { orderChecklistItems } from './checklist-model.js';
 import { createChecklistController } from './checklist-controller.js';
-import { CHECKLIST_MAX_TEXT } from './checklist-rules.js';
+import { CHECKLIST_MAX_TEXT } from '../shared/checklist-rules.js';
 
 export function initializeChecklist(panel, list, refresh, { gateway, cache, areas }) {
   const status = panel.querySelector('[data-checks-status]');

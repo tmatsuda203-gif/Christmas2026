@@ -2,7 +2,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
-const { compileModule, withoutImports, createModuleLoader } = require('./module_harness.cjs');
+const { compileModule, withoutImports, createModuleLoader, moduleFiles } = require('./module_harness.cjs');
 const publicDir = path.join(__dirname, '..', 'public');
 
 class Element {
@@ -163,7 +163,7 @@ function checkRatings() {
   const reason = element('dd'); reason.append(value);
   note.append(element('dt'), reason);
   rating.append(row, note); env.document.body.append(rating);
-  env.load(['ratings.js']);
+  env.load(['js/ui/ratings.js']);
   for (const score of [4, 2, 5]) {
     row.dataset.score = String(score);
     env.context.initializeRatings();
@@ -195,7 +195,7 @@ function checkTabsAndGalleries() {
   const extra = element('details', 'extra'); extra.open = false;
   const optionalEvent = new Element('section', { id: 'optional-event' }); extra.append(optionalEvent); panels[0].append(extra);
   env.window.location.hash = '#nested-cafe';
-  env.load(['area-tabs.js', 'galleries.js', 'accessibility.js']);
+  env.load(['js/areas/area-tabs.js', 'js/ui/galleries.js', 'js/ui/accessibility.js']);
   let changes = 0; let layoutChanges = 0;
   const update = env.context.initializeGalleries(() => layoutChanges++);
   const selectArea = env.context.initializeAreaTabs(() => { changes++; update(); });
@@ -246,7 +246,7 @@ function checkTabsAndGalleries() {
 
 function checkEffects() {
   const env = environment(); const sky = addSky(env);
-  env.load(['sky-effects.js']);
+  env.load(['js/effects/sky-effects.js']);
   const setNight = env.context.initializeSkyEffects(sky, env.media);
   const star = sky.querySelector('.shooting-star'); const santa = sky.querySelector('.santa-sleigh');
   setNight(true);
@@ -260,7 +260,7 @@ function checkEffects() {
   assert.equal(env.timers.size, 1, 'Santa plays only once; only the next meteor waits');
 
   const paused = environment(); const pausedSky = addSky(paused);
-  paused.load(['sky-effects.js']); const pauseNight = paused.context.initializeSkyEffects(pausedSky, paused.media);
+  paused.load(['js/effects/sky-effects.js']); const pauseNight = paused.context.initializeSkyEffects(pausedSky, paused.media);
   pauseNight(true); assert.equal(paused.timers.size, 2);
   paused.document.hidden = true; paused.document.emit('visibilitychange');
   assert.equal(paused.timers.size, 0);
@@ -273,7 +273,7 @@ function checkEffects() {
   assert.equal(pausedSky.querySelector('.shooting-star').classList.contains('is-shooting'), false);
 
   const dry = environment([.9]); const drySky = addSky(dry);
-  dry.load(['sky-effects.js']); dry.context.initializeSkyEffects(drySky, dry.media)(true);
+  dry.load(['js/effects/sky-effects.js']); dry.context.initializeSkyEffects(drySky, dry.media)(true);
   assert.equal(dry.document.body.classList.contains('snowing'), false);
   assert.equal(dry.timers.size, 1, 'No Santa without snow');
 }
@@ -287,7 +287,7 @@ function checkSky() {
   }
   env.document.body.append(panel);
   const routeDisclosure = element('details', 'walk-map-disclosure'); panel.append(routeDisclosure);
-  env.load(['sky-effects.js', 'sky.js']); const update = env.context.initializeSky();
+  env.load(['js/effects/sky-effects.js', 'js/effects/sky.js']); const update = env.context.initializeSky();
   assert.equal(sky.style.values['--night-opacity'], 0);
   env.window.scrollY = 400;
   panel.querySelector('[data-stage="skate"]').top = -2000;
@@ -304,7 +304,7 @@ function checkSky() {
 
 async function checkPageTools() {
   const env = environment();
-  env.load(['page-tools.js', 'area-tabs.js']);
+  env.load(['js/ui/page-tools.js', 'js/areas/area-tabs.js']);
 
   const tools = element('aside', 'page-tools'); tools.hidden = true;
   const add = (parent, tag, attr, value = '') => {
@@ -398,7 +398,7 @@ function checkInitialization() {
     initializeAreaTabs(callback) { calls.push('tabs'); onTabChange = callback; return Object.assign(() => true, { syncHash() { calls.push('hash'); } }); },
     initializePageTools() { calls.push('tools'); return () => calls.push('refresh-tools'); }
   };
-  new vm.Script(withoutImports(fs.readFileSync(path.join(publicDir, 'app.js'), 'utf8'))).runInNewContext(context);
+  new vm.Script(withoutImports(fs.readFileSync(path.join(publicDir, 'js/app.js'), 'utf8'))).runInNewContext(context);
   assert.deepEqual(calls, ['updates', 'focus', 'sky', 'tabs', 'tools', 'load'], 'Navigation is ready before any area content returns');
   ready(panel, true);
   assert.deepEqual(calls.slice(6), ['publication', 'ratings', 'maps', 'galleries', 'hash', 'refresh-sky', 'refresh-tools']);
@@ -420,7 +420,7 @@ function checkPublication() {
     const sources = element('ul', 'credits-sources'); sources.append(element('li', '', `source-${index}`));
     footer.append(sources); env.document.body.append(footer); return footer;
   });
-  env.load(['publication.js']); env.context.initializePublicationNotes();
+  env.load(['js/ui/publication.js']); env.context.initializePublicationNotes();
   assert.equal(updated.textContent, '11/30 更新');
   assert.equal(new Set(footers.map(footer => footer.querySelector('.credits').children.slice(0, 4).map(n => n.textContent).join('|'))).size, 1);
   footers.forEach((footer, index) => {
@@ -517,7 +517,7 @@ async function checkChecklistOrdering(useCache = true) {
   const settle = async () => { for (let i = 0; i < 60; i++) await Promise.resolve(); };
   const idOf = li => li.children[0].children[0].dataset.checkId;
   const ids = (visibleOnly = false) => list.children.filter(li => !visibleOnly || !li.hidden).map(idOf);
-  env.load(['checklist.js', 'checklist-adapters.js', 'area-state.js']);
+  env.load(['js/checklist/checklist.js', 'js/checklist/checklist-adapters.js', 'js/areas/area-state.js']);
   const areas = env.context.createAreaState('roppongi');
   env.context.initializeChecklist(panel, list, () => {}, {
     areas, cache: env.context.createChecklistCache(() => env.window.localStorage),
@@ -615,7 +615,7 @@ async function checkAreaLoading() {
   env.context.fetch = async url => url === 'slow.html'
     ? new Promise(resolve => { finishSlow = () => resolve({ ok: true, text: async () => '<article>slow</article>' }); })
     : { ok: true, text: async () => '<article>fast</article>' };
-  env.load(['area-content.js']);
+  env.load(['js/areas/area-content.js']);
   const loaded = [];
   const loading = env.context.loadAreaPanels((panel, ok) => loaded.push([panel, ok]));
   for (let i = 0; i < 20; i++) await Promise.resolve();
@@ -631,7 +631,7 @@ async function checkAreaLoading() {
   let attempt = 0;
   failed.context.console = { error() {} };
   failed.context.fetch = async () => ({ ok: true, text: async () => ++attempt === 1 ? '<html>fallback</html>' : '<article>recovered</article>' });
-  failed.load(['area-content.js']);
+  failed.load(['js/areas/area-content.js']);
   const results = [];
   await failed.context.loadAreaPanels((_panel, ok) => results.push(ok));
   assert.deepEqual(results, [false], 'A hosting fallback page is rejected');
@@ -640,8 +640,8 @@ async function checkAreaLoading() {
   assert.deepEqual(results, [false, true], 'Only the latest retry initializes the recovered area');
 }
 
-for (const name of fs.readdirSync(publicDir).filter(name => name.endsWith('.js'))) {
-  new vm.Script(compileModule(fs.readFileSync(path.join(publicDir, name), 'utf8')), { filename: name });
+for (const filename of moduleFiles(publicDir)) {
+  new vm.Script(compileModule(fs.readFileSync(filename, 'utf8')), { filename });
 }
 checkRatings();
 checkTabsAndGalleries();

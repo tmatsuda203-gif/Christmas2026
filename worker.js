@@ -1,5 +1,5 @@
-import { createKVChecklistRepository } from './server/checklist-kv.js';
-import { handleChecklistRequest } from './server/checklist-http.js';
+import { createKVChecklistRepository } from './server/checklist/checklist-kv.js';
+import { handleChecklistRequest } from './server/checklist/checklist-http.js';
 
 export default {
   async fetch(request, env) {

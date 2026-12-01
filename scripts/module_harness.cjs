@@ -34,4 +34,10 @@ function createModuleLoader(context) {
     return exports;
   };
 }
-module.exports = { compileModule, withoutImports, createModuleLoader };
+function moduleFiles(directory) {
+  return fs.readdirSync(directory, { withFileTypes: true }).flatMap(entry => {
+    const filename = path.join(directory, entry.name);
+    return entry.isDirectory() ? moduleFiles(filename) : entry.name.endsWith('.js') ? [filename] : [];
+  });
+}
+module.exports = { compileModule, withoutImports, createModuleLoader, moduleFiles };

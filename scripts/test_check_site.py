@@ -54,13 +54,21 @@ class SiteValidationTests(unittest.TestCase):
         self.assertEqual(status, 0, output)
 
     def test_missing_module_dependency(self):
-        self.rejects('checklist-controller.js', lambda s: s.replace('./checklist-model.js', './missing-module.js'), 'Missing local module')
+        self.rejects('js/checklist/checklist-controller.js', lambda s: s.replace('./checklist-model.js', './missing-module.js'), 'Missing local module')
 
     def test_module_outside_public(self):
-        self.rejects('checklist-controller.js', lambda s: s.replace('./checklist-model.js', '../worker.js'), 'Module import escapes public/')
+        self.rejects('js/checklist/checklist-controller.js', lambda s: s.replace('./checklist-model.js', '../../../worker.js'), 'Module import escapes public/')
 
     def test_missing_module_export(self):
-        self.rejects('checklist-controller.js', lambda s: s.replace('{ projectChecklist }', '{ missingProjection }'), 'Missing module export')
+        self.rejects('js/checklist/checklist-controller.js', lambda s: s.replace('{ projectChecklist }', '{ missingProjection }'), 'Missing module export')
+
+    def test_stylesheet_image_resolves_from_css_directory(self):
+        self.rejects('css/updates.css', lambda s: s.replace('../media/characters/snowman.svg', 'media/characters/snowman.svg'),
+                     'Missing local file: media/characters/snowman.svg')
+
+    def test_stylesheet_image_outside_public(self):
+        self.rejects('css/updates.css', lambda s: s.replace('../media/characters/snowman.svg', '../../README.md'),
+                     'Local path escapes public/')
 
     def test_duplicate_id(self):
         self.rejects('index.html', lambda s: s.replace('id="tab-roppongi"', 'id="updates-title"'), 'Duplicate ID')

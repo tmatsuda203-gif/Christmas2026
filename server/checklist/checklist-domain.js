@@ -1,4 +1,4 @@
-import { CHECKLIST_AREAS, CHECKLIST_CHARACTERS, CHECKLIST_MAX_ITEMS, cleanChecklistText } from '../public/checklist-rules.js';
+import { CHECKLIST_AREAS, CHECKLIST_CHARACTERS, CHECKLIST_MAX_ITEMS, cleanChecklistText } from '../../public/js/shared/checklist-rules.js';
 
 export function pickCharacter(items, area, random) {
   const neighbours = new Set([

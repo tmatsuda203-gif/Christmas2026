@@ -2,9 +2,11 @@
 
 公開用のファイルは `public/` に置いている。ビルドや追加パッケージは不要で、Cloudflareではこれまでどおり `public/` を公開する。
 
+ファイルは機能ごとにまとめる。本文は `public/content/`、画像は `public/media/`、スタイルは `public/css/`、JavaScriptは `public/js/`。JavaScript内は `checklist/`（確認事項）・`areas/`（エリア）・`walk-map/`（地図）・`effects/`（演出）・`ui/`（表示・操作）・`shared/`（共通ルール）に分け、起動点は `public/js/app.js` に置く。サーバー側の確認事項は `server/checklist/`、検証・生成・プレビューは `scripts/` に置く。全体の配置と依存方向は [ARCHITECTURE.md](ARCHITECTURE.md) を参照。
+
 確認事項はページ上で追加・編集・削除でき、チェックとあわせてサーバー側で共有する（URLを知る人は誰でも編集できる）。本番はCloudflare Pages（christmas-date-2026.pages.dev）で、`functions/api/checklist.js` が `/api/checklist` を受ける。`worker.js` は入口の振り分け、`server/` はHTTP・項目のルール・保存アダプターを担当する。変更は `add`・`edit`・`delete`・`check` の操作としてPOSTする。従来のCloudflare KV（バインディング名 `CHECKS`、キー `checklist`）を引き続き使え、`CHECKLIST_STORE` を接続した場合はDurable Objectsで更新を確定する。KVバインディングはPagesのダッシュボード（設定 → バインディング）で `CHECKS` として追加する。`wrangler.jsonc` はWorkersで公開する場合の設定で、Pagesは読まない。責務の分割・キャッシュ形式・保存先の移行手順は [ARCHITECTURE.md](ARCHITECTURE.md) を参照。
 
-`index.html` に書いた確認事項は、サーバーに一覧がまだないときの初期データ（初回に `seed` として送る）と、読み込み中の表示にだけ使う。一覧ができた後にHTMLを書き換えても本番には反映されないので、項目の変更はページの「編集」から行う。初期データの各 `li` には `data-check-area`（エリアパネルのid、全エリア共通は `all`）、checkboxに `data-check-id`、`span.check-face` に `data-character` を付ける。画面から追加した項目のキャラクター（snowman・reindeer・gingerbread・elf・polarbear・tree）は自動で割り当てる。追加先で直前に並ぶ項目（一覧の最後と、そのエリアのタブで最後に表示される項目）と同じキャラは選ばず、残りから使われている数が少ないものを選ぶ（同数ならランダム）。絵の原本は `public/media/characters/` の「名前-thinking.svg」（未確認）と「名前-happy.svg」（確認済み）。表示には両方を左右に並べた「名前.svg」を使い、チェック時は同じ画像の表示位置だけを切り替える。表情を変更・追加したら `py -3 scripts/build_check_faces.py` で表示用SVGを再生成する（通常の公開時にビルドは不要）。キャラクターを足すときは原本2枚を作り、再生成したうえで `updates.css` に同じ形の1行と `checklist-rules.js` の `CHECKLIST_CHARACTERS` への追加を行う。
+`index.html` に書いた確認事項は、サーバーに一覧がまだないときの初期データ（初回に `seed` として送る）と、読み込み中の表示にだけ使う。一覧ができた後にHTMLを書き換えても本番には反映されないので、項目の変更はページの「編集」から行う。初期データの各 `li` には `data-check-area`（エリアパネルのid、全エリア共通は `all`）、checkboxに `data-check-id`、`span.check-face` に `data-character` を付ける。画面から追加した項目のキャラクター（snowman・reindeer・gingerbread・elf・polarbear・tree）は自動で割り当てる。追加先で直前に並ぶ項目（一覧の最後と、そのエリアのタブで最後に表示される項目）と同じキャラは選ばず、残りから使われている数が少ないものを選ぶ（同数ならランダム）。絵の原本は `public/media/characters/` の「名前-thinking.svg」（未確認）と「名前-happy.svg」（確認済み）。表示には両方を左右に並べた「名前.svg」を使い、チェック時は同じ画像の表示位置だけを切り替える。表情を変更・追加したら `py -3 scripts/build_check_faces.py` で表示用SVGを再生成する（通常の公開時にビルドは不要）。キャラクターを足すときは原本2枚を作り、再生成したうえで `public/css/updates.css` に同じ形の1行と `public/js/shared/checklist-rules.js` の `CHECKLIST_CHARACTERS` への追加を行う。
 
 確認事項の欄はエリアタブの下にあり、選択中のエリアの項目と全エリア共通の項目だけを表示する。全エリア共通の項目を常に先頭へまとめ、それぞれのグループ内では元の順序を保つ。追加・エリア変更・共有データの再取得時にも同じ表示順を適用し、サーバーとキャッシュの保存順は変更しない。サーバーに届かないとき（ローカルの静的プレビュー等）は、最後に読み込んだ一覧をブラウザーの保存から表示し、チェックだけ端末に保存してつながったときに送り直す。この間は編集ボタンを出さない。
 
@@ -15,48 +17,48 @@
 | 内容 | ファイル |
 | --- | --- |
 | 日付・最新情報・確認事項・エリアのタブ | `public/index.html` |
-| 最新情報・確認事項の件数表示・スクロール欄の高さ調整 | `public/updates.js` |
-| 確認事項の画面・エリア別の絞り込み・編集フォーム・演出 | `public/checklist.js` |
-| 確認事項の状態投影・並び順 | `public/checklist-model.js` |
-| 確認事項の操作・同期・未送信管理 | `public/checklist-controller.js` |
-| 確認事項のHTTP・端末保存 | `public/checklist-adapters.js` |
-| ブラウザー・サーバー共通の確認事項の制限 | `public/checklist-rules.js` |
-| エリアの選択状態・変更通知 | `public/area-state.js` |
+| 最新情報・確認事項の件数表示・スクロール欄の高さ調整 | `public/js/ui/updates.js` |
+| 確認事項の画面・エリア別の絞り込み・編集フォーム・演出 | `public/js/checklist/checklist.js` |
+| 確認事項の状態投影・並び順 | `public/js/checklist/checklist-model.js` |
+| 確認事項の操作・同期・未送信管理 | `public/js/checklist/checklist-controller.js` |
+| 確認事項のHTTP・端末保存 | `public/js/checklist/checklist-adapters.js` |
+| ブラウザー・サーバー共通の確認事項の制限 | `public/js/shared/checklist-rules.js` |
+| エリアの選択状態・変更通知 | `public/js/areas/area-state.js` |
 | 確認事項を保存するAPIの入口 | `functions/api/checklist.js`・`worker.js` |
-| 確認事項のルール・ユースケース・保存 | `server/checklist-domain.js`・`server/checklist-service.js`・`server/checklist-kv.js`・`server/checklist-object.js` |
+| 確認事項のルール・ユースケース・保存 | `server/checklist/checklist-domain.js`・`server/checklist/checklist-service.js`・`server/checklist/checklist-kv.js`・`server/checklist/checklist-object.js` |
 | Durable Object専用Workerの設定 | `checklist-worker.js`・`wrangler.checklist.jsonc`（有効化は別途必要） |
 | 六本木の予定・リンク評価・お店・写真の出典 | `public/content/roppongi.html` |
 | 二子玉川の予定・リンク評価・お店・写真の出典 | `public/content/futakotamagawa.html` |
 | 神宮外苑・表参道の予定・リンク評価・お店・写真の出典 | `public/content/jingugaien.html` |
 | 丸の内・日比谷の予定・リンク評価・お店・イベント写真の出典 | `public/content/marunouchi.html` |
 | 辰巳・台場の本文（検討中） | `public/content/tatsumi-odaiba.html` |
-| 色・文字・余白・レイアウト | `public/style.css` |
-| 最新情報・確認事項・表情と進捗の演出 | `public/updates.css` |
-| 全エリア共通のカフェカード・写真のレイアウト | `public/cafes.css` |
-| 全エリア共通のイルミネーション・イベント写真 | `public/illuminations.css` |
-| 散歩コース・店舗リンクの表示 | `public/routes.css` |
-| 散歩マップの設定（範囲・道路・敷地・名所・ルート・時間カード） | `public/walk-maps.js` |
-| 散歩マップのDOM・店舗データの読み取り | `public/walk-map.js` |
-| 散歩マップの座標計算・配置・SVG文字列 | `public/walk-map-layout.js` |
-| 全エリア共通の掲載説明・更新日の連動 | `public/publication.js` |
-| ボタン・リンク・開閉・写真選択の共通スタイル | `public/controls.css` |
-| 右下の操作パネル | `public/page-tools.js` |
-| 操作パネルの配置・スマホ表示 | `public/page-tools.css` |
-| エリアタブ・URLハッシュ・キーボード操作 | `public/area-tabs.js` |
-| スケート・イベント写真の切り替え・サムネイル | `public/galleries.js` |
-| 背景色・昼夕夜の切り替え・Safariの背景追従 | `public/sky.js` |
-| 雪・流れ星・サンタと軌跡 | `public/sky-effects.js` |
-| キーボード操作時のフォーカス表示 | `public/accessibility.js` |
-| リンク評価の星・点数・読み上げ表記 | `public/ratings.js` |
-| 本文の読み込みと失敗時の表示 | `public/area-content.js` |
-| 読み込みと各機能の初期化順序・連携 | `public/app.js` |
+| 色・文字・余白・レイアウト | `public/css/style.css` |
+| 最新情報・確認事項・表情と進捗の演出 | `public/css/updates.css` |
+| 全エリア共通のカフェカード・写真のレイアウト | `public/css/cafes.css` |
+| 全エリア共通のイルミネーション・イベント写真 | `public/css/illuminations.css` |
+| 散歩コース・店舗リンクの表示 | `public/css/routes.css` |
+| 散歩マップの設定（範囲・道路・敷地・名所・ルート・時間カード） | `public/js/walk-map/walk-maps.js` |
+| 散歩マップのDOM・店舗データの読み取り | `public/js/walk-map/walk-map.js` |
+| 散歩マップの座標計算・配置・SVG文字列 | `public/js/walk-map/walk-map-layout.js` |
+| 全エリア共通の掲載説明・更新日の連動 | `public/js/ui/publication.js` |
+| ボタン・リンク・開閉・写真選択の共通スタイル | `public/css/controls.css` |
+| 右下の操作パネル | `public/js/ui/page-tools.js` |
+| 操作パネルの配置・スマホ表示 | `public/css/page-tools.css` |
+| エリアタブ・URLハッシュ・キーボード操作 | `public/js/areas/area-tabs.js` |
+| スケート・イベント写真の切り替え・サムネイル | `public/js/ui/galleries.js` |
+| 背景色・昼夕夜の切り替え・Safariの背景追従 | `public/js/effects/sky.js` |
+| 雪・流れ星・サンタと軌跡 | `public/js/effects/sky-effects.js` |
+| キーボード操作時のフォーカス表示 | `public/js/ui/accessibility.js` |
+| リンク評価の星・点数・読み上げ表記 | `public/js/ui/ratings.js` |
+| 本文の読み込みと失敗時の表示 | `public/js/areas/area-content.js` |
+| 読み込みと各機能の初期化順序・連携 | `public/js/app.js` |
 | 構造・参照・画像ファイルの一括チェック | `scripts/check_site.py` |
 
 エリアのHTMLは本文だけのファイル。`head`・`body`・外側のタブパネルは書かず、画像やリンクの相対パスは `public/index.html` を基準にする（例：`media/写真.webp`）。既存のIDはタブ内リンクやスクリプトから参照するため維持する。
 
 エリアを追加するときは `public/content/` に本文を作り、`index.html` の対応する `.area-panel` に `data-content="content/ファイル名.html"` と `aria-busy="true"` を付ける。タブ・操作パネルは本文取得前に使えるようにし、本文は並列で取得して各エリアの完了時に写真・地図・評価を初期化する。遅いエリアや取得失敗が他エリアの初期化を止めない。再試行は失敗したエリアだけを読み直す。
 
-JavaScriptは `app.js` を唯一の `type="module"` エントリーとして読み込む。各機能はimport/exportで依存を明示し、`app.js` で接続先を組み合わせる。エリア変更は `area-state.js` の通知で連携し、タブや写真レイアウトの変更時に背景の再計算を依頼する。各機能の状態やタイマーは、その機能のファイル内で管理する。
+JavaScriptは `public/js/app.js` を唯一の `type="module"` エントリーとして読み込む。各機能はimport/exportで依存を明示し、`public/js/app.js` で接続先を組み合わせる。エリア変更は `public/js/areas/area-state.js` の通知で連携し、タブや写真レイアウトの変更時に背景の再計算を依頼する。各機能の状態やタイマーは、その機能のファイル内で管理する。
 
 ## エリア本文の共通構造
 
@@ -97,7 +99,7 @@ HTMLのインデントは2スペース。カフェ写真は `figure`・`a`・`im
 
 写真はWebP等に軽量化し、`loading="lazy"`・width・height・内容に合うaltを付ける。写真全体と著作権表示を見せるため、イベント写真は `object-fit: contain` とする。検討中のエリアや開催未確認のイベントに、写真や日程を捏造して追加しない。
 
-スケートは既存の `.skate-gallery`・`.skate-layout`・`.skate-track`・`.skate-slide`、イベントは `.light-gallery`・`.gallery-layout`・`.gallery-track`・`.gallery-slide` を使用する。折りたたみ・横スクロールのスタイルと `galleries.js` の操作処理は共用し、エリア別・イベント別のJavaScriptを増やさない。`data-stage="lights"` は主たるイルミ欄の外側articleに1つだけ付け、イベントごとに重複させない。
+スケートは既存の `.skate-gallery`・`.skate-layout`・`.skate-track`・`.skate-slide`、イベントは `.light-gallery`・`.gallery-layout`・`.gallery-track`・`.gallery-slide` を使用する。折りたたみ・横スクロールのスタイルと `public/js/ui/galleries.js` の操作処理は共用し、エリア別・イベント別のJavaScriptを増やさない。`data-stage="lights"` は主たるイルミ欄の外側articleに1つだけ付け、イベントごとに重複させない。
 
 夕方に行くイベントはイルミ欄、食後に行くイベントは「もう少し歩く？」の `details.extra` に掲載する。同じギャラリーを両方に重複掲載しない。六本木ヒルズのマーケット・けやき坂等の6枚は食後の欄に集約している。
 
@@ -105,7 +107,7 @@ HTMLのインデントは2スペース。カフェ写真は `figure`・`a`・`im
 
 散歩コースは全エリアで独立した `section.walk-map` とし、集合案内の後、リンク評価を含むスケート欄の直前に1つ置く。中は `details.walk-map-disclosure` で囲み、`open` を付けず初期状態では閉じる。`summary > h2` → `div.route-overview > figure`（空）→ 会場間の徒歩ルート → `details.route-destinations`（カフェ・ディナー別の店舗への徒歩ルート）の順にする。実線を基本の移動、点線を寄り道や別候補に使う。
 
-地図は画像ファイルを作らず、エリアごとに `public/walk-maps.js` へ設定を書く。`walk-map.js` が本文の読み込み後に地図を描き、空の `figure` に入れる。地図に時間のカード・番号・凡例が入るため、番号付きの予定リストやfigcaptionは置かない。設定のキーは `section.walk-map` のIDから `-route` を除いた名前（例：`roppongi-route` → `roppongi`）。座標はすべて `[緯度, 経度]`。
+地図は画像ファイルを作らず、エリアごとに `public/js/walk-map/walk-maps.js` へ設定を書く。`public/js/walk-map/walk-map.js` が本文の読み込み後に地図を描き、空の `figure` に入れる。地図に時間のカード・番号・凡例が入るため、番号付きの予定リストやfigcaptionは置かない。設定のキーは `section.walk-map` のIDから `-route` を除いた名前（例：`roppongi-route` → `roppongi`）。座標はすべて `[緯度, 経度]`。
 
 | 設定 | 内容 |
 | --- | --- |
@@ -123,7 +125,7 @@ HTMLのインデントは2スペース。カフェ写真は `figure`・`a`・`im
 | 属性 | 内容 |
 | --- | --- |
 | `data-map-kind` | `cafe` または `dinner`（必須） |
-| `data-map-place` | `walk-maps.js` の `places` のキー。同じ建物の店は同じキーにし、3店以上は「カフェ4店」のように1つの印にまとめる |
+| `data-map-place` | `public/js/walk-map/walk-maps.js` の `places` のキー。同じ建物の店は同じキーにし、3店以上は「カフェ4店」のように1つの印にまとめる |
 | `data-map-lat`・`data-map-lng` | 単独の店の座標。Googleマップで店を右クリックすると先頭に出る数値（緯度, 経度）を写す |
 | `data-map-label` | 地図に出す短い名前（省略時は店名の見出し） |
 
@@ -138,11 +140,11 @@ HTMLのインデントは2スペース。カフェ写真は `figure`・`a`・`im
 | 利用・予約 | `booking` | 公式予約ページ・電話・利用案内。予約不可が確認済みなら `span.action-unavailable` で「予約不可」と表示 |
 | 写真 | `photos` | 該当店舗の写真一覧 |
 
-存在しない予約URLを作らない。補足だけのカード（ディナーのデザート説明・「温かい飲み物」等）は4項目の対象外。予定リンクで閉じた寄り道内のイベントへ移動した場合、`area-tabs.js` がそのdetailsを開いてから移動先を表示する。操作パネルの「散歩コース」からも各エリアの地図に移動できる。
+存在しない予約URLを作らない。補足だけのカード（ディナーのデザート説明・「温かい飲み物」等）は4項目の対象外。予定リンクで閉じた寄り道内のイベントへ移動した場合、`public/js/areas/area-tabs.js` がそのdetailsを開いてから移動先を表示する。操作パネルの「散歩コース」からも各エリアの地図に移動できる。
 
 ### ディナーのお酒メーター
 
-ディナー候補の `article.restaurant` には、お酒の楽しみやすさを5段階で示すお酒メーターを必ず1つ付ける（構造チェックで必須）。`p.recommendation` と `div.course-meta` の間に次の1行を置き、`data-drink-score` と注記だけを書く。グラスの絵は `ratings.js` が点数から描くので、`.drink-meter-glasses` は空にする。
+ディナー候補の `article.restaurant` には、お酒の楽しみやすさを5段階で示すお酒メーターを必ず1つ付ける（構造チェックで必須）。`p.recommendation` と `div.course-meta` の間に次の1行を置き、`data-drink-score` と注記だけを書く。グラスの絵は `public/js/ui/ratings.js` が点数から描くので、`.drink-meter-glasses` は空にする。
 
 ```html
 <div class="drink-meter" data-drink-score="5"><span class="drink-meter-label">お酒</span><span class="drink-meter-glasses"></span><span class="drink-meter-note">根拠を短く（銘柄の種類・ペアリング等）</span></div>
@@ -162,7 +164,7 @@ HTMLのインデントは2スペース。カフェ写真は `figure`・`a`・`im
 
 ### 写真・掲載情報の共通説明と更新日
 
-**各エリアのfooterにベタ書きするのは出典のリストだけとする。** `footer[data-publication] > ul.credits-sources` にエリア固有の出典・ライセンス・撮影年を残し、共通の見出し・説明・更新日を複製しない。`publication.js` が本文読み込み後に共通の `details.credits` を作り、各エリアの出典リストを収める。
+**各エリアのfooterにベタ書きするのは出典のリストだけとする。** `footer[data-publication] > ul.credits-sources` にエリア固有の出典・ライセンス・撮影年を残し、共通の見出し・説明・更新日を複製しない。`public/js/ui/publication.js` が本文読み込み後に共通の `details.credits` を作り、各エリアの出典リストを収める。
 
 更新日の唯一の編集箇所は `index.html` の「最新情報」にある `time[data-site-updated]` の `datetime`（`YYYY-MM-DD`）。上部の「MM/DD 更新」と全エリアの「最終更新：YYYY年M月D日」を同じ値から生成する。実行した当日の日付を自動採用せず、内容を更新した日にこの属性を直す。これは掲載内容の最終更新日であり、写真の撮影日や全情報の再確認日ではない。写真固有の撮影年・過去写真の注記は更新日に合わせて変更しない。
 
@@ -183,17 +185,17 @@ HTMLのインデントは2スペース。カフェ写真は `figure`・`a`・`im
 
 写真は枚数にかかわらず `.cafe-photos` を使い、各figureの内側を `a > img` とする。列数は画面幅と枚数から自動調整され、店舗別・枚数別の専用クラスは不要。写真の下には必ず `.cafe-photo-source`、本文には `.cafe-recommendation` と `dl.cafe-facts` を置く。新規IDは `marunouchi-cafe-title` のように「エリア名-役割」とし、別エリアと重複させない。カフェ見出しも `roppongi-cafe-title`・`futakotamagawa-cafe-title` の命名に揃えている。ディナーのデザート補足は `aside.cafe-card` として同じ内側の構造を使う。
 
-リンク評価の点数は、各 `.skate-rating-row` の `data-score="4"` のような1〜5の値だけを編集する。`data-rating` と説明側の `data-rating-note` を同じキーにする。星の欄の `dd` と説明見出しの `dt` は空にし、`ratings.js` が同じ点数から生成する。説明本文で点数を出す場合は `<span data-rating-score></span>` を使う。スケート写真の列数も `galleries.js` がサムネイル数から設定するため、`--gallery-count` の手入力は不要。
+リンク評価の点数は、各 `.skate-rating-row` の `data-score="4"` のような1〜5の値だけを編集する。`data-rating` と説明側の `data-rating-note` を同じキーにする。星の欄の `dd` と説明見出しの `dt` は空にし、`public/js/ui/ratings.js` が同じ点数から生成する。説明本文で点数を出す場合は `<span data-rating-score></span>` を使う。スケート写真の列数も `public/js/ui/galleries.js` がサムネイル数から設定するため、`--gallery-count` の手入力は不要。
 
 夜の演出はページ表示ごとに抽選する。雪は1/3、その雪が選ばれた場合にサンタのそりをさらに1/10で抽選（全体では1/30）。流れ星は夜空が画面全体を覆ってから10秒おきに流れる。そりは雪が降る夜の背景で15秒後に7秒かけて横切り、一度だけ表示する。昼の背景や非表示タブへ移ると待機・表示を中止し、夜へ戻ってから待ち直す（そりは未表示の場合のみ）。
 
-昼→夕方→夜の空は、下へスクロールすると次の空が画面の下からせり上がり、上へ戻ると上から元の空に戻る（`style.css` の `.sky-sunset`・`.sky-night` のマスク）。`--sunset-opacity`・`--night-opacity` はその進み具合（0〜1）で、`sky.js` がスクロール位置から計算する。動きを減らす設定では演出を表示しない。そりのシルエットは `public/media/santa-sleigh.svg`。飛行中はそりの後ろから金粉をまき、粒はその場に残って1.6〜3.4秒で消える。
+昼→夕方→夜の空は、下へスクロールすると次の空が画面の下からせり上がり、上へ戻ると上から元の空に戻る（`public/css/style.css` の `.sky-sunset`・`.sky-night` のマスク）。`--sunset-opacity`・`--night-opacity` はその進み具合（0〜1）で、`public/js/effects/sky.js` がスクロール位置から計算する。動きを減らす設定では演出を表示しない。そりのシルエットは `public/media/santa-sleigh.svg`。飛行中はそりの後ろから金粉をまき、粒はその場に残って1.6〜3.4秒で消える。
 
-最新情報は `index.html` の `.updates-list` に新しい順で追加する。各項目は日付の `time`（`datetime="YYYY-MM-DD"`、表示は `MM/DD`）→ エリア名の `.updates-area` → 本文の `p` の順で構成する（例：`<li><time datetime="2026-11-30">11/30</time><span class="updates-area">全エリア</span><p>…</p></li>`）。日付はその内容を掲載した日で、`data-site-updated` より後の日付にはしない。初期状態は閉じ、開くと最新3件を表示して4件目以降を欄内でスクロールする。件数と表示範囲は `updates.js` が自動計算するため、件数ごとの高さ指定は不要。内容を更新したら `time[data-site-updated]` の `datetime` を変更する。
+最新情報は `index.html` の `.updates-list` に新しい順で追加する。各項目は日付の `time`（`datetime="YYYY-MM-DD"`、表示は `MM/DD`）→ エリア名の `.updates-area` → 本文の `p` の順で構成する（例：`<li><time datetime="2026-11-30">11/30</time><span class="updates-area">全エリア</span><p>…</p></li>`）。日付はその内容を掲載した日で、`data-site-updated` より後の日付にはしない。初期状態は閉じ、開くと最新3件を表示して4件目以降を欄内でスクロールする。件数と表示範囲は `public/js/ui/updates.js` が自動計算するため、件数ごとの高さ指定は不要。内容を更新したら `time[data-site-updated]` の `datetime` を変更する。
 
-操作部品の色・余白・状態表示は `controls.css` にまとめる。ボタン相当の操作領域は高さ・幅ともに最小44px相当、操作テキストは14px相当以上。夜背景と明るいカードで配色を切り替え、選択中・ホバー・押下中・キーボードフォーカスを区別する。文章中の出典リンクは下線付きのテキストリンクとして扱う。
+操作部品の色・余白・状態表示は `public/css/controls.css` にまとめる。ボタン相当の操作領域は高さ・幅ともに最小44px相当、操作テキストは14px相当以上。夜背景と明るいカードで配色を切り替え、選択中・ホバー・押下中・キーボードフォーカスを区別する。文章中の出典リンクは下線付きのテキストリンクとして扱う。
 
-右下の操作パネルは初期状態で閉じ、本文の読み込み後に表示する。開くと `tabindex="-1"` のパネル見出しへフォーカスを移し、エリア選択欄には自動でフォーカスしない。Tabキーで閉じるボタン・エリア選択欄へ進める。エリアの選択肢は既存のタブから生成し、`area-tabs.js` が返す選択関数で切り替える。予定への移動先は表示中のエリアの `data-stage` と `.dinner-stop` から取得するため、未作成の項目は操作不可になる。Escape・閉じる操作では起動ボタンへ、予定への移動では移動先へフォーカスを戻す。外側のクリックやパネル外へのフォーカス移動でも閉じる。
+右下の操作パネルは初期状態で閉じ、本文の読み込み後に表示する。開くと `tabindex="-1"` のパネル見出しへフォーカスを移し、エリア選択欄には自動でフォーカスしない。Tabキーで閉じるボタン・エリア選択欄へ進める。エリアの選択肢は既存のタブから生成し、`public/js/areas/area-tabs.js` が返す選択関数で切り替える。予定への移動先は表示中のエリアの `data-stage` と `.dinner-stop` から取得するため、未作成の項目は操作不可になる。Escape・閉じる操作では起動ボタンへ、予定への移動では移動先へフォーカスを戻す。外側のクリックやパネル外へのフォーカス移動でも閉じる。
 
 演出のオン・オフ操作と保存設定は設けず、端末の「動きを減らす」設定に従う。URLコピーが使えない場合は、選択済みのURL入力欄を表示する。
 

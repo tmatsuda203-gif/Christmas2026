@@ -164,11 +164,12 @@ def check(public_dir):
         parser.feed(path.read_text(encoding='utf-8-sig'))
         return parser.finish()
 
-    def local_path(node, value):
+    def local_path(node, value, base=None):
         url = urlsplit(value)
         if url.scheme or url.netloc or not url.path:
             return None
-        path = (root / unquote(url.path).lstrip('/')).resolve()
+        base = root if url.path.startswith('/') else (base or root)
+        path = (base / unquote(url.path).lstrip('/')).resolve()
         if root not in path.parents and path != root:
             report(node, f'Local path escapes public/: {value}')
         elif not path.is_file():
@@ -178,8 +179,8 @@ def check(public_dir):
     page = read('index.html')
     # Native modules have transitive references that are not visible in HTML src attributes.
     scripts = [n for n in page.walk() if n.tag == 'script' and 'src' in n.attrs]
-    if len(scripts) != 1 or scripts[0].attrs.get('type') != 'module' or scripts[0].attrs['src'] != 'app.js':
-        report(page, 'Use app.js as the single module entry point')
+    if len(scripts) != 1 or scripts[0].attrs.get('type') != 'module' or scripts[0].attrs['src'] != 'js/app.js':
+        report(page, 'Use js/app.js as the single module entry point')
     for module in root.rglob('*.js'):
         source = module.read_text(encoding='utf-8')
         for match in re.finditer(r"^import\s+\{([^}]+)\}\s+from\s+['\"]([^'\"]+)['\"]", source, re.M):
@@ -198,6 +199,12 @@ def check(public_dir):
                 name = binding.strip().split(' as ')[0]
                 if name and name not in exports:
                     report(node, f'Missing module export: {name} from {specifier}')
+    # CSS URLs resolve against the stylesheet, unlike injected area fragments.
+    for stylesheet in root.rglob('*.css'):
+        source = stylesheet.read_text(encoding='utf-8')
+        for match in re.finditer(r'''url\(\s*(['"]?)(.*?)\1\s*\)''', source):
+            node = Node(source=str(stylesheet.relative_to(root)), line=source.count('\n', 0, match.start()) + 1)
+            local_path(node, match[2].strip(), stylesheet.parent)
     updated = [n for n in page.walk() if 'data-site-updated' in n.attrs]
     site_updated = None
     try:
@@ -404,7 +411,7 @@ def check(public_dir):
                 report(button, 'Thumbnail must control its own track')
 
     # Shops placed on the generated walking maps (walk-map.js).
-    map_config = root / 'walk-maps.js'
+    map_config = root / 'js/walk-map/walk-maps.js'
     place_keys = set(re.findall(r"['\"]?([\w-]+)['\"]?: \{ at:", map_config.read_text(encoding='utf-8'))
                      if map_config.is_file() else ())
     for card in [n for n in nodes if 'data-map-kind' in n.attrs]:

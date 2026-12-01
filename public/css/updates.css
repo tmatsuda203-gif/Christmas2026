@@ -118,12 +118,12 @@
   background: var(--face-image) left center / 200% 100% no-repeat;
 }
 .check-item input:checked ~ .check-face { background-position: right center; }
-.check-face[data-character="snowman"] { --face-image: url("media/characters/snowman.svg"); }
-.check-face[data-character="reindeer"] { --face-image: url("media/characters/reindeer.svg"); }
-.check-face[data-character="gingerbread"] { --face-image: url("media/characters/gingerbread.svg"); }
-.check-face[data-character="elf"] { --face-image: url("media/characters/elf.svg"); }
-.check-face[data-character="polarbear"] { --face-image: url("media/characters/polarbear.svg"); }
-.check-face[data-character="tree"] { --face-image: url("media/characters/tree.svg"); }
+.check-face[data-character="snowman"] { --face-image: url("../media/characters/snowman.svg"); }
+.check-face[data-character="reindeer"] { --face-image: url("../media/characters/reindeer.svg"); }
+.check-face[data-character="gingerbread"] { --face-image: url("../media/characters/gingerbread.svg"); }
+.check-face[data-character="elf"] { --face-image: url("../media/characters/elf.svg"); }
+.check-face[data-character="polarbear"] { --face-image: url("../media/characters/polarbear.svg"); }
+.check-face[data-character="tree"] { --face-image: url("../media/characters/tree.svg"); }
 .check-item input:checked ~ .check-text { color: #8b7a73; text-decoration: line-through; text-decoration-color: #b99b8c; }
 @media (prefers-reduced-motion: no-preference) {
   .check-item[data-check-changed] input:checked ~ .check-face { animation: face-hop .45s ease-out; }

@@ -2,19 +2,47 @@
 
 既存のHTML・ID・見た目・演出を維持し、ブラウザーとCloudflareに依存しないルールを中心へ置く。ビルドや実行時パッケージは追加しない。
 
+## ディレクトリの見方
+
+機能を探すときはフォルダー、機能内の責務を探すときはファイル名を見る。機能ごとに共通の階層を増やさず、ルール・操作・接続・画面の依存方向はコードと検証で維持する。
+
+```text
+public/
+  index.html
+  content/                 エリア本文
+  media/                   画像・イラスト
+  css/                     共通・機能別のスタイル
+  js/
+    app.js                 唯一の起動点・依存の組み立て
+    checklist/             確認事項の状態・同期・通信・画面
+    areas/                 本文取得・選択状態・タブ
+    walk-map/              地図設定・配置計算・描画
+    effects/               空・季節の演出
+    ui/                    写真操作・評価・掲載説明・操作パネル等
+    shared/                ブラウザー・サーバー共通のルール
+server/
+  checklist/               確認事項のルール・操作・HTTP・保存先
+functions/                 Pages APIの入口
+scripts/                   検証・生成・ローカルプレビュー
+```
+
+`public/` はそのまま公開する。共通ルールを `public/js/shared/` に置くのは、ブラウザーから直接importできる配信範囲を保つため。サーバーもこの純粋なルールを参照し、内容を複製しない。`public/js/app.js` とルートのWorkerが具体的な依存を組み合わせ、サーバー専用のコードは `public/` の外へ置く。
+
+HTMLとエリア本文の相対URLは `public/index.html`、CSSの `url(...)` は各CSSファイル、JavaScriptのimportは各モジュールを基準にする。CSS内の画像参照は `../media/`。検証ではサブディレクトリのモジュールとCSS内の参照も確認する。
+
 ## ブラウザー
 
-`public/app.js` が唯一の起動点で、native ES modulesを読み込み、具体的な接続先と画面を組み合わせる。
+`public/js/app.js` が唯一の起動点で、native ES modulesを読み込み、具体的な接続先と画面を組み合わせる。
 
 | 責務 | ファイル | 依存してよいもの |
 | --- | --- | --- |
-| 入力のルール・制限 | `public/checklist-rules.js` | JavaScriptの標準機能 |
-| 並び順・表示用データの組み立て | `public/checklist-model.js` | データ |
-| 操作・同期 | `public/checklist-controller.js` | model、注入されたgateway/cache/onChange |
-| HTTP・端末保存 | `public/checklist-adapters.js` | fetch、localStorage、時計・待機 |
-| DOM・編集フォーム・演出 | `public/checklist.js` | controller、model、エリア状態 |
-| 選択中のエリアと変更通知 | `public/area-state.js` | JavaScriptの標準機能 |
-| 起動と依存の組み立て | `public/app.js` | 各機能と具体的なアダプター |
+| 入力のルール・制限 | `public/js/shared/checklist-rules.js` | JavaScriptの標準機能 |
+| 並び順・表示用データの組み立て | `public/js/checklist/checklist-model.js` | データ |
+| 操作・同期 | `public/js/checklist/checklist-controller.js` | model、注入されたgateway/cache/onChange |
+| HTTP・端末保存 | `public/js/checklist/checklist-adapters.js` | fetch、localStorage、時計・待機 |
+| DOM・編集フォーム・演出 | `public/js/checklist/checklist.js` | controller、model、エリア状態 |
+| 選択中のエリアと変更通知 | `public/js/areas/area-state.js` | JavaScriptの標準機能 |
+| 起動と依存の組み立て | `public/js/app.js` | 各機能と具体的なアダプター |
 
 controllerからDOM、fetch、localStorageを直接呼ばない。外部接続はオブジェクトの関数として渡す。画面はcontrollerのsnapshotを描き、チェック・編集・同期を依頼する。
 
@@ -30,9 +58,9 @@ pendingChecks: 未送信・未確定の {id, checked}
 
 チェックと項目の編集は同じ書き込みキューを使う。チェックの連打は未確定の最新値へまとめる。受信した一覧に存在しない項目への未送信チェックは除く。通信失敗時のチェックは保持し、項目の編集は取り消す。旧版と同じく、項目の追加・編集・削除は接続中だけ提供する。
 
-エリア変更は `area-state.js` の通知で連携する。ほかの機能のaria属性の変更を監視して状態を推測しない。タブ・操作パネルは本文取得前に初期化し、本文はエリアごとに取得完了した時点で評価・地図・ギャラリーを初期化する。失敗時の再試行はそのエリアだけを対象にする。遅れて別エリアが届いても、表示中の場所へ繰り返しスクロールしない。
+エリア変更は `public/js/areas/area-state.js` の通知で連携する。ほかの機能のaria属性の変更を監視して状態を推測しない。タブ・操作パネルは本文取得前に初期化し、本文はエリアごとに取得完了した時点で評価・地図・ギャラリーを初期化する。失敗時の再試行はそのエリアだけを対象にする。遅れて別エリアが届いても、表示中の場所へ繰り返しスクロールしない。
 
-地図の座標計算・配置・SVG文字列は `walk-map-layout.js`、DOMから店舗を読む処理とSVGの取り付けは `walk-map.js` に置く。最新情報・確認事項のスタイルは `updates.css`、全体の基礎スタイルは `style.css` に置く。写真・店舗カードの本文構造は従来のまま。
+地図の座標計算・配置・SVG文字列は `public/js/walk-map/walk-map-layout.js`、DOMから店舗を読む処理とSVGの取り付けは `public/js/walk-map/walk-map.js` に置く。最新情報・確認事項のスタイルは `public/css/updates.css`、全体の基礎スタイルは `public/css/style.css` に置く。写真・店舗カードの本文構造は従来のまま。
 
 ## サーバー
 
@@ -54,7 +82,7 @@ KVでは複数端末のread-modify-writeを原子的に確定できない。ブ�
 
 ### 原子的に更新する保存先
 
-`server/checklist-object.js` の `ChecklistStore` はDurable Objectのトランザクションで更新する。`CHECKLIST_STORE` があれば入口から固定名 `shared-checklist` のObjectへGET・POSTの両方を渡す。読み取りも同じObjectを使い、更新後の表示に古いKVを混ぜない。
+`server/checklist/checklist-object.js` の `ChecklistStore` はDurable Objectのトランザクションで更新する。`CHECKLIST_STORE` があれば入口から固定名 `shared-checklist` のObjectへGET・POSTの両方を渡す。読み取りも同じObjectを使い、更新後の表示に古いKVを混ぜない。
 
 初回だけKVの既存一覧をObjectへコピーする。以後はObjectが正本となり、再起動でKVを再インポートしない。KVの既存データは削除・更新しない。保存先の変更はコードの公開だけでは有効にならない。
 

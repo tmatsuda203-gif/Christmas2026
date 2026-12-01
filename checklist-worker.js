@@ -1,4 +1,4 @@
-import { ChecklistStore } from './server/checklist-object.js';
+import { ChecklistStore } from './server/checklist/checklist-object.js';
 export { ChecklistStore };
 
 // Durable Object host only. The public API remains the Pages /api/checklist route.

@@ -9,8 +9,7 @@
     "binding": "ASSETS",
     "run_worker_first": ["/api/*"]
   },
-  // 確認事項のチェック状態を保存するKV。
-  // `npx wrangler kv namespace create CHECKS` で表示されたidに置き換える。
+  // 確認事項のチェック状態を保存するKV
   "kv_namespaces": [
     { "binding": "CHECKS", "id": "f38dd941fa5e444493d6529c101af654" }
   ]
