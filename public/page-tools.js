@@ -1,4 +1,4 @@
-function initializePageTools(selectArea) {
+export function initializePageTools(selectArea, getActivePanel) {
   const tools = document.querySelector('.page-tools');
   if (!tools) return () => {};
   const toggle = tools.querySelector('[data-tools-toggle]');
@@ -20,7 +20,7 @@ function initializePageTools(selectArea) {
     lights: '[data-stage="lights"]',
     dinner: '.dinner-stop'
   };
-  const activeArea = () => panels.find(area => !area.hidden);
+  const activeArea = () => getActivePanel ? getActivePanel() : panels.find(area => !area.hidden);
   let copying = false;
 
   tabs.forEach(tab => {

@@ -1,4 +1,6 @@
-function initializeSky() {
+import { initializeSkyEffects } from './sky-effects.js';
+
+export function initializeSky(getActivePanel) {
   const sky = document.querySelector('.sky');
   if (!sky || !document.body.hasAttribute('data-sky-motion')) return () => {};
   const pageRoot = document.documentElement;
@@ -32,7 +34,7 @@ function initializeSky() {
   }
 
   function updateSky() {
-    const activePanel = areaPanels.find(panel => !panel.hidden);
+    const activePanel = getActivePanel ? getActivePanel() : areaPanels.find(panel => !panel.hidden);
     const skateGallery = activePanel?.querySelector('[data-stage="skate"]');
     const cafe = activePanel?.querySelector('[data-stage="cafe"]');
     const lights = activePanel?.querySelector('[data-stage="lights"]');

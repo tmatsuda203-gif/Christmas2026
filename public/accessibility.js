@@ -1,4 +1,4 @@
-function initializeKeyboardFocus() {
+export function initializeKeyboardFocus() {
   const pageRoot = document.documentElement;
   // Preserve panel focus for accessibility, but only draw its frame for keyboard navigation.
   document.addEventListener('keydown', event => {

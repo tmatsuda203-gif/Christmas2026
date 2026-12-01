@@ -1,5 +1,5 @@
-function initializeRatings() {
-  document.querySelectorAll('.skate-rating').forEach(rating => {
+export function initializeRatings(root = document) {
+  root.querySelectorAll('.skate-rating').forEach(rating => {
     rating.querySelectorAll('.skate-rating-row').forEach(row => {
       const score = Number(row.dataset.score);
       if (!Number.isInteger(score) || score < 1 || score > 5) return;
@@ -31,7 +31,7 @@ function initializeRatings() {
   });
 
   // Drink meter on dinner cards: five glasses drawn from data-drink-score (1-5).
-  document.querySelectorAll('.drink-meter').forEach(meter => {
+  root.querySelectorAll('.drink-meter').forEach(meter => {
     const score = Number(meter.dataset.drinkScore);
     const glasses = meter.querySelector('.drink-meter-glasses');
     if (!glasses || !Number.isInteger(score) || score < 1 || score > 5) return;

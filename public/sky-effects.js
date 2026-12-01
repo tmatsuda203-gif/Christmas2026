@@ -1,4 +1,4 @@
-function initializeSkyEffects(sky, reducedMotion) {
+export function initializeSkyEffects(sky, reducedMotion) {
   const shootingStar = sky.querySelector('.shooting-star');
   const santaSleigh = sky.querySelector('.santa-sleigh');
   const santaDust = sky.querySelector('.santa-dust');

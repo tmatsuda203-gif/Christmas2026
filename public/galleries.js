@@ -1,5 +1,5 @@
-function initializeGalleries(onLayoutChange = () => {}) {
-  const galleries = [...document.querySelectorAll('.skate-gallery'), ...document.querySelectorAll('.light-gallery')].map(gallery => ({
+export function initializeGalleries(onLayoutChange = () => {}, root = document) {
+  const galleries = [...root.querySelectorAll('.skate-gallery'), ...root.querySelectorAll('.light-gallery')].map(gallery => ({
     gallery,
     layout: gallery.querySelector('.skate-layout') || gallery.querySelector('.gallery-layout'),
     track: gallery.querySelector('.skate-track') || gallery.querySelector('.gallery-track'),

@@ -1,9 +1,9 @@
 // Shared by the update log and the checklist: each scrolls after three entries.
-function initializeUpdates() {
-  document.querySelectorAll('.updates').forEach(initializeUpdatePanel);
+export function initializeUpdates(mountChecklist) {
+  document.querySelectorAll('.updates').forEach(panel => initializeUpdatePanel(panel, mountChecklist));
 }
 
-function initializeUpdatePanel(updates) {
+function initializeUpdatePanel(updates, mountChecklist) {
   const viewport = updates.querySelector('.updates-scroll');
   const list = viewport.querySelector('ul');
   const count = updates.querySelector('[data-updates-count]');
@@ -46,7 +46,7 @@ function initializeUpdatePanel(updates) {
     viewport.style.maxHeight = `${height}px`;
   }
 
-  if (isChecklist) initializeChecklist(updates, list, resize);
+  if (isChecklist) mountChecklist(updates, list, resize);
   updates.addEventListener('toggle', resize);
   if (typeof ResizeObserver !== 'undefined') {
     // Recalculate after wrapping, browser zoom, or an update being added.

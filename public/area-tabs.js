@@ -1,4 +1,4 @@
-function initializeAreaTabs(onChange = () => {}) {
+export function initializeAreaTabs(onChange = () => {}) {
   const areaTablist = document.querySelector('.area-tabs');
   if (!areaTablist) return;
   const areaTabs = [...areaTablist.querySelectorAll('[role="tab"]')];
@@ -16,7 +16,7 @@ function initializeAreaTabs(onChange = () => {}) {
     document.querySelector('[data-active-area]').textContent = tab.textContent;
     document.title = `12月23日・${tab.textContent}`;
     if (updateUrl) window.history.replaceState(null, '', `#${panelId}`);
-    onChange();
+    onChange(panelId);
   }
 
   function selectAreaFromHash() {
@@ -52,10 +52,16 @@ function initializeAreaTabs(onChange = () => {}) {
   window.addEventListener('hashchange', selectAreaFromHash);
   selectAreaFromHash();
   areaTablist.hidden = false;
-  return panelId => {
+  const select = panelId => {
     const tab = areaTabs.find(button => button.getAttribute('aria-controls') === panelId);
     if (!tab) return false;
     selectArea(tab, true);
     return true;
   };
+  select.syncHash = loadedPanel => {
+    const target = document.getElementById(window.location.hash.slice(1));
+    if (loadedPanel && target?.closest('.area-panel') !== loadedPanel) return;
+    selectAreaFromHash();
+  };
+  return select;
 }

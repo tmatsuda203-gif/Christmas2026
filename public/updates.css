@@ -1,0 +1,286 @@
+.updates {
+  margin-bottom: 1rem;
+  overflow: hidden;
+  border: 1px solid #c8b4a7;
+  border-radius: .8rem;
+  background: #fffdf9;
+  box-shadow: 0 3px 14px #4a34440a;
+  color: #382c31;
+}
+.updates > summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .5rem;
+  min-height: 3.6rem;
+  padding: .75rem;
+  list-style: none;
+  cursor: pointer;
+  font-size: .875rem;
+  color: #542b39;
+  background: #f8f1ec;
+}
+.updates-title { font: 700 1.0625rem/1.5 var(--serif); letter-spacing: .06em; white-space: nowrap; }
+.updates-count { padding: .15rem .4rem; border-radius: .3rem; background: #eaded7; color: #644a42; font-size: .875rem; white-space: nowrap; }
+.updates > summary time {
+  margin-left: auto;
+  padding: .3rem .55rem;
+  border: 1px solid #6d3847;
+  border-radius: .35rem;
+  background: #6d3847;
+  color: #fff8ef;
+  font-size: .875rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.updates .toggle { flex: 0 0 1rem; margin: 0; }
+.updates[open] > summary { border-bottom: 1px solid #dfcec3; }
+.updates > summary:focus-visible { outline-offset: -3px; }
+.updates-scroll {
+  max-height: 18rem;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+  scrollbar-gutter: stable;
+  scrollbar-width: thin;
+  scrollbar-color: #9b7a6b #f3e9e3;
+}
+.updates-scroll:focus-visible { outline: 2px solid #9b5a2f; outline-offset: -3px; }
+.updates-list { margin: 0; padding: 0; list-style: none; }
+.updates-list li {
+  display: grid;
+  grid-template-columns: 2.9em 5em minmax(0, 1fr);
+  align-items: start;
+  gap: .75rem;
+  padding: .9rem .75rem;
+  font-size: 1rem;
+  line-height: 1.7;
+}
+/* Checklist under the area tabs: a borderless floating card, no rules or underlines. */
+@property --checks-progress { syntax: "<number>"; inherits: true; initial-value: 0; }
+.area-tabs + .checks { margin-top: -.35rem; }
+.updates.checks {
+  margin-bottom: 1.6rem;
+  border: 0;
+  border-radius: 1.1rem;
+  background: linear-gradient(160deg, #fffdfa, #fbf4ee);
+  box-shadow: 0 1px 2px #4a344414, 0 10px 28px -12px #4a34443d;
+  transition: --checks-progress .45s ease;
+}
+.checks > summary { gap: .65rem; padding: .85rem 1rem; background: transparent; }
+.checks[open] > summary { border-bottom: 0; padding-bottom: .4rem; }
+.checks .updates-title { font-size: 1rem; letter-spacing: .04em; color: #3f2a30; }
+.checks [data-checks-area] { color: var(--berry); }
+.checks .updates-count {
+  padding: .1rem .55rem; border-radius: 999px;
+  background: #f1e7e1; color: #6b4d44; font-size: .8125rem; font-variant-numeric: tabular-nums;
+}
+.checks[data-checks-complete] .updates-count { background: #e4f0e3; color: #3d6a43; }
+.checks .toggle { margin-left: auto; }
+/* Progress ring: the filled arc follows the share of confirmed items. */
+.checks-progress {
+  flex: 0 0 1.5rem; height: 1.5rem; border-radius: 50%;
+  background: conic-gradient(#b0563f calc(var(--checks-progress) * 1turn), #eadfd8 0);
+  -webkit-mask: radial-gradient(circle, transparent 52%, #000 55%);
+  mask: radial-gradient(circle, transparent 52%, #000 55%);
+}
+.checks[data-checks-complete] .checks-progress { background: #5f9a63; }
+.checks .updates-scroll { padding: 0 .55rem .55rem; scrollbar-color: #c9b2a6 transparent; }
+.checks-list { display: grid; gap: .3rem; margin: 0; padding: 0; list-style: none; }
+/* Each check has a Christmas character: thinking while open, smiling once confirmed. */
+.check-item {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) 2.6rem;
+  grid-template-areas: "box text face";
+  align-items: center;
+  column-gap: .75rem;
+  padding: .6rem .6rem .6rem .75rem;
+  border-radius: .8rem;
+  background: #ffffffb3;
+  line-height: 1.7;
+  cursor: pointer;
+  transition: background-color .2s;
+}
+.check-item:hover { background: #fff; }
+.check-item:has(input:checked) { background: #f3f7f0; }
+.check-item input { grid-area: box; width: 1.25rem; height: 1.25rem; margin: 0; accent-color: #6d3847; cursor: pointer; }
+/* The tab already names the area: only shared items keep their "全エリア" label. */
+.check-item .updates-area { display: none; }
+[data-check-area="all"] .check-item { grid-template-areas: "box area face" "box text face"; row-gap: .2rem; }
+[data-check-area="all"] .check-item .updates-area {
+  display: block; grid-area: area; justify-self: start; margin-top: 0; padding: .05rem .4rem;
+  border-color: #ead9b8; background: #fbf3e2; color: #7a5a2a; font-size: .75rem;
+}
+.check-text { grid-area: text; min-width: 0; font-size: .875rem; overflow-wrap: anywhere; transition: color .2s; }
+.check-face {
+  grid-area: face; width: 2.6rem; aspect-ratio: 1;
+  /* Both expressions load together; checking only moves the same image. */
+  background: var(--face-image) left center / 200% 100% no-repeat;
+}
+.check-item input:checked ~ .check-face { background-position: right center; }
+.check-face[data-character="snowman"] { --face-image: url("media/characters/snowman.svg"); }
+.check-face[data-character="reindeer"] { --face-image: url("media/characters/reindeer.svg"); }
+.check-face[data-character="gingerbread"] { --face-image: url("media/characters/gingerbread.svg"); }
+.check-face[data-character="elf"] { --face-image: url("media/characters/elf.svg"); }
+.check-face[data-character="polarbear"] { --face-image: url("media/characters/polarbear.svg"); }
+.check-face[data-character="tree"] { --face-image: url("media/characters/tree.svg"); }
+.check-item input:checked ~ .check-text { color: #8b7a73; text-decoration: line-through; text-decoration-color: #b99b8c; }
+@media (prefers-reduced-motion: no-preference) {
+  .check-item[data-check-changed] input:checked ~ .check-face { animation: face-hop .45s ease-out; }
+  .check-item[data-check-changed] input:not(:checked) ~ .check-face { animation: face-ponder .6s ease-in-out; }
+}
+@keyframes face-hop { 40% { transform: translateY(-.35rem) rotate(-8deg) scale(1.08); } }
+@keyframes face-ponder { 30% { transform: rotate(-10deg); } 70% { transform: rotate(6deg); } }
+.updates-list li + li { border-top: 1px solid #e8ddd5; }
+.updates-area {
+  margin-top: .1rem;
+  padding: .2rem .35rem;
+  border: 1px solid #e3d3cc;
+  border-radius: .3rem;
+  background: #f2e9e7;
+  color: #653c49;
+  font-size: .875rem;
+  font-weight: 600;
+  line-height: 1.5;
+  text-align: center;
+}
+.updates-list p { min-width: 0; margin: 0; font-size: .875rem; overflow-wrap: anywhere; }
+.updates-list time { margin-top: .2rem; color: #7a5a50; font-size: .875rem; font-weight: 600; line-height: 1.5; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.updates-help {
+  margin: 0;
+  padding: .6rem .75rem;
+  border-top: 1px solid #dfcec3;
+  background: #f8f1ec;
+  color: #6b5047;
+  font-size: .875rem;
+  line-height: 1.6;
+}
+.updates-help:empty { display: none; }
+/* Footer of the checklist: sync status on the left, the edit switch on the right. */
+.checks-tools {
+  display: flex; align-items: center; justify-content: flex-end; gap: .75rem;
+  padding: .15rem .9rem .8rem 1rem;
+}
+.checks-status {
+  flex: 1; margin: 0;
+  color: #6f8a5f;
+  font-size: .75rem;
+  line-height: 1.6;
+}
+.checks-status::before { content: "✓ "; }
+.checks-status[data-shared="false"] { color: #8a4727; }
+.checks-status[data-shared="false"]::before { content: "! "; }
+.checks-status:empty { display: none; }
+/* Checklist editing: icon buttons drawn with masks so they follow the text colour. */
+.checks {
+  --icon-pencil: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4.5 19.5h4l10-10a2.1 2.1 0 0 0-4-4l-10 10z'/%3E%3Cpath d='M13.5 6.5l4 4'/%3E%3C/svg%3E");
+  --icon-trash: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4.5 7h15M9.5 7V4.5h5V7M6.5 7l.9 12.5h9.2L17.5 7M10.2 11v5M13.8 11v5'/%3E%3C/svg%3E");
+  --icon-check: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E");
+  --icon-plus: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.2' stroke-linecap='round'%3E%3Cpath d='M12 5.5v13M5.5 12h13'/%3E%3C/svg%3E");
+}
+.checks button, .checks select, .checks input[type="text"] { font: inherit; color: inherit; }
+:is(.checks-edit-toggle, .check-action, .check-editor-save, .checks-add button)::before {
+  content: ""; flex: none; width: 1rem; height: 1rem;
+  background: currentColor;
+  -webkit-mask: var(--icon) center / contain no-repeat; mask: var(--icon) center / contain no-repeat;
+}
+.checks button { cursor: pointer; transition: background-color .16s, color .16s, opacity .16s; }
+.checks-edit-toggle {
+  --icon: var(--icon-pencil);
+  flex: none; display: inline-flex; align-items: center; gap: .35rem;
+  min-height: 2.25rem; padding: .3rem .9rem .3rem .75rem;
+  border: 0; border-radius: 999px;
+  background: transparent; color: var(--control-ink); font-size: .8125rem; font-weight: 600; letter-spacing: .04em;
+}
+.checks-edit-toggle:hover { background: #f1e7e1; }
+.checks-edit-toggle[aria-pressed="true"] { --icon: var(--icon-check); background: var(--control-selected); color: var(--control-selected-ink); }
+/* Edit mode: the row becomes the card and the character makes room for the icons. */
+.checks[data-checks-editing] .checks-list li:not([hidden]) {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center;
+  padding-right: .4rem; border-radius: .8rem; background: #ffffffb3;
+}
+.checks[data-checks-editing] .check-item { grid-template-columns: auto minmax(0, 1fr); grid-template-areas: "box text"; background: transparent; }
+.checks[data-checks-editing] [data-check-area="all"] .check-item { grid-template-areas: "box area" "box text"; }
+.checks[data-checks-editing] .check-face { display: none; }
+.check-actions { display: flex; gap: .15rem; }
+.check-action {
+  display: grid; place-items: center; width: 2.25rem; height: 2.25rem; padding: 0;
+  border: 0; border-radius: 50%;
+  background: transparent; color: #9a7f74;
+}
+.check-action-edit { --icon: var(--icon-pencil); }
+.check-action-delete { --icon: var(--icon-trash); }
+.check-action-edit:hover { background: #f4ece7; color: var(--control-ink); }
+.check-action-delete:hover { background: #fbe8e4; color: #b23a2f; }
+@media (prefers-reduced-motion: no-preference) {
+  .check-actions, .checks-add { animation: appear .22s ease both; }
+}
+/* Inline editor and add bar share one look: a white field with a soft ring. */
+.checks select, .checks input[type="text"] {
+  min-height: 2.5rem; padding: .4rem .75rem;
+  border: 0; border-radius: .7rem;
+  background: #fff; box-shadow: inset 0 0 0 1px #e6d8cf;
+  font-size: .875rem;
+}
+.checks input[type="text"]:focus-visible { outline: 0; box-shadow: inset 0 0 0 1.5px var(--control-selected), 0 0 0 3px #6d38471f; }
+.checks select:focus-visible { outline: 2px solid var(--control-focus); outline-offset: 1px; }
+.checks select {
+  appearance: none; min-height: 2.25rem; padding: .3rem 1.7rem .3rem .8rem;
+  border-radius: 999px; box-shadow: none;
+  background: #f4ece7 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' fill='none' stroke='%238a6b5f' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 4.5l3 3 3-3'/%3E%3C/svg%3E") right .6rem center / .7rem no-repeat;
+  color: var(--control-ink); font-size: .8125rem; font-weight: 600; cursor: pointer;
+}
+.check-editor {
+  grid-column: 1 / -1; display: grid; gap: .5rem; padding: .6rem;
+  border-radius: .8rem; background: #fff; box-shadow: 0 6px 18px -10px #4a344459;
+}
+.check-editor-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem; }
+.check-editor-actions select { margin-right: auto; }
+.check-editor-cancel {
+  min-height: 2.25rem; padding: .3rem .85rem; border: 0; border-radius: 999px;
+  background: transparent; color: #7a6259; font-size: .8125rem; font-weight: 600;
+}
+.check-editor-cancel:hover { background: #f4ece7; }
+.check-editor-save {
+  --icon: var(--icon-check);
+  display: inline-flex; align-items: center; gap: .3rem;
+  min-height: 2.25rem; padding: .3rem 1rem .3rem .8rem; border: 0; border-radius: 999px;
+  background: var(--control-selected); color: var(--control-selected-ink); font-size: .8125rem; font-weight: 600;
+}
+.check-editor-save:hover { background: #5a2d3a; }
+.checks-add {
+  display: flex; align-items: center; gap: .3rem;
+  margin: .15rem .55rem .4rem; padding: .3rem;
+  border-radius: 999px; background: #fff; box-shadow: inset 0 0 0 1px #eadcd3;
+  transition: box-shadow .16s;
+}
+.checks-add:focus-within { box-shadow: inset 0 0 0 1.5px var(--control-selected), 0 0 0 3px #6d38471f; }
+.checks-add-label {
+  position: absolute; width: 1px; height: 1px; overflow: hidden;
+  clip-path: inset(50%); white-space: nowrap;
+}
+.checks-add select { flex: none; }
+.checks-add input[type="text"] {
+  flex: 1; min-width: 0; min-height: 2.25rem; padding: .3rem .4rem;
+  border-radius: 0; background: transparent; box-shadow: none;
+}
+.checks-add input[type="text"]:focus-visible { box-shadow: none; }
+.checks-add button {
+  --icon: var(--icon-plus);
+  flex: none; display: grid; place-items: center; width: 2.25rem; height: 2.25rem; padding: 0;
+  border: 0; border-radius: 50%;
+  background: var(--control-selected); color: var(--control-selected-ink);
+}
+.checks-add button::before { width: 1.1rem; height: 1.1rem; }
+.checks-add button:hover { background: #5a2d3a; }
+.checks-add:has(input:placeholder-shown) button { opacity: .4; }
+.checks-empty { margin: 0; padding: .9rem .75rem; color: #8b7a73; font-size: .8125rem; text-align: center; }
+@media (max-width: 22rem) {
+  .updates-list li { grid-template-columns: auto minmax(0, 1fr); gap: .4rem .6rem; }
+  .updates-list p { grid-column: 1 / -1; }
+  .updates-area { justify-self: start; }
+}
+@media (max-width: 30rem) {
+  .check-item { grid-template-columns: auto minmax(0, 1fr) 2.4rem; column-gap: .65rem; }
+  .check-face { width: 2.4rem; }
+}

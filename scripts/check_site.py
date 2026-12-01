@@ -176,6 +176,28 @@ def check(public_dir):
         return path
 
     page = read('index.html')
+    # Native modules have transitive references that are not visible in HTML src attributes.
+    scripts = [n for n in page.walk() if n.tag == 'script' and 'src' in n.attrs]
+    if len(scripts) != 1 or scripts[0].attrs.get('type') != 'module' or scripts[0].attrs['src'] != 'app.js':
+        report(page, 'Use app.js as the single module entry point')
+    for module in root.rglob('*.js'):
+        source = module.read_text(encoding='utf-8')
+        for match in re.finditer(r"^import\s+\{([^}]+)\}\s+from\s+['\"]([^'\"]+)['\"]", source, re.M):
+            bindings, specifier = match.groups()
+            node = Node(source=str(module.relative_to(root)), line=source.count('\n', 0, match.start()) + 1)
+            dependency = (module.parent / specifier).resolve()
+            if not specifier.startswith('.') or root not in dependency.parents:
+                report(node, f'Module import escapes public/: {specifier}')
+                continue
+            if not dependency.is_file():
+                report(node, f'Missing local module: {specifier}')
+                continue
+            exports = set(re.findall(r'^export\s+(?:async\s+)?(?:function|const|class)\s+(\w+)',
+                                     dependency.read_text(encoding='utf-8'), re.M))
+            for binding in bindings.split(','):
+                name = binding.strip().split(' as ')[0]
+                if name and name not in exports:
+                    report(node, f'Missing module export: {name} from {specifier}')
     updated = [n for n in page.walk() if 'data-site-updated' in n.attrs]
     site_updated = None
     try:

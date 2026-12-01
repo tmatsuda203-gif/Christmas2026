@@ -1,7 +1,7 @@
 // Walking-map settings per area, keyed by the walk-map section id without "-route".
 // Points are [latitude, longitude]. Roads and outlines are simplified from OpenStreetMap.
 // Shops are not listed here: each cafe/restaurant card carries data-map-* attributes.
-const WALK_MAPS = {
+export const WALK_MAPS = {
   marunouchi: {
     title: "丸の内・日比谷 散歩マップ",
     subtitle: "12.23 · 丸の内 → 日比谷も選べる",

@@ -53,6 +53,15 @@ class SiteValidationTests(unittest.TestCase):
         status, output = self.run_check()
         self.assertEqual(status, 0, output)
 
+    def test_missing_module_dependency(self):
+        self.rejects('checklist-controller.js', lambda s: s.replace('./checklist-model.js', './missing-module.js'), 'Missing local module')
+
+    def test_module_outside_public(self):
+        self.rejects('checklist-controller.js', lambda s: s.replace('./checklist-model.js', '../worker.js'), 'Module import escapes public/')
+
+    def test_missing_module_export(self):
+        self.rejects('checklist-controller.js', lambda s: s.replace('{ projectChecklist }', '{ missingProjection }'), 'Missing module export')
+
     def test_duplicate_id(self):
         self.rejects('index.html', lambda s: s.replace('id="tab-roppongi"', 'id="updates-title"'), 'Duplicate ID')
 

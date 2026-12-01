@@ -2,9 +2,9 @@
 
 公開用のファイルは `public/` に置いている。ビルドや追加パッケージは不要で、Cloudflareではこれまでどおり `public/` を公開する。
 
-確認事項はページ上で追加・編集・削除でき、チェックとあわせてサーバー側で共有する（URLを知る人は誰でも編集できる）。本番はCloudflare Pages（christmas-date-2026.pages.dev）で、`functions/api/checklist.js` が `/api/checklist` を受け、`worker.js` の `handleChecklist` がCloudflare KV（バインディング名 `CHECKS`）のキー `checklist` に一覧全体（`{ items: [{ id, area, text, character, checked }] }`）を保存する。変更は `add`・`edit`・`delete`・`check` の操作としてPOSTし、サーバーで一覧に反映する。KVのバインディングはPagesのダッシュボード（設定 → バインディング）で `CHECKS` として追加する。`wrangler.jsonc` はWorkersで公開する場合の設定で、Pagesは読まない。画面側の処理は `public/checklist.js`。
+確認事項はページ上で追加・編集・削除でき、チェックとあわせてサーバー側で共有する（URLを知る人は誰でも編集できる）。本番はCloudflare Pages（christmas-date-2026.pages.dev）で、`functions/api/checklist.js` が `/api/checklist` を受ける。`worker.js` は入口の振り分け、`server/` はHTTP・項目のルール・保存アダプターを担当する。変更は `add`・`edit`・`delete`・`check` の操作としてPOSTする。従来のCloudflare KV（バインディング名 `CHECKS`、キー `checklist`）を引き続き使え、`CHECKLIST_STORE` を接続した場合はDurable Objectsで更新を確定する。KVバインディングはPagesのダッシュボード（設定 → バインディング）で `CHECKS` として追加する。`wrangler.jsonc` はWorkersで公開する場合の設定で、Pagesは読まない。責務の分割・キャッシュ形式・保存先の移行手順は [ARCHITECTURE.md](ARCHITECTURE.md) を参照。
 
-`index.html` に書いた確認事項は、サーバーに一覧がまだないときの初期データ（初回に `seed` として送る）と、読み込み中の表示にだけ使う。一覧ができた後にHTMLを書き換えても本番には反映されないので、項目の変更はページの「編集」から行う。初期データの各 `li` には `data-check-area`（エリアパネルのid、全エリア共通は `all`）、checkboxに `data-check-id`、`span.check-face` に `data-character` を付ける。画面から追加した項目のキャラクター（snowman・reindeer・gingerbread・elf・polarbear・tree）は自動で割り当てる。追加先で直前に並ぶ項目（一覧の最後と、そのエリアのタブで最後に表示される項目）と同じキャラは選ばず、残りから使われている数が少ないものを選ぶ（同数ならランダム）。絵の原本は `public/media/characters/` の「名前-thinking.svg」（未確認）と「名前-happy.svg」（確認済み）。表示には両方を左右に並べた「名前.svg」を使い、チェック時は同じ画像の表示位置だけを切り替える。表情を変更・追加したら `py -3 scripts/build_check_faces.py` で表示用SVGを再生成する（通常の公開時にビルドは不要）。キャラクターを足すときは原本2枚を作り、再生成したうえで `style.css` に同じ形の1行と `worker.js` の `CHARACTERS` への追加を行う。
+`index.html` に書いた確認事項は、サーバーに一覧がまだないときの初期データ（初回に `seed` として送る）と、読み込み中の表示にだけ使う。一覧ができた後にHTMLを書き換えても本番には反映されないので、項目の変更はページの「編集」から行う。初期データの各 `li` には `data-check-area`（エリアパネルのid、全エリア共通は `all`）、checkboxに `data-check-id`、`span.check-face` に `data-character` を付ける。画面から追加した項目のキャラクター（snowman・reindeer・gingerbread・elf・polarbear・tree）は自動で割り当てる。追加先で直前に並ぶ項目（一覧の最後と、そのエリアのタブで最後に表示される項目）と同じキャラは選ばず、残りから使われている数が少ないものを選ぶ（同数ならランダム）。絵の原本は `public/media/characters/` の「名前-thinking.svg」（未確認）と「名前-happy.svg」（確認済み）。表示には両方を左右に並べた「名前.svg」を使い、チェック時は同じ画像の表示位置だけを切り替える。表情を変更・追加したら `py -3 scripts/build_check_faces.py` で表示用SVGを再生成する（通常の公開時にビルドは不要）。キャラクターを足すときは原本2枚を作り、再生成したうえで `updates.css` に同じ形の1行と `checklist-rules.js` の `CHECKLIST_CHARACTERS` への追加を行う。
 
 確認事項の欄はエリアタブの下にあり、選択中のエリアの項目と全エリア共通の項目だけを表示する。全エリア共通の項目を常に先頭へまとめ、それぞれのグループ内では元の順序を保つ。追加・エリア変更・共有データの再取得時にも同じ表示順を適用し、サーバーとキャッシュの保存順は変更しない。サーバーに届かないとき（ローカルの静的プレビュー等）は、最後に読み込んだ一覧をブラウザーの保存から表示し、チェックだけ端末に保存してつながったときに送り直す。この間は編集ボタンを出さない。
 
@@ -16,19 +16,29 @@
 | --- | --- |
 | 日付・最新情報・確認事項・エリアのタブ | `public/index.html` |
 | 最新情報・確認事項の件数表示・スクロール欄の高さ調整 | `public/updates.js` |
-| 確認事項の表示・エリア別の絞り込み・追加・編集・削除・共有 | `public/checklist.js` |
-| 確認事項を保存するAPI（Cloudflare KV） | `functions/api/checklist.js`・`worker.js`（Workers用の設定は `wrangler.jsonc`） |
+| 確認事項の画面・エリア別の絞り込み・編集フォーム・演出 | `public/checklist.js` |
+| 確認事項の状態投影・並び順 | `public/checklist-model.js` |
+| 確認事項の操作・同期・未送信管理 | `public/checklist-controller.js` |
+| 確認事項のHTTP・端末保存 | `public/checklist-adapters.js` |
+| ブラウザー・サーバー共通の確認事項の制限 | `public/checklist-rules.js` |
+| エリアの選択状態・変更通知 | `public/area-state.js` |
+| 確認事項を保存するAPIの入口 | `functions/api/checklist.js`・`worker.js` |
+| 確認事項のルール・ユースケース・保存 | `server/checklist-domain.js`・`server/checklist-service.js`・`server/checklist-kv.js`・`server/checklist-object.js` |
+| Durable Object専用Workerの設定 | `checklist-worker.js`・`wrangler.checklist.jsonc`（有効化は別途必要） |
 | 六本木の予定・リンク評価・お店・写真の出典 | `public/content/roppongi.html` |
 | 二子玉川の予定・リンク評価・お店・写真の出典 | `public/content/futakotamagawa.html` |
 | 神宮外苑・表参道の予定・リンク評価・お店・写真の出典 | `public/content/jingugaien.html` |
 | 丸の内・日比谷の予定・リンク評価・お店・イベント写真の出典 | `public/content/marunouchi.html` |
 | 辰巳・台場の本文（検討中） | `public/content/tatsumi-odaiba.html` |
 | 色・文字・余白・レイアウト | `public/style.css` |
+| 最新情報・確認事項・表情と進捗の演出 | `public/updates.css` |
 | 全エリア共通のカフェカード・写真のレイアウト | `public/cafes.css` |
 | 全エリア共通のイルミネーション・イベント写真 | `public/illuminations.css` |
 | 散歩コース・店舗リンクの表示 | `public/routes.css` |
 | 散歩マップの設定（範囲・道路・敷地・名所・ルート・時間カード） | `public/walk-maps.js` |
-| 散歩マップの描画・お店の自動配置 | `public/walk-map.js` || 全エリア共通の掲載説明・更新日の連動 | `public/publication.js` |
+| 散歩マップのDOM・店舗データの読み取り | `public/walk-map.js` |
+| 散歩マップの座標計算・配置・SVG文字列 | `public/walk-map-layout.js` |
+| 全エリア共通の掲載説明・更新日の連動 | `public/publication.js` |
 | ボタン・リンク・開閉・写真選択の共通スタイル | `public/controls.css` |
 | 右下の操作パネル | `public/page-tools.js` |
 | 操作パネルの配置・スマホ表示 | `public/page-tools.css` |
@@ -44,9 +54,9 @@
 
 エリアのHTMLは本文だけのファイル。`head`・`body`・外側のタブパネルは書かず、画像やリンクの相対パスは `public/index.html` を基準にする（例：`media/写真.webp`）。既存のIDはタブ内リンクやスクリプトから参照するため維持する。
 
-エリアを追加するときは `public/content/` に本文を作り、`index.html` の対応する `.area-panel` に `data-content="content/ファイル名.html"` と `aria-busy="true"` を付ける。本文を並列で読み込んでから、タブ・写真・空の演出を初期化する。あるエリアの取得に失敗しても、他のエリアは表示できる。
+エリアを追加するときは `public/content/` に本文を作り、`index.html` の対応する `.area-panel` に `data-content="content/ファイル名.html"` と `aria-busy="true"` を付ける。タブ・操作パネルは本文取得前に使えるようにし、本文は並列で取得して各エリアの完了時に写真・地図・評価を初期化する。遅いエリアや取得失敗が他エリアの初期化を止めない。再試行は失敗したエリアだけを読み直す。
 
-JavaScriptは通常の `defer` スクリプトとして読み込む。`app.js` が本文の取得後に評価・散歩マップ・背景・写真・タブを初期化し、タブや写真レイアウトの変更時に背景の再計算を依頼する。各機能の状態やタイマーは、その機能のファイル内で管理する。
+JavaScriptは `app.js` を唯一の `type="module"` エントリーとして読み込む。各機能はimport/exportで依存を明示し、`app.js` で接続先を組み合わせる。エリア変更は `area-state.js` の通知で連携し、タブや写真レイアウトの変更時に背景の再計算を依頼する。各機能の状態やタイマーは、その機能のファイル内で管理する。
 
 ## エリア本文の共通構造
 
@@ -192,10 +202,12 @@ HTMLのインデントは2スペース。カフェ写真は `figure`・`a`・`im
 リポジトリの直下で次を実行し、ブラウザーで `http://127.0.0.1:8000/` を開く。
 
 ```sh
-py -3 -m http.server 8000 --bind 127.0.0.1 --directory public
+py -3 scripts/preview.py
 ```
 
 macOS/Linuxでは `py -3` を `python3` に読み替える。本文をHTTPで読み込むため、HTMLファイルの直接オープンではなく、このURLから見る。JavaScriptを有効にしておく。
+
+プレビュー用サーバーはJavaScriptを `text/javascript` として配信する。Windowsの拡張子設定に左右される `python -m http.server` では、`.js` が `text/plain` となりES modulesが実行されない場合があるため、上記のスクリプトを使う。開発中のキャッシュと条件付き取得も無効にし、配信形式を含めて最新のファイルを返す。別ポートは `--port 8001` のように指定する。
 
 ## 変更後の確認
 
@@ -217,7 +229,10 @@ Node.jsがある環境では、タブ・URLハッシュ・キーボード、写�
 
 ```sh
 node scripts/check_interactions.cjs
+node scripts/check_architecture.cjs
 ```
+
+Node.js 20以降では `npm test` でも上記2つを実行できる（パッケージのインストール不要）。未送信チェックの再読み込み後の復元・再送、通信と編集の順序、入力検証、保存アダプターの同時更新も確認する。Cloudflare実環境への接続・データ移行は行わない。
 
 ## 二人だけのURLにする
 

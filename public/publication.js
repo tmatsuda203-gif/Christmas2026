@@ -1,10 +1,10 @@
-function initializePublicationNotes() {
+export function initializePublicationNotes(root = document) {
   const updated = document.querySelector('[data-site-updated]');
   const date = updated?.getAttribute('datetime');
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date || '')) return;
   const [year, month, day] = date.split('-').map(Number);
   updated.textContent = `${month}/${day} 更新`;
-  document.querySelectorAll('[data-publication]').forEach(footer => {
+  root.querySelectorAll('[data-publication]').forEach(footer => {
     const sources = footer.querySelector('.credits-sources');
     if (!sources) return;
     const open = footer.querySelector('.credits')?.open || false;

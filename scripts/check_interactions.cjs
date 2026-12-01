@@ -2,6 +2,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
+const { compileModule, withoutImports, createModuleLoader } = require('./module_harness.cjs');
 const publicDir = path.join(__dirname, '..', 'public');
 
 class Element {
@@ -122,7 +123,8 @@ function environment(randomValues = [0, 0]) {
   const math = Object.create(Math);
   math.random = () => randomValues.shift() ?? .5;
   const context = vm.createContext({ document, window, URL, Math: math, performance: { now: () => now }, console });
-  const load = names => names.forEach(name => new vm.Script(fs.readFileSync(path.join(publicDir, name), 'utf8'), { filename: name }).runInContext(context));
+  const loadModule = createModuleLoader(context);
+  const load = names => names.forEach(name => Object.assign(context, loadModule(path.join(publicDir, name))));
   const flush = () => { const pending = [...frames.values()]; frames.clear(); pending.forEach(fn => fn(now)); };
   const advance = ms => {
     now += ms;
@@ -196,7 +198,7 @@ function checkTabsAndGalleries() {
   env.load(['area-tabs.js', 'galleries.js', 'accessibility.js']);
   let changes = 0; let layoutChanges = 0;
   const update = env.context.initializeGalleries(() => layoutChanges++);
-  env.context.initializeAreaTabs(() => { changes++; update(); });
+  const selectArea = env.context.initializeAreaTabs(() => { changes++; update(); });
   assert.deepEqual(panels.map(panel => panel.hidden), [true, false, true]);
   assert.equal(label.textContent, 'futakotamagawa');
   tablist.children[1].emit('keydown', { key: 'ArrowRight' });
@@ -232,6 +234,9 @@ function checkTabsAndGalleries() {
   env.window.location.hash = '#optional-event'; env.window.emit('hashchange'); env.flush();
   assert.equal(extra.open, true, 'Map links reveal their destination inside collapsed extra details');
   assert.equal(optionalEvent.scrolledIntoView, true);
+  optionalEvent.scrolledIntoView = false;
+  selectArea.syncHash(panels[1]); env.flush();
+  assert.equal(optionalEvent.scrolledIntoView, false, 'A different area arriving late does not scroll the current destination again');
   env.context.initializeKeyboardFocus();
   env.document.emit('keydown', { key: 'Tab' });
   assert.equal(env.document.documentElement.classList.contains('keyboard-navigation'), true);
@@ -375,32 +380,35 @@ async function checkPageTools() {
 
 function checkInitialization() {
   const calls = [];
-  let ready;
-  let onTabChange;
-  let onLayoutChange;
+  let ready, onTabChange, onLayoutChange;
+  let selected = 'first';
+  const panel = { id: 'first', querySelectorAll: () => [] };
   const context = {
+    document: { querySelector: () => ({ getAttribute: () => 'first' }), getElementById: () => panel },
+    createAreaState: () => ({ get: () => selected, set: value => { selected = value; } }),
+    createChecklistGateway: () => ({}), createChecklistCache: () => ({}),
     initializeUpdates() { calls.push('updates'); },
     initializeKeyboardFocus() { calls.push('focus'); },
-    loadAreaPanels() { calls.push('load'); return { then(callback) { ready = callback; } }; },
-    initializePublicationNotes() { calls.push('publication'); },
-    initializeRatings() { calls.push('ratings'); },
-    initializeWalkMaps() { calls.push('maps'); },
+    loadAreaPanels(callback) { calls.push('load'); ready = callback; },
+    initializePublicationNotes(root) { assert.equal(root, panel); calls.push('publication'); },
+    initializeRatings(root) { assert.equal(root, panel); calls.push('ratings'); },
+    initializeWalkMaps(root) { assert.equal(root, panel); calls.push('maps'); },
     initializeSky() { calls.push('sky'); return () => calls.push('refresh-sky'); },
-    initializeGalleries(callback) {
-      calls.push('galleries'); onLayoutChange = callback;
-      return () => calls.push('refresh-galleries');
-    },
-    initializeAreaTabs(callback) { calls.push('tabs'); onTabChange = callback; },
+    initializeGalleries(callback, root) { assert.equal(root, panel); calls.push('galleries'); onLayoutChange = callback; return () => calls.push('refresh-galleries'); },
+    initializeAreaTabs(callback) { calls.push('tabs'); onTabChange = callback; return Object.assign(() => true, { syncHash() { calls.push('hash'); } }); },
     initializePageTools() { calls.push('tools'); return () => calls.push('refresh-tools'); }
   };
-  new vm.Script(fs.readFileSync(path.join(publicDir, 'app.js'), 'utf8')).runInNewContext(context);
-  assert.deepEqual(calls, ['updates', 'focus', 'load']);
-  ready();
-  assert.deepEqual(calls, ['updates', 'focus', 'load', 'publication', 'ratings', 'maps', 'sky', 'galleries', 'tabs', 'tools']);
-  onTabChange();
+  new vm.Script(withoutImports(fs.readFileSync(path.join(publicDir, 'app.js'), 'utf8'))).runInNewContext(context);
+  assert.deepEqual(calls, ['updates', 'focus', 'sky', 'tabs', 'tools', 'load'], 'Navigation is ready before any area content returns');
+  ready(panel, true);
+  assert.deepEqual(calls.slice(6), ['publication', 'ratings', 'maps', 'galleries', 'hash', 'refresh-sky', 'refresh-tools']);
+  onTabChange('first');
   assert.deepEqual(calls.slice(-3), ['refresh-sky', 'refresh-galleries', 'refresh-tools']);
   onLayoutChange();
   assert.equal(calls[calls.length - 1], 'refresh-sky');
+  const beforeFailure = calls.length;
+  ready(panel, false);
+  assert.deepEqual(calls.slice(beforeFailure), ['refresh-sky', 'refresh-tools'], 'A failed area does not initialize content-dependent features');
 }
 
 function checkPublication() {
@@ -436,8 +444,6 @@ async function checkChecklistOrdering(useCache = true) {
   let serverItems = [...cached];
   const storage = new Map(useCache ? [['christmas2026-checklist', JSON.stringify(cached)]] : []);
   env.window.localStorage = { getItem: key => storage.get(key) ?? null, setItem: (key, value) => storage.set(key, value) };
-  let changedArea;
-  env.context.MutationObserver = class { constructor(callback) { changedArea = callback; } observe() {} };
   env.context.Option = function (name, value, _default, selected) {
     const option = element('option', '', name); option.value = value; option.selected = selected; return option;
   };
@@ -508,11 +514,15 @@ async function checkChecklistOrdering(useCache = true) {
     return response();
   };
   // Flush only the deterministic promise chain of the mocked fetch and JSON response.
-  const settle = async () => { for (let i = 0; i < 10; i++) await Promise.resolve(); };
+  const settle = async () => { for (let i = 0; i < 60; i++) await Promise.resolve(); };
   const idOf = li => li.children[0].children[0].dataset.checkId;
   const ids = (visibleOnly = false) => list.children.filter(li => !visibleOnly || !li.hidden).map(idOf);
-  env.load(['checklist.js']);
-  env.context.initializeChecklist(panel, list, () => {});
+  env.load(['checklist.js', 'checklist-adapters.js', 'area-state.js']);
+  const areas = env.context.createAreaState('roppongi');
+  env.context.initializeChecklist(panel, list, () => {}, {
+    areas, cache: env.context.createChecklistCache(() => env.window.localStorage),
+    gateway: env.context.createChecklistGateway((...args) => env.context.fetch(...args))
+  });
   assert.deepEqual(ids(), ['shared-1', 'shared-2', 'local-1', 'other', 'local-2'], 'Cached shared items are grouped first');
   assert.deepEqual(ids(true), ['shared-1', 'shared-2', 'local-1', 'local-2']);
   assert.equal(list.children[0].children[0].children[0].checked, useCache, 'Sorting preserves check state');
@@ -522,15 +532,15 @@ async function checkChecklistOrdering(useCache = true) {
   if (!useCache) {
     const coldBox = markupRows.get('local-2').querySelector('input[type="checkbox"]');
     coldBox.checked = true; await coldBox.emit('change');
-    finishCheck(); await settle();
     finishFirstPull(firstAnswer); await settle();
+    finishCheck(); await settle();
     assert.equal(coldBox.checked, true, 'A delayed initial read cannot undo a check made on a cold page');
   } else {
     finishFirstPull(); await settle();
   }
   list.children.forEach(row => assert.equal(row, markupRows.get(idOf(row)), 'The first server response reorders existing rows without replacing them'));
   assert.deepEqual(ids(), ['shared-2', 'shared-1', 'local-2', 'other', 'local-1'], 'Server updates preserve order within each group');
-  assert.deepEqual(JSON.parse(storage.get('christmas2026-checklist')).map(entry => entry.id), serverItems.map(entry => entry.id), 'Rendering does not sort the saved server copy');
+  assert.deepEqual(JSON.parse(storage.get('christmas2026-checklist')).items.map(entry => entry.id), serverItems.map(entry => entry.id), 'Rendering does not sort the saved server copy');
   const rows = [...list.children];
   assert.equal(markupRows.get('shared-1').querySelector('.check-item').hasAttribute('data-check-changed'), false, 'Loading shared checks does not trigger the character animation');
   const checkedRow = rows[0];
@@ -538,7 +548,7 @@ async function checkChecklistOrdering(useCache = true) {
   const face = checkedRow.querySelector('.check-face');
   for (const checked of [true, false]) {
     checkBox.checked = checked;
-    await checkBox.emit('change');
+    await checkBox.emit('change'); await settle();
     assert.equal(checkBox.closest('.check-item').hasAttribute('data-check-changed'), true, 'Direct checks enable the character animation');
     assert.equal(checkBox.checked, checked, 'The chosen expression is shown while saving');
     finishCheck(); await settle();
@@ -547,8 +557,8 @@ async function checkChecklistOrdering(useCache = true) {
     assert.equal(checkBox.checked, checked, 'The save response preserves the selected expression');
   }
   const writesBefore = checkRequests.length;
-  checkBox.checked = true; await checkBox.emit('change');
-  checkBox.checked = false; await checkBox.emit('change');
+  checkBox.checked = true; await checkBox.emit('change'); await settle();
+  checkBox.checked = false; await checkBox.emit('change'); await settle();
   assert.equal(checkRequests.length, writesBefore + 1, 'Rapid clicks use one in-flight write');
   panel.open = true; await panel.emit('toggle'); await settle();
   assert.equal(laterPulls.length, 0, 'Opening the panel while saving does not start a stale read');
@@ -567,9 +577,9 @@ async function checkChecklistOrdering(useCache = true) {
   assert.equal(checkBox.checked, true, 'An older read arriving last cannot restore the previous expression');
   rows.forEach((row, index) => assert.equal(list.children[index], row, 'Reads and rapid clicks keep all illustrations attached'));
   failNextCheck = true;
-  checkBox.checked = false; await checkBox.emit('change'); await settle();
+  checkBox.checked = false; await checkBox.emit('change'); await settle(); await settle();
   assert.equal(checkBox.checked, false, 'A failed save keeps the chosen expression');
-  assert.equal(JSON.parse(storage.get('christmas2026-checklist')).find(entry => entry.id === checkBox.dataset.checkId).checked, false);
+  assert.equal(JSON.parse(storage.get('christmas2026-checklist')).pendingChecks.find(entry => entry.id === checkBox.dataset.checkId).checked, false);
   await panel.emit('toggle'); await settle();
   laterPulls.shift()(); await settle();
   assert.equal(checkBox.checked, false, 'Reconnecting keeps the pending choice over the server copy');
@@ -592,12 +602,46 @@ async function checkChecklistOrdering(useCache = true) {
   editor.children[1].children[0].value = 'all';
   await editor.emit('submit'); await settle();
   assert.deepEqual(ids(true), ['shared-2', 'shared-1', 'local-1', 'shared-new', 'local-2'], 'Changing an item to all moves it into the shared group');
-  roppongi.setAttribute('aria-selected', 'false'); marunouchi.setAttribute('aria-selected', 'true'); changedArea();
+  roppongi.setAttribute('aria-selected', 'false'); marunouchi.setAttribute('aria-selected', 'true'); areas.set('marunouchi');
   assert.deepEqual(ids(true), ['shared-2', 'shared-1', 'local-1', 'shared-new', 'other'], 'Every area shows the shared group first');
 }
 
+async function checkAreaLoading() {
+  const env = environment();
+  const fast = new Element('section', { 'data-content': 'fast.html' });
+  const slow = new Element('section', { 'data-content': 'slow.html' });
+  env.document.body.append(fast, slow);
+  let finishSlow;
+  env.context.fetch = async url => url === 'slow.html'
+    ? new Promise(resolve => { finishSlow = () => resolve({ ok: true, text: async () => '<article>slow</article>' }); })
+    : { ok: true, text: async () => '<article>fast</article>' };
+  env.load(['area-content.js']);
+  const loaded = [];
+  const loading = env.context.loadAreaPanels((panel, ok) => loaded.push([panel, ok]));
+  for (let i = 0; i < 20; i++) await Promise.resolve();
+  assert.equal(loaded.length, 1, 'A ready area initializes before a slow area finishes');
+  assert.equal(loaded[0][0], fast);
+  assert.equal(slow.hasAttribute('aria-busy'), true);
+  finishSlow(); await loading;
+  assert.equal(loaded.length, 2);
+  assert.equal(slow.hasAttribute('aria-busy'), false);
+  const failed = environment();
+  const panel = new Element('section', { 'data-content': 'missing.html' });
+  failed.document.body.append(panel);
+  let attempt = 0;
+  failed.context.console = { error() {} };
+  failed.context.fetch = async () => ({ ok: true, text: async () => ++attempt === 1 ? '<html>fallback</html>' : '<article>recovered</article>' });
+  failed.load(['area-content.js']);
+  const results = [];
+  await failed.context.loadAreaPanels((_panel, ok) => results.push(ok));
+  assert.deepEqual(results, [false], 'A hosting fallback page is rejected');
+  const retry = panel.querySelector('button');
+  await Promise.all([retry.emit('click'), retry.emit('click')]);
+  assert.deepEqual(results, [false, true], 'Only the latest retry initializes the recovered area');
+}
+
 for (const name of fs.readdirSync(publicDir).filter(name => name.endsWith('.js'))) {
-  new vm.Script(fs.readFileSync(path.join(publicDir, name), 'utf8'), { filename: name });
+  new vm.Script(compileModule(fs.readFileSync(path.join(publicDir, name), 'utf8')), { filename: name });
 }
 checkRatings();
 checkTabsAndGalleries();
@@ -605,5 +649,5 @@ checkEffects();
 checkSky();
 checkInitialization();
 checkPublication();
-Promise.all([checkPageTools(), checkChecklistOrdering(), checkChecklistOrdering(false)]).then(() => console.log('PASS: JS syntax, ratings, tabs/hash/keyboard, galleries, sky/effects, route navigation, publication dates, checklist ordering/cold start and startup order'))
+Promise.all([checkPageTools(), checkChecklistOrdering(), checkChecklistOrdering(false), checkAreaLoading()]).then(() => console.log('PASS: JS syntax, ratings, tabs/hash/keyboard, galleries, sky/effects, route navigation, publication dates, checklist ordering/cold start and independent area loading'))
   .catch(error => { console.error(error); throw error; });

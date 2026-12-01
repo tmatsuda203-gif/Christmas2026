@@ -31,7 +31,7 @@ class CheckFaceTests(unittest.TestCase):
                                      [drawing(child) for child in original])
 
     def test_checking_changes_position_without_loading_another_image(self):
-        css = (CHARACTERS.parents[1] / 'style.css').read_text(encoding='utf-8')
+        css = (CHARACTERS.parents[1] / 'updates.css').read_text(encoding='utf-8')
         normal = re.search(r'\.check-face\s*\{([^}]+)\}', css)[1]
         checked = re.search(r'\.check-item input:checked ~ \.check-face\s*\{([^}]+)\}', css)[1]
         self.assertIn('left center / 200% 100%', normal)

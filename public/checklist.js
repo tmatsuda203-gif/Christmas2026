@@ -1,12 +1,8 @@
-// Editable checklist shared through /api/checklist (Cloudflare KV, see worker.js).
-// The server list is authoritative. The last list is cached in the browser so the page shows it
-// at once, and ticks made while offline are kept and sent again once the server answers.
-// Editing (add, edit, delete) is only offered while the server is reachable.
-const checklistApi = '/api/checklist';
-const checklistCacheKey = 'christmas2026-checklist';
-const legacyChecksKey = 'christmas2026-checks';
+import { orderChecklistItems } from './checklist-model.js';
+import { createChecklistController } from './checklist-controller.js';
+import { CHECKLIST_MAX_TEXT } from './checklist-rules.js';
 
-function initializeChecklist(panel, list, refresh) {
+export function initializeChecklist(panel, list, refresh, { gateway, cache, areas }) {
   const status = panel.querySelector('[data-checks-status]');
   const editToggle = panel.querySelector('[data-checks-edit]');
   const addForm = panel.querySelector('[data-checks-add]');
@@ -20,14 +16,10 @@ function initializeChecklist(panel, list, refresh) {
 
   // The items written in index.html seed the server list on the very first visit.
   const seedItems = itemsFromMarkup();
-  let items = readChecklistCache() ?? seedItems;
+  let items = seedItems;
   let online = false;
   let editing = false;
   let editingId = null;
-  let localChanges = 0;
-  let latestPull = 0;
-  let savingChecks = false;
-  const pendingChecks = new Map();
   const rows = new Map();
   // Keep the server-independent markup visible while the first request is loading.
   [...list.children].forEach((node, index) => {
@@ -38,7 +30,7 @@ function initializeChecklist(panel, list, refresh) {
   });
 
   function itemsFromMarkup() {
-    const legacy = readJson(legacyChecksKey) ?? {};
+    const legacy = cache.readLegacy();
     return [...list.children].map(li => {
       const id = li.querySelector('input[type="checkbox"]').dataset.checkId;
       return {
@@ -52,7 +44,7 @@ function initializeChecklist(panel, list, refresh) {
   }
 
   function selectedArea() {
-    return document.querySelector('.area-tabs [role="tab"][aria-selected="true"]')?.getAttribute('aria-controls');
+    return areas.get();
   }
 
   function element(tag, className, text) {
@@ -77,7 +69,7 @@ function initializeChecklist(panel, list, refresh) {
   }
 
   function isChecked(item) {
-    return pendingChecks.has(item.id) ? pendingChecks.get(item.id) : item.checked;
+    return item.checked;
   }
 
   function renderItem(item) {
@@ -117,7 +109,7 @@ function initializeChecklist(panel, list, refresh) {
     remove.addEventListener('click', () => {
       const current = items.find(other => other.id === item.id);
       if (!current || !window.confirm(`「${current.text}」を削除しますか？`)) return;
-      send({ op: 'delete', id: item.id }, () => { items = items.filter(other => other.id !== item.id); });
+      controller.edit({ op: 'delete', id: item.id });
     });
     actions.append(edit, remove);
     return actions;
@@ -129,7 +121,7 @@ function initializeChecklist(panel, list, refresh) {
     text.type = 'text';
     text.name = 'text';
     text.value = item.text;
-    text.maxLength = 200;
+    text.maxLength = CHECKLIST_MAX_TEXT;
     text.required = true;
     text.autocomplete = 'off';
     text.setAttribute('aria-label', '確認事項の内容');
@@ -144,9 +136,7 @@ function initializeChecklist(panel, list, refresh) {
       const value = text.value.trim();
       if (!value) return;
       editingId = null;
-      send({ op: 'edit', id: item.id, text: value, area: area.value }, () => {
-        items = items.map(other => (other.id === item.id ? { ...other, text: value, area: area.value } : other));
-      });
+      controller.edit({ op: 'edit', id: item.id, text: value, area: area.value });
     });
     const actions = element('div', 'check-editor-actions');
     actions.append(area, cancel, button('保存', 'check-editor-save', 'submit'));
@@ -172,7 +162,7 @@ function initializeChecklist(panel, list, refresh) {
 
   function render() {
     // Keep shared items first without changing the server/cache order or the order within each group.
-    const orderedItems = [...items].sort((left, right) => Number(right.area === 'all') - Number(left.area === 'all'));
+    const orderedItems = orderChecklistItems(items);
     const ids = new Set(items.map(item => item.id));
     rows.forEach((row, id) => {
       if (ids.has(id)) return;
@@ -210,13 +200,6 @@ function initializeChecklist(panel, list, refresh) {
     filterByArea();
   }
 
-  // Reconcile by item ID, even when the first server copy differs from the markup/cache.
-  function applyItems(next) {
-    items = next;
-    cacheChecks();
-    if (!editingId) render();
-  }
-
   function setOnline(value, message) {
     online = value;
     editToggle.hidden = !value;
@@ -241,94 +224,12 @@ function initializeChecklist(panel, list, refresh) {
     render();
   }
 
-  async function request(body) {
-    const response = await fetch(checklistApi, body
-      ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }
-      : { cache: 'no-store' });
-    const data = await response.json().catch(() => ({}));
-    return { ok: response.ok, items: Array.isArray(data.items) ? data.items : null };
-  }
-
-  // Apply an edit at once, then save it. If it cannot be saved, go back to the previous list,
-  // or to the server's current list when the server refused it (e.g. the item was already deleted).
-  async function send(body, optimistic) {
-    const before = items;
-    localChanges += 1;
-    optimistic?.();
-    render();
-    let result;
-    try {
-      result = await request(body);
-    } catch {
-      items = before;
-      render();
-      setOnline(false);
-      return;
-    }
-    if (result.items) applyItems(result.items);
-    else if (!result.ok) {
-      items = before;
-      render();
-    }
-    setOnline(true, result.ok ? undefined : 'うまく保存できなかったよ。最新の内容を確認してもう一度試してね');
-  }
-
   function toggleCheck(id, box) {
     box.closest('.check-item').setAttribute('data-check-changed', '');
-    localChanges += 1;
-    pendingChecks.set(id, box.checked);
-    cacheChecks();
-    refresh();
-    saveChecks();
+    controller.check(id, box.checked);
   }
 
-  function cacheChecks() {
-    writeJson(checklistCacheKey, items.map(item => ({ ...item, checked: isChecked(item) })));
-  }
-
-  async function saveChecks() {
-    if (savingChecks || pendingChecks.size === 0) return;
-    savingChecks = true;
-    localChanges += 1;
-    try {
-      // One write at a time: an earlier response must never undo a later check.
-      while (pendingChecks.size > 0) {
-        const [id, checked] = pendingChecks.entries().next().value;
-        const result = await request({ op: 'check', id, checked });
-        localChanges += 1;
-        if (result.ok && pendingChecks.get(id) === checked) pendingChecks.delete(id);
-        if (result.items) applyItems(result.items);
-        if (!result.ok && !result.items) throw new Error('rejected');
-        setOnline(true);
-        if (!result.ok) break;
-      }
-    } catch {
-      setOnline(false);
-    } finally {
-      savingChecks = false;
-      cacheChecks();
-    }
-  }
-
-  async function pull() {
-    if (editingId || savingChecks) return;
-    const version = ++latestPull;
-    const changesAtStart = localChanges;
-    try {
-      let result = await request();
-      if (version !== latestPull || localChanges !== changesAtStart || savingChecks) return;
-      if (!result.ok) throw new Error('unavailable');
-      if (!result.items) result = await request({ op: 'seed', items: seedItems });
-      if (!result.items) throw new Error('unavailable');
-      // Skip a stale answer if something was changed while it was loading.
-      if (version !== latestPull || localChanges !== changesAtStart || savingChecks) return;
-      applyItems(result.items);
-      setOnline(true);
-      saveChecks();
-    } catch {
-      if (version === latestPull && localChanges === changesAtStart && !savingChecks) setOnline(false);
-    }
-  }
+  function pull() { if (!editingId) return controller.pull(); }
 
   editToggle.addEventListener('click', () => setEditing(!editing));
   addForm.addEventListener('submit', event => {
@@ -336,44 +237,26 @@ function initializeChecklist(panel, list, refresh) {
     const text = addText.value.trim();
     if (!text) return;
     addText.value = '';
-    send({ op: 'add', text, area: addArea.value });
+    controller.edit({ op: 'add', text, area: addArea.value });
   });
-  const tablist = document.querySelector('.area-tabs');
-  if (tablist) {
-    new MutationObserver(() => {
-      filterByArea();
-      if (editing) addArea.value = selectedArea() ?? 'all';
-    }).observe(tablist, { subtree: true, attributeFilter: ['aria-selected'] });
-  }
+  areas.subscribe(() => {
+    filterByArea();
+    if (editing) addArea.value = selectedArea() ?? 'all';
+  });
   addArea.replaceChildren(...areaSelect('all', '追加するエリア').options);
   // Pick up the other person's changes when the list is opened or the tab comes back.
   panel.addEventListener('toggle', () => { if (panel.open) pull(); });
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible') pull();
   });
+  window.addEventListener('online', pull);
+  const controller = createChecklistController({ seedItems, gateway, cache, onChange(state) {
+    items = state.items;
+    setOnline(state.online, state.message);
+    if (!editingId) render();
+  } });
+  items = controller.snapshot().items;
   render();
   pull();
-}
-
-function readChecklistCache() {
-  const value = readJson(checklistCacheKey);
-  const valid = Array.isArray(value) && value.every(item => item && typeof item.id === 'string'
-    && typeof item.text === 'string' && typeof item.area === 'string' && typeof item.character === 'string');
-  return valid ? value : null;
-}
-
-function readJson(key) {
-  try {
-    return JSON.parse(window.localStorage.getItem(key));
-  } catch {
-    return null;
-  }
-}
-
-function writeJson(key, value) {
-  try {
-    window.localStorage.setItem(key, JSON.stringify(value));
-  } catch {
-    // Private browsing may block storage: the list still works until reload.
-  }
+  return controller;
 }
