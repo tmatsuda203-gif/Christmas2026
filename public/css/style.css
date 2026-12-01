@@ -590,6 +590,15 @@ body:not(.sky-motion) .scene-night {
 .restaurant-pick { border-color: #b79357; box-shadow: 0 0 0 1px #b7935733; }
 .pick-label { display: inline-block; padding: .2rem .4rem; margin: .2rem 0 .1rem .25rem; border: 1px solid #b79357; border-radius: .2rem; color: var(--restaurant-detail); font: 600 .8rem/1.3 var(--sans); vertical-align: middle; }
 .course-caution { margin: .5rem 0 .2rem; color: var(--restaurant-detail); font-size: .8125rem; line-height: 1.7; }
+@media (max-width: 37.99rem) {
+  .restaurant { border-radius: 1rem; }
+  .restaurant-copy { padding: .875rem 1rem .25rem; }
+  .restaurant-meta { flex-wrap: wrap; gap: .5rem; font-size: .875rem; }
+  .restaurant-meta > span { flex: 1 1 9rem; }
+  .restaurant h4 { margin-top: .4rem; font-size: 1.1875rem; line-height: 1.5; }
+  .recommendation { margin-block: .625rem; font-size: .9375rem; line-height: 1.75; }
+  .award, .drink-meter, .course-caution { font-size: .875rem; line-height: 1.65; }
+}
 @media (min-width: 35rem) {
   .restaurants { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .gallery-thumbnails img { height: 3.45rem; }

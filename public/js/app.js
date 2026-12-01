@@ -20,7 +20,7 @@ const gateway = createChecklistGateway((...args) => fetch(...args));
 const cache = createChecklistCache(() => window.localStorage);
 initializeUpdates((panel, list, refresh) => initializeChecklist(panel, list, refresh, { gateway, cache, areas }));
 initializeKeyboardFocus();
-const storePhotos = initializeStorePhotos(createStorePhotoLoader((...args) => fetch(...args)));
+const storePhotos = initializeStorePhotos(createStorePhotoLoader((...args) => fetch(...args)), areas);
 const updateSky = initializeSky(activePanel);
 const galleries = new Map();
 let updatePageTools = () => {};

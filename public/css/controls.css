@@ -92,6 +92,10 @@ body:not(.sky-motion) .scene-night {
 }
 .restaurant .actions a { padding-inline: .5rem; }
 .cafe-card-body .actions { margin-top: .5rem; }
+@media (max-width: 37.99rem) {
+  .store-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .5rem; }
+  .store-actions > :is(a, .action-unavailable) { min-width: 0; min-height: 3rem; border-radius: .625rem; }
+}
 
 /* Tabs reserve the underline in every state so selection never changes geometry. */
 .area-tabs {
@@ -136,6 +140,11 @@ body:not(.sky-motion) .scene-night {
 @media (min-width: 38rem) {
   .area-tabs { grid-template-columns: repeat(5, minmax(0, 1fr)); }
   .area-tabs button { font-size: .9375rem; }
+}
+@media (max-width: 37.99rem) {
+  .area-tabs { gap: .5rem; margin-bottom: 1.15rem; border: 0; }
+  .area-tabs button { min-height: 3rem; padding: .625rem .25rem; border: 1px solid var(--control-border); border-radius: .75rem; background: var(--control-bg); }
+  .area-tabs button[aria-selected="true"] { border-color: var(--control-selected); background: var(--control-selected); color: var(--control-selected-ink); box-shadow: 0 3px 10px #542b391c; }
 }
 
 /* Expanders use a full-width hit area and the same plus/minus convention. */

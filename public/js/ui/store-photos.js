@@ -1,3 +1,5 @@
+import { createStorePhotoPreloader } from './store-photo-preloader.js';
+
 // Only local, curated metadata is fetched by visitors; external galleries are collected offline.
 export function createStorePhotoLoader(fetchPhotos) {
   let pending;
@@ -15,7 +17,7 @@ export function createStorePhotoLoader(fetchPhotos) {
   };
 }
 
-export function initializeStorePhotos(loadCollections = async () => ({})) {
+export function initializeStorePhotos(loadCollections = async () => ({}), areas) {
   const dialog = document.querySelector('.store-photo-viewer');
   if (!dialog || typeof dialog.showModal !== 'function') return () => {};
   const title = dialog.querySelector('.store-photo-title');
@@ -27,40 +29,75 @@ export function initializeStorePhotos(loadCollections = async () => ({})) {
   const close = dialog.querySelector('[data-photo-close]');
   const more = dialog.querySelector('[data-photo-more]');
   const bound = new WeakSet();
-  let photos = [], index = 0, opener, currentImage, scroll, savedStyles, touch, version = 0;
+  const preloader = createStorePhotoPreloader({
+    loadCollections,
+    createImage: () => document.createElement('img'),
+    schedule: (callback, delay) => window.setTimeout(callback, delay),
+    cancel: timer => window.clearTimeout(timer),
+    canPrefetch: () => {
+      const connection = window.navigator?.connection;
+      return !document.hidden && window.navigator?.onLine !== false && !connection?.saveData
+        && !['slow-2g', '2g', '3g'].includes(connection?.effectiveType);
+    }
+  });
+  const refreshPrefetch = () => preloader.selectArea(areas?.get());
+  areas?.subscribe(area => preloader.selectArea(area));
+  document.addEventListener('visibilitychange', refreshPrefetch);
+  window.navigator?.connection?.addEventListener('change', refreshPrefetch);
+  refreshPrefetch();
+  let photos = [], index = 0, opener, currentImage, displayedImage, displayedSource, scroll, savedStyles, touch, version = 0;
 
   function updatePosition() {
     position.textContent = `${index + 1} / ${photos.length}枚`;
     previous.hidden = next.hidden = photos.length < 2;
+    dialog.style.setProperty('--photo-progress', `${((index + 1) / photos.length) * 100}%`);
   }
 
   function showPhoto(value) {
     index = (value + photos.length) % photos.length;
     const original = photos[index];
-    const image = document.createElement('img');
-    currentImage?.remove();
+    const reused = preloader.take(original.src);
+    const image = reused || document.createElement('img');
+    if (currentImage !== displayedImage) currentImage?.remove();
     currentImage = image;
     image.alt = original.alt || '店舗の掲載写真';
     image.hidden = true;
     image.draggable = false;
+    image.fetchPriority = 'high';
+    image.decoding = 'async';
     status.hidden = false;
     status.textContent = '写真を読み込んでいます…';
     stage.setAttribute('aria-busy', 'true');
     updatePosition();
-    image.addEventListener('load', () => {
+    function reveal() {
       if (currentImage !== image) return;
+      if (displayedImage && displayedImage !== image) {
+        displayedImage.remove();
+        preloader.remember(displayedSource, displayedImage);
+      }
+      displayedImage = image;
+      displayedSource = original.src;
       image.hidden = false;
       status.hidden = true;
       stage.removeAttribute('aria-busy');
-    });
-    image.addEventListener('error', () => {
+    }
+    function fail() {
       if (currentImage !== image) return;
+      displayedImage?.remove();
+      displayedImage = null;
       status.textContent = '写真を読み込めませんでした。別の写真を選ぶか、下の外部サイトをご覧ください。';
       stage.removeAttribute('aria-busy');
-    });
-    stage.append(image);
-    // src is the local, published image, not the external link wrapped around it.
-    image.src = original.src;
+    }
+    stage.insertBefore(image, stage.querySelector('img') || status);
+    if (reused && image.complete && image.naturalWidth > 0) reveal();
+    else {
+      image.addEventListener('load', reveal, { once: true });
+      image.addEventListener('error', fail, { once: true });
+      // Reuse the very same prefetched image, even when the preview server disables HTTP caching.
+      if (!reused) image.src = original.src;
+      if (image.complete && image.naturalWidth > 0) reveal();
+    }
+    preloader.nearby(photos, index);
   }
 
   function open(card, images, trigger, selected) {
@@ -98,6 +135,7 @@ export function initializeStorePhotos(loadCollections = async () => ({})) {
       });
       // Do not replace the current photograph or move focus when the manifest arrives.
       updatePosition();
+      preloader.nearby(photos, index);
     }).catch(() => {
       if (dialog.open && version === openedVersion) position.textContent += '（追加写真を読み込めませんでした）';
     });
@@ -115,6 +153,9 @@ export function initializeStorePhotos(loadCollections = async () => ({})) {
     window.scrollTo({ left: scroll.x, top: scroll.y, behavior: 'instant' });
     opener?.focus({ preventScroll: true });
     currentImage?.remove();
+    if (displayedImage !== currentImage) displayedImage?.remove();
+    if (displayedImage) preloader.remember(displayedSource, displayedImage);
+    displayedImage = null;
     currentImage = null;
     savedStyles = null;
     photos = [];

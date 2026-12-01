@@ -24,3 +24,10 @@
 .cafe-facts > div { display: grid; grid-template-columns: 5.5em minmax(0, 1fr); gap: .65rem; padding-block: .3rem; }
 .cafe-facts dt { color: var(--berry); font-weight: 600; }
 .cafe-facts dd { min-width: 0; margin: 0; }
+@media (max-width: 37.99rem) {
+  .cafe-card { margin-top: .875rem; border-radius: 1rem; }
+  .cafe-card-header { padding: 1rem 1rem .75rem; }
+  .cafe-card-body { padding: .75rem 1rem 1rem; }
+  .cafe-card-header h3 { font-size: 1.1875rem; line-height: 1.55; }
+  .cafe-facts > div { grid-template-columns: 4.75em minmax(0, 1fr); gap: .5rem; padding-block: .4rem; }
+}

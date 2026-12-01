@@ -394,7 +394,7 @@ function checkInitialization() {
     createChecklistGateway: () => ({}), createChecklistCache: () => ({}),
     initializeUpdates() { calls.push('updates'); },
     initializeKeyboardFocus() { calls.push('focus'); },
-    initializeStorePhotos() { calls.push('store-photos'); return root => { assert.equal(root, panel); calls.push('enhance-photos'); }; },
+    initializeStorePhotos(_loader, areas) { assert.equal(areas.get(), 'first'); calls.push('store-photos'); return root => { assert.equal(root, panel); calls.push('enhance-photos'); }; },
     createStorePhotoLoader: () => () => Promise.resolve({}),
     loadAreaPanels(callback) { calls.push('load'); ready = callback; },
     initializePublicationNotes(root) { assert.equal(root, panel); calls.push('publication'); },
@@ -717,6 +717,12 @@ async function checkStorePhotos() {
   const loaded = stage.querySelector('img'); await loaded.emit('load');
   assert.equal(loaded.hidden, false); assert.equal(status.hidden, true);
   assert.equal(dialog.querySelector('.store-photo-position').textContent, '2 / 2枚');
+  assert.equal(loaded.fetchPriority, 'high', 'The visible photo has priority over background work');
+  await next.emit('click');
+  assert.equal(stage.contains(loaded), true, 'Keep the previous image visible until its replacement is ready');
+  const replacement = stage.querySelector('img'); await replacement.emit('load');
+  assert.equal(stage.contains(loaded), false);
+  await previous.emit('click'); await stage.querySelector('img').emit('load');
   await stage.emit('touchstart', { touches: [{ clientX: 200, clientY: 40 }] });
   await stage.emit('touchend', { touches: [], changedTouches: [{ clientX: 100, clientY: 44 }] });
   assert.equal(dialog.querySelector('.store-photo-position').textContent, '1 / 2枚', 'Horizontal swipes change photographs');
@@ -778,8 +784,91 @@ async function checkStorePhotos() {
   await assert.rejects(loader(), /503/);
   await Promise.all([loader(), loader()]);
   assert.equal(requests, 2, 'Failed metadata can retry; concurrent opens share the cached request');
+  const ordinaryCreate = document.createElement;
+  document.createElement = tag => {
+    const image = ordinaryCreate(tag);
+    if (tag === 'img') Object.defineProperty(image, 'src', {
+      get() { return this.cachedSource; },
+      set(value) { this.cachedSource = value; this.complete = true; this.naturalWidth = 640; }
+    });
+    return image;
+  };
+  // A fresh store avoids reusing any of this fixture's intentionally unfinished image requests.
+  const cachedCard = element('article', 'cafe-card');
+  const cachedPictures = element('div', 'cafe-photos'); cachedPictures.append(new Element('img', { src: 'media/cached.webp' }));
+  const cachedLink = new Element('a', { 'data-store-action': 'photos', href: 'https://external.test/cached/' });
+  cachedCard.append(cachedPictures, cachedLink); panel.append(cachedCard); enhance(panel);
+  collectionsProvider = async () => ({});
+  await cachedLink.emit('click');
+  const cachedImage = stage.querySelector('img');
+  assert.equal(cachedImage.hidden, false, 'An already complete image is shown without a loading flash');
+  await cachedImage.emit('load');
+  assert.equal(stage.contains(cachedImage), true, 'A later load event must not detach an already revealed image');
+  await close.emit('click');
   dialog.showModal = undefined;
   assert.equal(typeof env.context.initializeStorePhotos(), 'function', 'Unsupported browsers keep ordinary links');
+}
+
+async function checkStorePhotoPreloading() {
+  const env = environment();
+  env.load(['js/ui/store-photo-preloader.js']);
+  let allowed = true, requests = 0;
+  const images = [];
+  const collections = { other: { area: 'other', photos: [{ category: 'food', src: 'other.webp' }] } };
+  for (let i = 0; i < 13; i++) collections[`store-${i}`] = { area: 'selected', photos: [
+    { category: 'food', src: `food-${i}.webp` }, { category: 'interior', src: `interior-${i}.webp` },
+    { category: 'food', src: `second-food-${i}.webp` }
+  ] };
+  const make = loadCollections => env.context.createStorePhotoPreloader({
+    loadCollections,
+    createImage: () => { const image = element('img'); images.push(image); return image; },
+    schedule: env.window.setTimeout, cancel: env.window.clearTimeout,
+    canPrefetch: () => allowed
+  });
+  const settle = async () => { for (let i = 0; i < 10; i++) await Promise.resolve(); };
+  const preloader = make(async () => { requests++; return collections; });
+  preloader.selectArea('other'); preloader.selectArea('selected');
+  env.advance(599); await settle(); assert.equal(requests, 0, 'Wait for tab selection to settle before loading');
+  env.advance(1); await settle();
+  assert.equal(requests, 1); assert.equal(images.length, 2, 'Only two background downloads start together');
+  assert.equal(images[0].src, 'food-0.webp'); assert.equal(images[1].src, 'interior-0.webp');
+  assert.equal(images[0].fetchPriority, 'low', 'Background work must not compete with the selected photograph');
+  const inProgress = preloader.take('food-0.webp');
+  assert.equal(inProgress, images[0], 'Opening an in-flight prefetch reuses its existing image and request');
+  preloader.nearby([{ src: 'current.webp' }, { src: 'next.webp' }, { src: 'after-next.webp' }, { src: 'previous.webp' }], 0);
+  await images[0].emit('load'); assert.equal(images[2].src, 'next.webp', 'Adjacent photos jump ahead of queued area previews');
+  await images[1].emit('load'); assert.equal(images[3].src, 'previous.webp');
+  allowed = false;
+  await images[2].emit('load'); await images[3].emit('error');
+  assert.equal(images.length, 4, 'Turning prefetch off stops queued downloads');
+  preloader.selectArea('selected'); env.advance(600); await settle();
+  assert.equal(requests, 1, 'Slow/save-data/hidden policy must also skip metadata work');
+  allowed = true;
+  const cachedNext = preloader.take('next.webp');
+  assert.equal(cachedNext, images[2], 'Opening a completed prefetch uses the same decoded image');
+  preloader.remember('next.webp', cachedNext);
+  preloader.nearby([{ src: 'current.webp' }, { src: 'next.webp' }], 0);
+  assert.equal(images.length, 4, 'A successful prefetch is not downloaded twice');
+  preloader.nearby([{ src: 'current.webp' }, { src: 'previous.webp' }], 0);
+  assert.equal(images.length, 5, 'Failed photographs remain retryable');
+  preloader.pause(); await images[4].emit('load');
+
+  const start = images.length;
+  const bounded = make(async () => collections);
+  bounded.selectArea('selected'); env.advance(600); await settle();
+  for (let i = start; i < images.length; i++) await images[i].emit('load');
+  assert.equal(images.length - start, 24, 'An area can warm at most 24 preview photographs');
+  assert.ok(images.slice(start).every(image => !image.src.includes('second-food') && image.src !== 'other.webp'));
+
+  const beforeStale = images.length;
+  const responses = [];
+  const stale = make(() => new Promise(resolve => responses.push(resolve)));
+  stale.selectArea('other'); env.advance(600); await settle();
+  stale.selectArea('selected'); env.advance(600); await settle();
+  responses[0](collections); await settle();
+  assert.equal(images.length, beforeStale, 'Late metadata for an abandoned area must not start downloads');
+  responses[1](collections); await settle(); assert.equal(images.length, beforeStale + 2);
+  stale.pause();
 }
 
 for (const filename of moduleFiles(publicDir)) {
@@ -791,5 +880,5 @@ checkEffects();
 checkSky();
 checkInitialization();
 checkPublication();
-Promise.all([checkPageTools(), checkStorePhotos(), checkChecklistOrdering(), checkChecklistOrdering(false), checkAreaLoading()]).then(() => console.log('PASS: JS syntax, ratings, tabs/hash/keyboard, galleries, store photo viewer, sky/effects, route navigation, publication dates, checklist ordering/cold start and independent area loading'))
+Promise.all([checkPageTools(), checkStorePhotos(), checkStorePhotoPreloading(), checkChecklistOrdering(), checkChecklistOrdering(false), checkAreaLoading()]).then(() => console.log('PASS: JS syntax, ratings, tabs/hash/keyboard, galleries, store photo viewer/adaptive bounded preloading, sky/effects, route navigation, publication dates, checklist ordering/cold start and independent area loading'))
   .catch(error => { console.error(error); throw error; });
