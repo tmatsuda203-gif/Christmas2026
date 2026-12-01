@@ -19,7 +19,7 @@
 | 六本木の予定・リンク評価・お店・写真の出典 | `public/content/roppongi.html` |
 | 二子玉川の予定・リンク評価・お店・写真の出典 | `public/content/futakotamagawa.html` |
 | 神宮外苑・表参道の予定・リンク評価・お店・写真の出典 | `public/content/jingugaien.html` |
-| 丸の内の本文（検討中） | `public/content/marunouchi.html` |
+| 丸の内・日比谷の予定・リンク評価・お店・イベント写真の出典 | `public/content/marunouchi.html` |
 | 辰巳・台場の本文（検討中） | `public/content/tatsumi-odaiba.html` |
 | 色・文字・余白・レイアウト | `public/style.css` |
 | 全エリア共通のカフェカード・写真のレイアウト | `public/cafes.css` |
@@ -48,7 +48,7 @@ JavaScriptは通常の `defer` スクリプトとして読み込む。`app.js` �
 
 ## エリア本文の共通構造
 
-六本木・二子玉川・神宮外苑は、昼・夕方・夜を `.scene.scene-day`・`.scene.scene-sunset`・`.scene.scene-night` に分け、その内側を `.scene-inner` で囲む。新しいエリアもこの順序で作る。スケートの評価・写真操作は既存の `.skate-gallery`、ディナーは `.restaurants` と `.restaurant` を使う。
+六本木・二子玉川・神宮外苑・丸の内は、昼・夕方・夜を `.scene.scene-day`・`.scene.scene-sunset`・`.scene.scene-night` に分け、その内側を `.scene-inner` で囲む。新しいエリアもこの順序で作る。スケートの評価・写真操作は既存の `.skate-gallery`、ディナーは `.restaurants` と `.restaurant` を使う。
 
 **エリア追加・更新時は、この構造に揃えることを必須とする。** 基本形は `public/content/futakotamagawa.html` を参照し、カフェ・ディナーカードは六本木とも照合する。同じ機能には同じタグ・クラス・入れ子・要素順を使い、エリアごとの独自構造を作らない。作業者向けの指示はルートの `AGENTS.md` にも記載している。
 
@@ -64,6 +64,8 @@ JavaScriptは通常の `defer` スクリプトとして読み込む。`app.js` �
 | レストラン | `a.restaurant-photo` → `div.restaurant-copy`。本文は `div.restaurant-meta` → h4店名 → `p.recommendation` → `div.course-meta` → `nav.actions` | 店名の後の `p.award`、コースの後の `p.course-caution`、本命表示（おすすめの後の `div.drink-meter` は必須） |
 
 HTMLのインデントは2スペース。カフェ写真は `figure`・`a`・`img`、評価行は `div.skate-rating-row`・`dt`・`dd` をそれぞれ改行する。カフェの営業時間等の `div > dt + dd`、スケート写真の `figure > img`、ディナーカード内の短いメタ情報・操作リンクは、既存2エリアと同じ1行表記でよい。構造整理では本文・評価点・画像・リンク・既存IDを変更しない。
+
+お店やイベントの本文には金額・予算・割引率を載せない。料理やお酒の特徴、開催日・営業時間・予約条件を中心に紹介する。
 
 共通構造を変更する場合は、全エリア・このREADME・`scripts/check_site.py` を同時に見直す。チェックを通すために店舗別クラスや空の要素を足さず、情報の有無による任意要素だけを許容する。
 

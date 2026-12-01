@@ -197,7 +197,7 @@ class SiteValidationTests(unittest.TestCase):
             r'\3\2\1', s, count=1), 'Drink meter belongs between')
 
     def test_invalid_update_date(self):
-        self.rejects('index.html', lambda s: s.replace('data-site-updated datetime="2026-11-30"', 'data-site-updated datetime="2026-02-30"'),
+        self.rejects('index.html', lambda s: re.sub(r'data-site-updated datetime="\d{4}-\d{2}-\d{2}"', 'data-site-updated datetime="2026-02-30"', s),
                      'valid data-site-updated date')
 
 
