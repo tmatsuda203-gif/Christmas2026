@@ -62,6 +62,8 @@ pendingChecks: 未送信・未確定の {id, checked}
 
 地図の座標計算・配置・SVG文字列は `public/js/walk-map/walk-map-layout.js`、DOMから店舗を読む処理とSVGの取り付けは `public/js/walk-map/walk-map.js` に置く。最新情報・確認事項のスタイルは `public/css/updates.css`、全体の基礎スタイルは `public/css/style.css` に置く。写真・店舗カードの本文構造は従来のまま。
 
+確認事項の進捗値とtransitionは `.checks-progress` 自身だけに置き、`--checks-progress` は `inherits: false` で登録する。祖先のカードで進捗をアニメーションさせると、キャラを含む子孫にも各フレームの値が継承されるため。再取得・保存応答・高さ再計算で進捗値や行の表示状態が変わらない場合は、styleとhidden属性を書き直さない。跳ねる・揺れる演出と進捗アニメーションは維持する。継承を無効にした登録プロパティでスタイル再計算の範囲を狭められることは [MDNのプロパティ登録の説明](https://developer.mozilla.org/en-US/docs/Web/CSS/Guides/Properties_and_values_API/Registering_properties) を参照。
+
 ## サーバー
 
 ```text

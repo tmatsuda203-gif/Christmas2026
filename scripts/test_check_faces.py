@@ -40,6 +40,16 @@ class CheckFaceTests(unittest.TestCase):
             name = source.stem.removesuffix('-thinking')
             self.assertIn(f'--face-image: url("../media/characters/{name}.svg")', css)
 
+    def test_progress_animation_cannot_invalidate_neighbouring_characters(self):
+        css = (CHARACTERS.parents[1] / 'css/updates.css').read_text(encoding='utf-8')
+        registration = re.search(r'@property --checks-progress\s*\{([^}]+)\}', css)[1]
+        self.assertIn('inherits: false;', registration)
+        card = re.search(r'\.updates\.checks\s*\{([^}]+)\}', css)[1]
+        self.assertNotIn('transition:', card)
+        transitions = re.findall(r'([^{}]+)\{[^{}]*transition:\s*--checks-progress[^{}]*\}', css)
+        self.assertEqual([selector.strip() for selector in transitions], ['.checks-progress'])
+        self.assertRegex(css, r'@media \(prefers-reduced-motion: no-preference\)\s*\{\s*\.checks-progress')
+
 
 if __name__ == '__main__':
     unittest.main()

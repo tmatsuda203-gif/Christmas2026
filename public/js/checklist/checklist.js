@@ -151,12 +151,14 @@ export function initializeChecklist(panel, list, refresh, { gateway, cache, area
     const area = selectedArea();
     let shown = 0;
     [...list.children].forEach(li => {
-      li.hidden = Boolean(area) && li.dataset.checkArea !== 'all' && li.dataset.checkArea !== area;
+      const hidden = Boolean(area) && li.dataset.checkArea !== 'all' && li.dataset.checkArea !== area;
+      if (li.hidden !== hidden) li.hidden = hidden;
       if (!li.hidden) shown += 1;
     });
     empty.hidden = shown > 0;
     panel.hidden = shown === 0 && !online;
-    if (area && areaHeading) areaHeading.textContent = areaNames.get(area) ?? '';
+    const name = areaNames.get(area) ?? '';
+    if (area && areaHeading && areaHeading.textContent !== name) areaHeading.textContent = name;
     refresh();
   }
 

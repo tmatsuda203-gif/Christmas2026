@@ -16,7 +16,12 @@ class Element {
     this.hidden = 'hidden' in attrs;
     this.dataset = Object.fromEntries(Object.entries(attrs).filter(([key]) => key.startsWith('data-'))
       .map(([key, value]) => [key.slice(5).replace(/-([a-z])/g, (_, c) => c.toUpperCase()), value]));
-    this.style = { values: {}, setProperty(key, value) { this.values[key] = value; } };
+    this.style = {
+      values: {},
+      setProperty(key, value) { this.values[key] = value; },
+      getPropertyValue(key) { return String(this.values[key] ?? ''); },
+      removeProperty(key) { delete this.values[key]; }
+    };
     this.classList = {
       contains: value => this.className.split(' ').includes(value),
       add: value => { if (!this.classList.contains(value)) this.className = `${this.className} ${value}`.trim(); },
@@ -443,6 +448,48 @@ function checkPublication() {
   });
 }
 
+function checkUpdatesProgress() {
+  const env = environment();
+  const panel = element('details', 'updates checks');
+  panel.toggleAttribute = (key, on) => { if (on) panel.setAttribute(key, ''); else panel.removeAttribute(key); };
+  const ring = element('span', 'checks-progress');
+  const count = new Element('span', { 'data-updates-count': '' });
+  const viewport = element('div', 'updates-scroll');
+  const list = element('ul', 'checks-list');
+  const help = element('p', 'updates-help');
+  const boxes = [false, false, true].map(checked => {
+    const row = element('li');
+    const box = new Element('input', { type: 'checkbox' });
+    box.checked = checked;
+    row.append(box); list.append(row);
+    return box;
+  });
+  viewport.append(list); panel.append(ring, count, viewport, help); env.document.body.append(panel);
+  let refresh;
+  let ringUpdates = 0;
+  const setProgress = ring.style.setProperty.bind(ring.style);
+  ring.style.setProperty = (...args) => { ringUpdates++; setProgress(...args); };
+  env.load(['js/ui/updates.js']);
+  env.context.initializeUpdates((_panel, _list, resize) => { refresh = resize; });
+  assert.equal(ring.style.values['--checks-progress'], String(1 / 3));
+  assert.equal(panel.style.values['--checks-progress'], undefined, 'Progress is local to the ring, never the ancestor of all illustrations');
+  const initialUpdates = ringUpdates;
+  refresh(); refresh();
+  assert.equal(ringUpdates, initialUpdates, 'Unchanged sync and layout events do not restart progress painting');
+  boxes[0].checked = true; refresh();
+  assert.equal(ring.style.values['--checks-progress'], String(2 / 3));
+  assert.equal(count.textContent, '2/3 確認済み');
+  boxes[1].checked = true; refresh();
+  assert.equal(panel.hasAttribute('data-checks-complete'), true);
+  boxes[2].checked = false; refresh();
+  assert.equal(panel.hasAttribute('data-checks-complete'), false);
+  list.children[2].hidden = true; refresh();
+  assert.equal(ring.style.values['--checks-progress'], '1', 'Only the selected area contributes to progress');
+  list.children.forEach(row => { row.hidden = true; }); refresh();
+  assert.equal(ring.style.values['--checks-progress'], '0');
+  assert.equal(panel.hasAttribute('data-checks-complete'), false);
+}
+
 async function checkChecklistOrdering(useCache = true) {
   const env = environment();
   const item = (id, area, checked = false) => ({ id, area, checked, text: id, character: 'snowman' });
@@ -549,6 +596,14 @@ async function checkChecklistOrdering(useCache = true) {
   assert.deepEqual(ids(), ['shared-2', 'shared-1', 'local-2', 'other', 'local-1'], 'Server updates preserve order within each group');
   assert.deepEqual(JSON.parse(storage.get('christmas2026-checklist')).items.map(entry => entry.id), serverItems.map(entry => entry.id), 'Rendering does not sort the saved server copy');
   const rows = [...list.children];
+  let redundantVisibilityWrites = 0;
+  rows.forEach(row => {
+    let hidden = row.hidden;
+    Object.defineProperty(row, 'hidden', {
+      get: () => hidden,
+      set(value) { if (hidden === value) redundantVisibilityWrites++; hidden = value; }
+    });
+  });
   assert.equal(markupRows.get('shared-1').querySelector('.check-item').hasAttribute('data-check-changed'), false, 'Loading shared checks does not trigger the character animation');
   const checkedRow = rows[0];
   const checkBox = checkedRow.querySelector('input[type="checkbox"][data-check-id]');
@@ -562,6 +617,7 @@ async function checkChecklistOrdering(useCache = true) {
     rows.forEach((row, index) => assert.equal(list.children[index], row, 'Saving a tick preserves every row'));
     assert.equal(checkedRow.querySelector('.check-face'), face, 'Saving does not replace the character');
     assert.equal(checkBox.checked, checked, 'The save response preserves the selected expression');
+    assert.equal(redundantVisibilityWrites, 0, 'Checking and saving never rewrite neighbouring rows visibility');
   }
   const writesBefore = checkRequests.length;
   checkBox.checked = true; await checkBox.emit('change'); await settle();
@@ -880,5 +936,6 @@ checkEffects();
 checkSky();
 checkInitialization();
 checkPublication();
+checkUpdatesProgress();
 Promise.all([checkPageTools(), checkStorePhotos(), checkStorePhotoPreloading(), checkChecklistOrdering(), checkChecklistOrdering(false), checkAreaLoading()]).then(() => console.log('PASS: JS syntax, ratings, tabs/hash/keyboard, galleries, store photo viewer/adaptive bounded preloading, sky/effects, route navigation, publication dates, checklist ordering/cold start and independent area loading'))
   .catch(error => { console.error(error); throw error; });

@@ -7,6 +7,7 @@ function initializeUpdatePanel(updates, mountChecklist) {
   const viewport = updates.querySelector('.updates-scroll');
   const list = viewport.querySelector('ul');
   const count = updates.querySelector('[data-updates-count]');
+  const progress = updates.querySelector('.checks-progress');
   const help = updates.querySelector('.updates-help');
   const isChecklist = list.classList.contains('checks-list');
   const visibleCount = 3;
@@ -22,9 +23,15 @@ function initializeUpdatePanel(updates, mountChecklist) {
     const shown = visibleItems().map(item => item.querySelector('input[type="checkbox"]')).filter(Boolean);
     const done = shown.filter(box => box.checked).length;
     const complete = shown.length > 0 && done === shown.length;
-    count.textContent = complete ? 'すべて確認済み' : `${done}/${shown.length} 確認済み`;
-    updates.toggleAttribute('data-checks-complete', complete);
-    updates.style.setProperty('--checks-progress', shown.length ? done / shown.length : 0);
+    const text = complete ? 'すべて確認済み' : `${done}/${shown.length} 確認済み`;
+    if (count.textContent !== text) count.textContent = text;
+    if (updates.hasAttribute('data-checks-complete') !== complete) {
+      updates.toggleAttribute('data-checks-complete', complete);
+    }
+    const value = String(shown.length ? done / shown.length : 0);
+    if (progress && progress.style.getPropertyValue('--checks-progress') !== value) {
+      progress.style.setProperty('--checks-progress', value);
+    }
   }
 
   function resize() {
