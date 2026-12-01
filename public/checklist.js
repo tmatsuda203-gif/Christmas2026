@@ -25,7 +25,17 @@ function initializeChecklist(panel, list, refresh) {
   let editing = false;
   let editingId = null;
   let localChanges = 0;
+  let latestPull = 0;
+  let savingChecks = false;
   const pendingChecks = new Map();
+  const rows = new Map();
+  // Keep the server-independent markup visible while the first request is loading.
+  [...list.children].forEach((node, index) => {
+    const id = seedItems[index].id;
+    const box = node.querySelector('input[type="checkbox"]');
+    box.addEventListener('change', () => toggleCheck(id, box));
+    rows.set(id, { node, mode: 'normal' });
+  });
 
   function itemsFromMarkup() {
     const legacy = readJson(legacyChecksKey) ?? {};
@@ -82,7 +92,7 @@ function initializeChecklist(panel, list, refresh) {
     box.type = 'checkbox';
     box.dataset.checkId = item.id;
     box.checked = isChecked(item);
-    box.addEventListener('change', () => toggleCheck(item, box));
+    box.addEventListener('change', () => toggleCheck(item.id, box));
     const face = element('span', 'check-face');
     face.dataset.character = item.character;
     face.setAttribute('aria-hidden', 'true');
@@ -105,7 +115,8 @@ function initializeChecklist(panel, list, refresh) {
     remove.setAttribute('aria-label', `「${item.text}」を削除`);
     remove.title = '削除';
     remove.addEventListener('click', () => {
-      if (!window.confirm(`「${item.text}」を削除しますか？`)) return;
+      const current = items.find(other => other.id === item.id);
+      if (!current || !window.confirm(`「${current.text}」を削除しますか？`)) return;
       send({ op: 'delete', id: item.id }, () => { items = items.filter(other => other.id !== item.id); });
     });
     actions.append(edit, remove);
@@ -162,26 +173,48 @@ function initializeChecklist(panel, list, refresh) {
   function render() {
     // Keep shared items first without changing the server/cache order or the order within each group.
     const orderedItems = [...items].sort((left, right) => Number(right.area === 'all') - Number(left.area === 'all'));
-    list.replaceChildren(...orderedItems.map(renderItem));
+    const ids = new Set(items.map(item => item.id));
+    rows.forEach((row, id) => {
+      if (ids.has(id)) return;
+      row.node.remove();
+      rows.delete(id);
+    });
+    orderedItems.forEach((item, index) => {
+      const mode = item.id === editingId ? 'editor' : editing ? 'actions' : 'normal';
+      let row = rows.get(item.id);
+      if (!row || row.mode !== mode) {
+        row?.node.remove();
+        row = { node: renderItem(item), mode };
+        rows.set(item.id, row);
+      }
+      const li = row.node;
+      if (li.dataset.checkArea !== item.area) li.dataset.checkArea = item.area;
+      if (mode !== 'editor') {
+        const box = li.querySelector('input[type="checkbox"]');
+        if (box.checked !== isChecked(item)) box.checked = isChecked(item);
+        const text = li.querySelector('.check-text');
+        if (text.textContent !== item.text) text.textContent = item.text;
+        if (mode === 'actions') {
+          li.querySelector('.check-action-edit').setAttribute('aria-label', `「${item.text}」を編集`);
+          li.querySelector('.check-action-delete').setAttribute('aria-label', `「${item.text}」を削除`);
+        }
+        const area = li.querySelector('.updates-area');
+        const name = areaNames.get(item.area) ?? '';
+        if (area.textContent !== name) area.textContent = name;
+        const face = li.querySelector('.check-face');
+        if (face.dataset.character !== item.character) face.dataset.character = item.character;
+      }
+      // Unchanged rows stay attached, including their image, focus and checkbox state.
+      if (list.children[index] !== li) list.insertBefore(li, list.children[index] ?? null);
+    });
     filterByArea();
   }
 
-  // Replace the list with the server copy. When only ticks changed, update the boxes in place so a
-  // character's animation is not cut short by rebuilding the row.
+  // Reconcile by item ID, even when the first server copy differs from the markup/cache.
   function applyItems(next) {
-    const shape = entries => JSON.stringify(entries.map(({ checked, ...rest }) => rest));
-    const sameShape = shape(next) === shape(items);
     items = next;
-    writeJson(checklistCacheKey, items);
-    if (!sameShape || editingId) {
-      if (!editingId) render();
-      return;
-    }
-    list.querySelectorAll('input[type="checkbox"][data-check-id]').forEach(box => {
-      const item = items.find(other => other.id === box.dataset.checkId);
-      if (item) box.checked = isChecked(item);
-    });
-    refresh();
+    cacheChecks();
+    if (!editingId) render();
   }
 
   function setOnline(value, message) {
@@ -240,42 +273,60 @@ function initializeChecklist(panel, list, refresh) {
     setOnline(true, result.ok ? undefined : 'うまく保存できなかったよ。最新の内容を確認してもう一度試してね');
   }
 
-  function toggleCheck(item, box) {
+  function toggleCheck(id, box) {
     box.closest('.check-item').setAttribute('data-check-changed', '');
-    pendingChecks.set(item.id, box.checked);
+    localChanges += 1;
+    pendingChecks.set(id, box.checked);
+    cacheChecks();
     refresh();
-    saveCheck(item.id, box.checked);
+    saveChecks();
   }
 
-  async function saveCheck(id, checked) {
-    localChanges += 1;
-    try {
-      const result = await request({ op: 'check', id, checked });
-      if (result.ok && pendingChecks.get(id) === checked) pendingChecks.delete(id);
-      if (result.items) applyItems(result.items);
-      if (!result.ok && !result.items) throw new Error('rejected');
-      setOnline(true);
-    } catch {
-      setOnline(false);
-    }
+  function cacheChecks() {
     writeJson(checklistCacheKey, items.map(item => ({ ...item, checked: isChecked(item) })));
   }
 
+  async function saveChecks() {
+    if (savingChecks || pendingChecks.size === 0) return;
+    savingChecks = true;
+    localChanges += 1;
+    try {
+      // One write at a time: an earlier response must never undo a later check.
+      while (pendingChecks.size > 0) {
+        const [id, checked] = pendingChecks.entries().next().value;
+        const result = await request({ op: 'check', id, checked });
+        localChanges += 1;
+        if (result.ok && pendingChecks.get(id) === checked) pendingChecks.delete(id);
+        if (result.items) applyItems(result.items);
+        if (!result.ok && !result.items) throw new Error('rejected');
+        setOnline(true);
+        if (!result.ok) break;
+      }
+    } catch {
+      setOnline(false);
+    } finally {
+      savingChecks = false;
+      cacheChecks();
+    }
+  }
+
   async function pull() {
-    if (editingId) return;
+    if (editingId || savingChecks) return;
+    const version = ++latestPull;
     const changesAtStart = localChanges;
     try {
       let result = await request();
+      if (version !== latestPull || localChanges !== changesAtStart || savingChecks) return;
       if (!result.ok) throw new Error('unavailable');
       if (!result.items) result = await request({ op: 'seed', items: seedItems });
       if (!result.items) throw new Error('unavailable');
       // Skip a stale answer if something was changed while it was loading.
-      if (localChanges !== changesAtStart) return;
+      if (version !== latestPull || localChanges !== changesAtStart || savingChecks) return;
       applyItems(result.items);
       setOnline(true);
-      pendingChecks.forEach((checked, id) => saveCheck(id, checked));
+      saveChecks();
     } catch {
-      setOnline(false);
+      if (version === latestPull && localChanges === changesAtStart && !savingChecks) setOnline(false);
     }
   }
 

@@ -39,6 +39,15 @@ class Element {
   removeAttribute(key) { delete this.attrs[key]; }
   append(...nodes) { nodes.forEach(node => { node.parent = this; this.children.push(node); }); }
   replaceChildren(...nodes) { this.children = []; this.text = ''; this.append(...nodes); }
+  insertBefore(node, reference) {
+    if (node === reference) return node;
+    if (node.parent) node.remove();
+    const index = reference === null ? this.children.length : this.children.indexOf(reference);
+    assert.ok(index >= 0, 'insertBefore reference must belong to this element');
+    node.parent = this;
+    this.children.splice(index, 0, node);
+    return node;
+  }
   remove() { this.parent.children = this.parent.children.filter(child => child !== this); }
   addEventListener(type, listener) { (this.events[type] ||= []).push(listener); }
   emit(type, data = {}) { return Promise.all((this.events[type] || []).map(fn => fn({ preventDefault() {}, ...data }))); }
@@ -419,13 +428,13 @@ function checkPublication() {
   });
 }
 
-async function checkChecklistOrdering() {
+async function checkChecklistOrdering(useCache = true) {
   const env = environment();
   const item = (id, area, checked = false) => ({ id, area, checked, text: id, character: 'snowman' });
   const cached = [item('local-1', 'roppongi'), item('shared-1', 'all', true), item('other', 'marunouchi'),
     item('shared-2', 'all'), item('local-2', 'roppongi')];
   let serverItems = [...cached];
-  const storage = new Map([['christmas2026-checklist', JSON.stringify(cached)]]);
+  const storage = new Map(useCache ? [['christmas2026-checklist', JSON.stringify(cached)]] : []);
   env.window.localStorage = { getItem: key => storage.get(key) ?? null, setItem: (key, value) => storage.set(key, value) };
   let changedArea;
   env.context.MutationObserver = class { constructor(callback) { changedArea = callback; } observe() {} };
@@ -459,18 +468,36 @@ async function checkChecklistOrdering() {
   const form = add('form', 'data-checks-add');
   form.elements = { text: element('input'), area: element('select') };
   form.append(form.elements.text, form.elements.area);
-  const seed = new Element('li', { 'data-check-area': 'roppongi' });
-  seed.append(new Element('input', { type: 'checkbox', 'data-check-id': 'seed' }),
-    element('span', 'check-text', 'seed'), new Element('span', { class: 'check-face', 'data-character': 'snowman' }));
-  list.append(seed); panel.append(list); env.document.body.append(tabs, panel);
+  const markupRows = new Map();
+  cached.forEach(entry => {
+    const seed = new Element('li', { 'data-check-area': entry.area });
+    const label = element('label', 'check-item');
+    label.append(new Element('input', { type: 'checkbox', 'data-check-id': entry.id }),
+      element('span', 'updates-area', entry.area), element('span', 'check-text', entry.text),
+      new Element('span', { class: 'check-face', 'data-character': entry.character }));
+    seed.append(label); list.append(seed); markupRows.set(entry.id, seed);
+  });
+  panel.append(list); env.document.body.append(tabs, panel);
   let finishFirstPull;
   let finishCheck;
+  const laterPulls = [];
+  const checkRequests = [];
+  let failNextCheck = false;
   let firstPull = true;
-  const response = () => ({ ok: true, json: async () => ({ items: serverItems.map(entry => ({ ...entry })) }) });
+  const response = () => {
+    const snapshot = serverItems.map(entry => ({ ...entry }));
+    return { ok: true, json: async () => ({ items: snapshot }) };
+  };
   env.context.fetch = async (_url, options) => {
-    if (firstPull) { firstPull = false; return new Promise(resolve => { finishFirstPull = () => resolve(response()); }); }
+    if (firstPull) { firstPull = false; return new Promise(resolve => { finishFirstPull = (answer = response()) => resolve(answer); }); }
+    if (!options?.body) {
+      const snapshot = response();
+      return new Promise(resolve => { laterPulls.push(() => resolve(snapshot)); });
+    }
     const body = JSON.parse(options.body);
     if (body.op === 'check') {
+      checkRequests.push(body);
+      if (failNextCheck) { failNextCheck = false; throw new Error('offline'); }
       return new Promise(resolve => { finishCheck = () => {
         serverItems = serverItems.map(entry => entry.id === body.id ? { ...entry, checked: body.checked } : entry);
         resolve(response());
@@ -488,24 +515,73 @@ async function checkChecklistOrdering() {
   env.context.initializeChecklist(panel, list, () => {});
   assert.deepEqual(ids(), ['shared-1', 'shared-2', 'local-1', 'other', 'local-2'], 'Cached shared items are grouped first');
   assert.deepEqual(ids(true), ['shared-1', 'shared-2', 'local-1', 'local-2']);
-  assert.equal(list.children[0].children[0].children[0].checked, true, 'Sorting preserves check state');
+  assert.equal(list.children[0].children[0].children[0].checked, useCache, 'Sorting preserves check state');
+  list.children.forEach(row => assert.equal(row, markupRows.get(idOf(row)), 'Initialization keeps the existing illustrations even without a cache'));
   serverItems = [cached[4], cached[3], cached[2], cached[1], cached[0]];
-  finishFirstPull(); await settle();
+  const firstAnswer = response();
+  if (!useCache) {
+    const coldBox = markupRows.get('local-2').querySelector('input[type="checkbox"]');
+    coldBox.checked = true; await coldBox.emit('change');
+    finishCheck(); await settle();
+    finishFirstPull(firstAnswer); await settle();
+    assert.equal(coldBox.checked, true, 'A delayed initial read cannot undo a check made on a cold page');
+  } else {
+    finishFirstPull(); await settle();
+  }
+  list.children.forEach(row => assert.equal(row, markupRows.get(idOf(row)), 'The first server response reorders existing rows without replacing them'));
   assert.deepEqual(ids(), ['shared-2', 'shared-1', 'local-2', 'other', 'local-1'], 'Server updates preserve order within each group');
   assert.deepEqual(JSON.parse(storage.get('christmas2026-checklist')).map(entry => entry.id), serverItems.map(entry => entry.id), 'Rendering does not sort the saved server copy');
   const rows = [...list.children];
+  assert.equal(markupRows.get('shared-1').querySelector('.check-item').hasAttribute('data-check-changed'), false, 'Loading shared checks does not trigger the character animation');
   const checkedRow = rows[0];
   const checkBox = checkedRow.querySelector('input[type="checkbox"][data-check-id]');
   const face = checkedRow.querySelector('.check-face');
   for (const checked of [true, false]) {
     checkBox.checked = checked;
     await checkBox.emit('change');
+    assert.equal(checkBox.closest('.check-item').hasAttribute('data-check-changed'), true, 'Direct checks enable the character animation');
     assert.equal(checkBox.checked, checked, 'The chosen expression is shown while saving');
     finishCheck(); await settle();
     rows.forEach((row, index) => assert.equal(list.children[index], row, 'Saving a tick preserves every row'));
-    assert.equal(checkedRow.querySelector('.check-face'), face, 'Saving does not replace the animated character');
+    assert.equal(checkedRow.querySelector('.check-face'), face, 'Saving does not replace the character');
     assert.equal(checkBox.checked, checked, 'The save response preserves the selected expression');
   }
+  const writesBefore = checkRequests.length;
+  checkBox.checked = true; await checkBox.emit('change');
+  checkBox.checked = false; await checkBox.emit('change');
+  assert.equal(checkRequests.length, writesBefore + 1, 'Rapid clicks use one in-flight write');
+  panel.open = true; await panel.emit('toggle'); await settle();
+  assert.equal(laterPulls.length, 0, 'Opening the panel while saving does not start a stale read');
+  finishCheck(); await settle();
+  assert.equal(checkBox.checked, false, 'The first save response does not undo a newer click');
+  assert.equal(checkRequests.length, writesBefore + 2, 'The latest click is saved after the first response');
+  finishCheck(); await settle();
+  assert.equal(checkBox.checked, false);
+  await panel.emit('toggle'); await settle();
+  const staleRead = laterPulls.shift();
+  serverItems = serverItems.map(entry => entry.id === checkBox.dataset.checkId ? { ...entry, checked: true } : entry);
+  await panel.emit('toggle'); await settle();
+  laterPulls.shift()(); await settle();
+  assert.equal(checkBox.checked, true, 'A newer read reflects shared changes');
+  staleRead(); await settle();
+  assert.equal(checkBox.checked, true, 'An older read arriving last cannot restore the previous expression');
+  rows.forEach((row, index) => assert.equal(list.children[index], row, 'Reads and rapid clicks keep all illustrations attached'));
+  failNextCheck = true;
+  checkBox.checked = false; await checkBox.emit('change'); await settle();
+  assert.equal(checkBox.checked, false, 'A failed save keeps the chosen expression');
+  assert.equal(JSON.parse(storage.get('christmas2026-checklist')).find(entry => entry.id === checkBox.dataset.checkId).checked, false);
+  await panel.emit('toggle'); await settle();
+  laterPulls.shift()(); await settle();
+  assert.equal(checkBox.checked, false, 'Reconnecting keeps the pending choice over the server copy');
+  finishCheck(); await settle();
+  assert.equal(checkBox.checked, false, 'The pending choice is saved on reconnect');
+  serverItems = [item('remote-new', 'all'), ...serverItems.map(entry => entry.id === checkBox.dataset.checkId ? { ...entry, text: 'updated remotely' } : entry)];
+  await panel.emit('toggle'); await settle(); laterPulls.shift()(); await settle();
+  assert.equal(checkedRow.querySelector('.check-text').textContent, 'updated remotely');
+  assert.equal(checkedRow.querySelector('.check-face'), face, 'Adding or editing another item preserves existing illustrations');
+  serverItems = serverItems.filter(entry => entry.id !== 'remote-new');
+  await panel.emit('toggle'); await settle(); laterPulls.shift()(); await settle();
+  rows.forEach((row, index) => assert.equal(list.children[index], row, 'Removing a remote item preserves other rows'));
   await edit.emit('click');
   form.elements.text.value = 'new shared item'; form.elements.area.value = 'all';
   await form.emit('submit'); await settle();
@@ -529,5 +605,5 @@ checkEffects();
 checkSky();
 checkInitialization();
 checkPublication();
-Promise.all([checkPageTools(), checkChecklistOrdering()]).then(() => console.log('PASS: JS syntax, ratings, tabs/hash/keyboard, galleries, sky/effects, route navigation, publication dates, checklist ordering and startup order'))
+Promise.all([checkPageTools(), checkChecklistOrdering(), checkChecklistOrdering(false)]).then(() => console.log('PASS: JS syntax, ratings, tabs/hash/keyboard, galleries, sky/effects, route navigation, publication dates, checklist ordering/cold start and startup order'))
   .catch(error => { console.error(error); throw error; });
