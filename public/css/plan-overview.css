@@ -1,0 +1,241 @@
+/* Text that stays available to screen readers while the layout speaks visually. */
+.plan-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.plan-icon { display: inline-grid; place-items: center; flex: none; }
+.plan-icon svg { width: 100%; height: 100%; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+
+/* One day as a rail that moves from the day sky through sunset into night. */
+.plan-overview {
+  --control-focus: #8a4727;
+  --plan-icon: 2.6rem;
+  --plan-time: 1.25rem;
+  margin-bottom: 1.5rem;
+  padding: .9rem .25rem .8rem;
+  border: 1px solid #ffffffb3;
+  border-radius: 1.1rem;
+  background: #fffdf98c;
+  box-shadow: 0 6px 24px #542b3912;
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+  color: #542b39;
+}
+.plan-overview-stops {
+  display: grid;
+  grid-template-columns: repeat(var(--plan-count, 5), minmax(0, 1fr));
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+/* Each segment blends from its stop's phase into the next stop's phase. */
+.plan-overview-stops li { position: relative; }
+.plan-overview-stops li:has(> [data-phase="day"]) { --plan-from: #a9c7dc; --plan-to: #a9c7dc; }
+.plan-overview-stops li:has(> [data-phase="sunset"]) { --plan-from: #eeb39b; --plan-to: #eeb39b; }
+.plan-overview-stops li:has(> [data-phase="night"]) { --plan-from: #2c2849; --plan-to: #2c2849; }
+.plan-overview-stops li:has(+ li > [data-phase="sunset"]) { --plan-to: #eeb39b; }
+.plan-overview-stops li:has(+ li > [data-phase="night"]) { --plan-to: #2c2849; }
+.plan-overview-stops li:not(:last-child)::after {
+  content: "";
+  position: absolute;
+  z-index: 0;
+  top: calc(var(--plan-time) + .35rem + var(--plan-icon) / 2 - 1px);
+  left: 50%;
+  width: 100%;
+  height: 2px;
+  background: linear-gradient(90deg, var(--plan-from, #c8ae9a), var(--plan-to, #c8ae9a));
+}
+.plan-overview-stops a {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: .35rem;
+  padding: 0 .1rem .1rem;
+  border-radius: .75rem;
+  color: inherit;
+  text-decoration: none;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+.plan-overview-stops time {
+  height: var(--plan-time);
+  font-size: .8125rem;
+  font-weight: 650;
+  line-height: var(--plan-time);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: .01em;
+}
+.plan-overview-stops .plan-icon {
+  position: relative;
+  width: var(--plan-icon);
+  height: var(--plan-icon);
+  padding: .6rem;
+  border: 1.5px solid var(--plan-ring);
+  border-radius: 50%;
+  background: var(--plan-fill);
+  color: var(--plan-ink);
+  box-shadow: 0 0 0 4px #fffdf9cc;
+  transition: transform .2s ease, box-shadow .2s ease;
+}
+.plan-overview-stops [data-phase="day"] { --plan-fill: #eef5fa; --plan-ring: #a9c7dc; --plan-ink: #3c6684; }
+.plan-overview-stops [data-phase="sunset"] { --plan-fill: #fdebe0; --plan-ring: #eeb39b; --plan-ink: #9d4c35; }
+.plan-overview-stops [data-phase="night"] { --plan-fill: #24213f; --plan-ring: #24213f; --plan-ink: #ffda9a; }
+.plan-overview-label {
+  font-size: .75rem;
+  line-height: 1.4;
+  text-align: center;
+  white-space: nowrap;
+}
+.plan-overview-count {
+  position: absolute;
+  top: calc(var(--plan-time) + .1rem);
+  left: calc(50% + var(--plan-icon) / 2 - .7rem);
+  min-width: 1.15rem;
+  height: 1.15rem;
+  padding: 0 .25rem;
+  border: 2px solid #fffdf9;
+  border-radius: .6rem;
+  background: #b0453f;
+  color: #fff;
+  font-size: .625rem;
+  font-weight: 700;
+  line-height: .8rem;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.plan-overview-stops a:active .plan-icon { transform: scale(.94); }
+
+/* Dinner comparison: photos, marks and short facts instead of a text table. */
+.dinner-comparison { margin: 1rem 0 1.5rem; color: var(--ink); }
+.dinner-comparison > summary { gap: .75rem; padding-block: .55rem; }
+.dinner-comparison[open] > summary { margin-bottom: .75rem; }
+.comparison-faces { display: flex; flex: none; padding-inline-start: .45rem; }
+.comparison-faces img {
+  width: 2rem;
+  height: 2rem;
+  margin-inline-start: -.45rem;
+  border: 2px solid var(--control-bg);
+  border-radius: 50%;
+  object-fit: cover;
+}
+.comparison-summary-label { white-space: nowrap; }
+.comparison-list { display: grid; gap: .6rem; margin: 0; padding: 0; list-style: none; }
+.comparison-store {
+  display: grid;
+  gap: .5rem;
+  padding: .7rem;
+  border: 1px solid var(--line);
+  border-radius: .9rem;
+  background: var(--restaurant-bg);
+}
+.comparison-store.is-pick { border-color: #b79357; box-shadow: 0 0 0 1px #b7935740; }
+.comparison-link {
+  display: grid;
+  grid-template-columns: 3.5rem minmax(0, 1fr) auto;
+  align-items: center;
+  gap: .75rem;
+  color: inherit;
+  text-decoration: none;
+  border-radius: .6rem;
+}
+.comparison-thumb { width: 3.5rem; height: 3.5rem; overflow: hidden; border-radius: .6rem; background: #493936; }
+.comparison-thumb img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.comparison-name { display: flex; flex-wrap: wrap; align-items: center; gap: .15rem .4rem; min-width: 0; }
+.comparison-name strong {
+  font: 700 1rem/1.35 var(--serif);
+  overflow-wrap: anywhere;
+  text-decoration: underline;
+  text-decoration-color: transparent;
+  text-underline-offset: .2em;
+  transition: text-decoration-color .16s;
+}
+.comparison-pick {
+  padding: .05rem .35rem;
+  border-radius: .25rem;
+  background: #b79357;
+  color: #fff;
+  font-size: .6875rem;
+  font-weight: 700;
+  line-height: 1.5;
+}
+.comparison-place { flex-basis: 100%; color: var(--restaurant-detail); font-size: .78rem; line-height: 1.4; }
+.comparison-score {
+  align-self: start;
+  color: var(--berry);
+  font-size: .9375rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.comparison-score::before { content: "★"; margin-inline-end: .15rem; font-size: .8em; }
+.comparison-facts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .35rem 1rem;
+  padding-inline-start: 4.25rem;
+  color: var(--restaurant-detail);
+  font-size: .78rem;
+  line-height: 1.45;
+}
+.comparison-drink { display: inline-flex; gap: .14rem; color: var(--berry); }
+.comparison-drink svg { width: .66rem; height: .88rem; fill: currentColor; opacity: .22; }
+.comparison-drink svg.is-filled { opacity: 1; }
+.comparison-duration { display: inline-flex; align-items: center; gap: .3rem; min-width: 0; }
+.comparison-duration .plan-icon { width: .95rem; height: .95rem; }
+.comparison-missing { opacity: .6; }
+.comparison-course { padding-inline-start: 4.25rem; }
+.comparison-status {
+  display: inline-flex;
+  align-items: center;
+  gap: .35rem;
+  max-width: 100%;
+  padding: .25rem .5rem;
+  border-radius: .35rem;
+  background: var(--xmas-bg);
+  color: var(--xmas-ink);
+  font-size: .78rem;
+  font-weight: 650;
+  line-height: 1.45;
+}
+summary.comparison-status { list-style: none; cursor: pointer; touch-action: manipulation; }
+summary.comparison-status::-webkit-details-marker { display: none; }
+.comparison-status .plan-icon { width: 1rem; height: 1rem; opacity: .7; transition: opacity .16s; }
+.comparison-course[open] .comparison-status .plan-icon { opacity: 1; }
+.comparison-caution {
+  margin: .45rem 0 0;
+  padding: .1rem 0 .1rem .65rem;
+  border-inline-start: 2px solid var(--xmas-bg);
+  color: var(--restaurant-detail);
+  font-size: .8125rem;
+  line-height: 1.7;
+}
+
+.area-panel h2[tabindex="-1"],
+.restaurant[tabindex="-1"] { scroll-margin-top: 1rem; }
+
+@media (max-width: 23rem) {
+  .plan-overview { --plan-icon: 2.3rem; }
+  .plan-overview-stops .plan-icon { padding: .5rem; }
+  .plan-overview-label { font-size: .6875rem; }
+}
+@media (max-width: 37.99rem) {
+  .comparison-facts,
+  .comparison-course { padding-inline-start: 0; }
+}
+@media (hover: hover) and (pointer: fine) {
+  .plan-overview-stops a:hover .plan-icon { transform: translateY(-2px); box-shadow: 0 0 0 4px #fffdf9cc, 0 6px 14px #542b3926; }
+  .comparison-link:hover strong { text-decoration-color: currentColor; }
+  summary.comparison-status:hover .plan-icon { opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .plan-overview-stops .plan-icon,
+  .comparison-status .plan-icon,
+  .comparison-name strong { transition: none; }
+}

@@ -50,6 +50,16 @@ class SiteValidationTests(unittest.TestCase):
         finally:
             target.write_bytes(original)
 
+    def test_overview_requires_source_time(self):
+        self.rejects('content/futakotamagawa.html',
+                     lambda s: s.replace('datetime="2026-12-23T15:00:00+09:00"', '', 1),
+                     'Plan overview requires a time with datetime beside its heading')
+
+    def test_comparison_requires_course_status(self):
+        self.rejects('content/futakotamagawa.html',
+                     lambda s: s.replace('class="xmas-status"', 'class="missing-course-status"', 1),
+                     'Dinner comparison requires the existing course/booking status')
+
     def test_current_site_passes(self):
         status, output = self.run_check()
         self.assertEqual(status, 0, output)

@@ -388,6 +388,80 @@ async function checkPageTools() {
 
 }
 
+function checkPlanOverview() {
+  const env = environment();
+  env.load(['js/ui/plan-overview.js']);
+  const panel = new Element('section', { id: 'test-area', class: 'area-panel' });
+  const day = element('div', 'scene-day');
+  const inner = element('div', 'scene-inner');
+  day.append(inner); panel.append(day); env.document.body.append(panel);
+  function stop(container, cls, id, label, timeText, datetime) {
+    const wrapper = element('section', cls);
+    const header = element('header');
+    header.append(new Element('time', { datetime }, timeText), new Element('h2', { id }, label));
+    wrapper.append(header); container.append(wrapper);
+    return wrapper;
+  }
+  const stamp = hour => `2026-12-23T${hour}:00+09:00`;
+  stop(inner, 'meeting', 'test-area-meeting', '集合場所', '15:00', stamp('15:00'));
+  stop(inner, 'skate-gallery', 'test-area-skate', 'アイススケート', '15:15', stamp('15:15'));
+  stop(inner, 'transfer', 'test-area-transfer', '表参道へ', '16:15', stamp('16:15'));
+  const sunset = element('div', 'scene-sunset'); const night = element('div', 'scene-night');
+  panel.append(sunset, night);
+  stop(sunset, 'cafe-section', 'test-area-cafe', 'カフェとスイーツ', '16:45', stamp('16:45'));
+  const lights = stop(sunset, 'lights', 'test-area-lights', '並木道', '17:30', stamp('17:30'));
+  lights.setAttribute('data-stage', 'lights');
+  const dinner = element('section', 'dinner-stop');
+  const dinnerHeader = element('header', 'dinner-header');
+  dinnerHeader.append(new Element('time', { datetime: stamp('18:00') }, '18:00'), new Element('h2', { id: 'test-area-dinner' }, 'ディナー候補'));
+  dinner.append(dinnerHeader); night.append(dinner);
+  const group = element('section', 'restaurant-group'); dinner.append(group);
+  function card(id, parent, duration, caution) {
+    const store = new Element('article', { id, class: 'restaurant' });
+    const meta = element('div', 'restaurant-meta'); meta.append(element('span', '', 'フレンチ · 4F'));
+    const name = element('h4', '', '店名'); name.append(element('span', 'pick-label', '本命'));
+    const actions = new Element('nav', { class: 'store-actions', 'aria-label': '店名' });
+    store.append(meta, name, element('span', 'xmas-status', '12/23は通常コース候補'));
+    if (caution) store.append(element('p', 'course-caution', caution));
+    store.append(actions);
+    if (duration) store.append(element('span', 'duration', duration));
+    parent.append(store); return store;
+  }
+  const first = card('test-area-store-1', group, '2時間半', '席のみ予約は不可。適用は要確認');
+  const second = card('test-area-store-2', dinner);
+  const extra = element('details', 'extra'); panel.append(extra);
+  stop(extra, '', 'test-area-extra', '食後の任意の寄り道', '20:15', stamp('20:15'));
+  env.context.initializePlanOverview(panel);
+  const overview = inner.children[0];
+  assert.ok(overview.classList.contains('plan-overview'));
+  const links = overview.querySelectorAll('a');
+  assert.deepEqual(links.map(link => link.getAttribute('href')), ['meeting', 'skate', 'transfer', 'cafe', 'lights', 'dinner'].map(id => `#test-area-${id}`));
+  assert.equal(links[2].textContent, '16:15表参道へ', 'Keep optional transfers in source order');
+  assert.equal(links[5].textContent, '18:00ディナー候補2店', 'Show candidates as candidates with their count');
+  assert.deepEqual(links.map(link => link.getAttribute('data-phase')), ['day', 'day', 'day', 'sunset', 'sunset', 'night'], 'Color each stop by its scene');
+  links.forEach(link => assert.ok(env.document.getElementById(link.getAttribute('href').slice(1)), 'Every overview destination exists'));
+  const comparison = dinner.children[1];
+  assert.ok(comparison.classList.contains('dinner-comparison'));
+  assert.equal(comparison.hasAttribute('open'), false, 'Comparison does not expand the page until requested');
+  const entries = comparison.querySelectorAll('.comparison-store');
+  assert.equal(entries.length, 2, 'Compare all restaurant groups together');
+  assert.equal(entries[0].querySelector('a').getAttribute('href'), '#test-area-store-1');
+  assert.ok(entries[0].textContent.includes('2時間半'));
+  assert.ok(entries[0].textContent.includes('席のみ予約は不可。適用は要確認'), 'Keep all booking cautions without inventing availability');
+  assert.ok(entries[1].textContent.includes('本文に記載なし'), 'Missing duration must not be inferred');
+  assert.equal(comparison.querySelector('.comparison-list').getAttribute('aria-labelledby'), comparison.querySelector('summary').id, 'Name the store list by its toggle');
+  assert.ok(entries[0].querySelector('details.comparison-course'), 'Long booking cautions open from the course status');
+  assert.equal(entries[1].querySelector('details.comparison-course'), null, 'Do not add an empty caution toggle');
+  assert.equal(first.querySelector('h4').textContent, '店名本命', 'Existing card content remains intact');
+  assert.equal(second.getAttribute('tabindex'), '-1');
+  env.context.initializePlanOverview(panel);
+  assert.equal(panel.querySelectorAll('.plan-overview').length, 1, 'Repeated initialization is idempotent');
+  assert.equal(panel.querySelectorAll('.dinner-comparison').length, 1);
+  const empty = element('section', 'area-empty');
+  env.context.initializePlanOverview(empty);
+  assert.equal(empty.childElementCount, 0, 'Do not fill a planned area with empty UI');
+}
+
 function checkInitialization() {
   const calls = [];
   let ready, onTabChange, onLayoutChange;
@@ -402,6 +476,7 @@ function checkInitialization() {
     initializeStorePhotos(_loader, areas) { assert.equal(areas.get(), 'first'); calls.push('store-photos'); return root => { assert.equal(root, panel); calls.push('enhance-photos'); }; },
     createStorePhotoLoader: () => () => Promise.resolve({}),
     loadAreaPanels(callback) { calls.push('load'); ready = callback; },
+    initializePlanOverview(root) { assert.equal(root, panel); calls.push('overview'); },
     initializePublicationNotes(root) { assert.equal(root, panel); calls.push('publication'); },
     initializeRatings(root) { assert.equal(root, panel); calls.push('ratings'); },
     initializeWalkMaps(root) { assert.equal(root, panel); calls.push('maps'); },
@@ -413,7 +488,7 @@ function checkInitialization() {
   new vm.Script(withoutImports(fs.readFileSync(path.join(publicDir, 'js/app.js'), 'utf8'))).runInNewContext(context);
   assert.deepEqual(calls, ['updates', 'focus', 'store-photos', 'sky', 'tabs', 'tools', 'load'], 'Navigation is ready before any area content returns');
   ready(panel, true);
-  assert.deepEqual(calls.slice(7), ['publication', 'enhance-photos', 'ratings', 'maps', 'galleries', 'hash', 'refresh-sky', 'refresh-tools']);
+  assert.deepEqual(calls.slice(7), ['overview', 'publication', 'enhance-photos', 'ratings', 'maps', 'galleries', 'hash', 'refresh-sky', 'refresh-tools']);
   onTabChange('first');
   assert.deepEqual(calls.slice(-3), ['refresh-sky', 'refresh-galleries', 'refresh-tools']);
   onLayoutChange();
@@ -937,5 +1012,6 @@ checkSky();
 checkInitialization();
 checkPublication();
 checkUpdatesProgress();
-Promise.all([checkPageTools(), checkStorePhotos(), checkStorePhotoPreloading(), checkChecklistOrdering(), checkChecklistOrdering(false), checkAreaLoading()]).then(() => console.log('PASS: JS syntax, ratings, tabs/hash/keyboard, galleries, store photo viewer/adaptive bounded preloading, sky/effects, route navigation, publication dates, checklist ordering/cold start and independent area loading'))
+checkPlanOverview();
+Promise.all([checkPageTools(), checkStorePhotos(), checkStorePhotoPreloading(), checkChecklistOrdering(), checkChecklistOrdering(false), checkAreaLoading()]).then(() => console.log('PASS: JS syntax, plan overview/dinner comparison, ratings, tabs/hash/keyboard, galleries, store photo viewer/adaptive bounded preloading, sky/effects, route navigation, publication dates, checklist ordering/cold start and independent area loading'))
   .catch(error => { console.error(error); throw error; });

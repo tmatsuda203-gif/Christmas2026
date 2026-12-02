@@ -64,6 +64,8 @@ pendingChecks: 未送信・未確定の {id, checked}
 
 確認事項の進捗値とtransitionは `.checks-progress` 自身だけに置き、`--checks-progress` は `inherits: false` で登録する。祖先のカードで進捗をアニメーションさせると、キャラを含む子孫にも各フレームの値が継承されるため。再取得・保存応答・高さ再計算で進捗値や行の表示状態が変わらない場合は、styleとhidden属性を書き直さない。跳ねる・揺れる演出と進捗アニメーションは維持する。継承を無効にした登録プロパティでスタイル再計算の範囲を狭められることは [MDNのプロパティ登録の説明](https://developer.mozilla.org/en-US/docs/Web/CSS/Guides/Properties_and_values_API/Registering_properties) を参照。
 
+予定一覧とディナー比較は `public/js/ui/plan-overview.js` が各エリアの本文取得後に生成する。時刻・店舗の条件は既存DOMから読み、別のデータや店舗別処理を増やさない。`public/js/app.js` でハッシュ位置の復元・背景再計算より先に接続し、比較欄を開くときも背景を再計算する。スタイルは `public/css/plan-overview.css` にまとめる。
+
 ## サーバー
 
 ```text

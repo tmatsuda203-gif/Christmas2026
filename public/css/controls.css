@@ -148,7 +148,7 @@ body:not(.sky-motion) .scene-night {
 }
 
 /* Expanders use a full-width hit area and the same plus/minus convention. */
-:is(.extra, .credits, .skate-rating-notes, .skate-layout, .gallery-layout) > summary {
+:is(.extra, .credits, .skate-rating-notes, .skate-layout, .gallery-layout, .dinner-comparison) > summary {
   display: flex;
   align-items: center;
   gap: .65rem;
@@ -165,16 +165,16 @@ body:not(.sky-motion) .scene-night {
   touch-action: manipulation;
   transition: background-color .16s, border-color .16s;
 }
-:is(.extra, .credits, .skate-rating-notes, .skate-layout, .gallery-layout) > summary::-webkit-details-marker { display: none; }
-:is(.credits, .skate-rating-notes) > summary::after {
+:is(.extra, .credits, .skate-rating-notes, .skate-layout, .gallery-layout, .dinner-comparison) > summary::-webkit-details-marker { display: none; }
+:is(.credits, .skate-rating-notes, .dinner-comparison) > summary::after {
   content: "+";
   flex: 0 0 1rem;
   margin-left: auto;
   text-align: center;
   font: 400 1.25rem/1 var(--sans);
 }
-:is(.credits, .skate-rating-notes)[open] > summary::after { content: "−"; }
-:is(.extra, .credits, .skate-rating-notes)[open] > summary { background: var(--control-hover); }
+:is(.credits, .skate-rating-notes, .dinner-comparison)[open] > summary::after { content: "−"; }
+:is(.extra, .credits, .skate-rating-notes, .dinner-comparison)[open] > summary { background: var(--control-hover); }
 .extra > summary { margin-block: .35rem; font-size: 1rem; }
 .extra .twinkle { color: inherit; }
 .toggle { flex-shrink: 0; }
@@ -213,7 +213,7 @@ body:not(.sky-motion) .scene-night {
   :is(.actions, .dinner-jumps) a:hover,
   .content-error button:hover,
   .score:hover,
-  :is(.extra, .credits, .skate-rating-notes, .skate-layout, .gallery-layout) > summary:hover,
+  :is(.extra, .credits, .skate-rating-notes, .skate-layout, .gallery-layout, .dinner-comparison) > summary:hover,
   .gallery-thumbnails button:hover {
     background: var(--control-hover);
     box-shadow: inset 0 0 0 1px var(--control-border);
@@ -226,7 +226,7 @@ body:not(.sky-motion) .scene-night {
 .content-error button:active,
 .score:active,
 .area-tabs button:not([aria-selected="true"]):active,
-:is(.extra, .credits, .skate-rating-notes, .skate-layout, .gallery-layout) > summary:active,
+:is(.extra, .credits, .skate-rating-notes, .skate-layout, .gallery-layout, .dinner-comparison) > summary:active,
 .gallery-thumbnails button:active { background: var(--control-active); }
 :is(.credits, .skate-rating-sources) a { text-underline-offset: .25em; }
 

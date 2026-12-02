@@ -6,6 +6,7 @@ import { initializeKeyboardFocus } from './ui/accessibility.js';
 import { loadAreaPanels } from './areas/area-content.js';
 import { initializePublicationNotes } from './ui/publication.js';
 import { initializeRatings } from './ui/ratings.js';
+import { initializePlanOverview } from './ui/plan-overview.js';
 import { initializeWalkMaps } from './walk-map/walk-map.js';
 import { initializeSky } from './effects/sky.js';
 import { initializeGalleries } from './ui/galleries.js';
@@ -35,12 +36,14 @@ updatePageTools = initializePageTools(selectArea, activePanel);
 // One slow or failed area does not delay the tabs, tools, or another area's content.
 void loadAreaPanels((panel, loaded) => {
   if (loaded) {
+    initializePlanOverview(panel);
     initializePublicationNotes(panel);
     storePhotos(panel);
     initializeRatings(panel);
     initializeWalkMaps(panel);
     galleries.set(panel.id, initializeGalleries(updateSky, panel));
     panel.querySelectorAll('.walk-map-disclosure').forEach(disclosure => disclosure.addEventListener('toggle', updateSky));
+    panel.querySelectorAll('.dinner-comparison').forEach(disclosure => disclosure.addEventListener('toggle', updateSky));
     selectArea?.syncHash(panel);
   }
   updateSky();

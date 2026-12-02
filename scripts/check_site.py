@@ -82,7 +82,37 @@ def expect_children(node, expected, report, message):
     return valid
 
 
+def check_plan_overview_sources(panel, report):
+    # The shared overview is generated from these existing sources in every planned area.
+    sections = ('meeting', 'skate-gallery', 'cafe-section', 'dinner-header')
+    stops = [panel.find(name) for name in sections]
+    stops += [n for n in panel.walk() if n.attrs.get('data-stage') == 'lights']
+    stops += [n for n in panel.walk() if matches(n, 'header', 'stop-header')]
+    optional_nodes = {child for n in panel.walk() if matches(n, 'details', 'extra') for child in n.walk()}
+    for stop in filter(None, stops):
+        if stop in optional_nodes:
+            continue
+        heading = next((n for n in stop.walk() if n.tag == 'h2'), None)
+        if heading is None or not heading.attrs.get('id'):
+            report(stop, 'Plan overview requires an existing h2 ID for every timed stop')
+            continue
+        parent = next(n for n in (stop, *stop.walk()) if heading in n.children)
+        time = next((n for n in parent.walk() if n.tag == 'time'), None)
+        if time is None or not re.fullmatch(r'\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\+09:00', time.attrs.get('datetime', '')) or not time.has_text:
+            report(heading, 'Plan overview requires a time with datetime beside its heading')
+    for card in (n for n in panel.walk() if matches(n, 'article', 'restaurant')):
+        meta = card.find('restaurant-meta')
+        if (not card.attrs.get('id') or not any(n.tag == 'h4' and n.has_text for n in card.walk())
+                or meta is None or not meta.children or meta.children[0].tag != 'span'
+                or not meta.children[0].has_text):
+            report(card, 'Dinner comparison requires a store ID, name and cuisine/location')
+        status = card.find('xmas-status')
+        if status is None or not status.has_text:
+            report(card, 'Dinner comparison requires the existing course/booking status')
+
+
 def check_area_structure(panel, report):
+    check_plan_overview_sources(panel, report)
     scenes = (('div', 'scene-day'), ('div', 'scene-sunset'), ('div', 'scene-night'))
     if not expect_children(panel, scenes, report, 'Area requires day, sunset and night scenes in this order'):
         return
