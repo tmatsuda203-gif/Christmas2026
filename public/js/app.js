@@ -56,7 +56,7 @@ void loadAreaPanels((panel, loaded) => {
     galleries.set(panel.id, initializeGalleries(updateSky, panel));
     panel.querySelectorAll('.walk-map-disclosure').forEach(disclosure => disclosure.addEventListener('toggle', updateSky));
     panel.querySelectorAll('.dinner-comparison').forEach(disclosure => disclosure.addEventListener('toggle', updateSky));
-    panel.querySelectorAll('.plan-edit-toggle').forEach(toggle => toggle.addEventListener('click', updateSky));
+    panel.querySelectorAll('[data-plan-edit]').forEach(control => control.addEventListener('click', updateSky));
     selectArea?.syncHash(panel);
   }
   updateSky();

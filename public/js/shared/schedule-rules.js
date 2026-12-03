@@ -2,7 +2,7 @@ import { CHECKLIST_AREAS } from './checklist-rules.js';
 
 // Shared by the browser editor and the /api/schedule server. No DOM, network or storage.
 export const SCHEDULE_AREAS = CHECKLIST_AREAS.filter(area => area !== 'all');
-export const SCHEDULE_ICONS = ['meeting', 'skate', 'transfer', 'cafe', 'lights', 'dinner', 'clock', 'info'];
+export const SCHEDULE_ICONS = ['meeting', 'walk', 'train', 'car', 'skate', 'cafe', 'lights', 'dinner', 'clock', 'info'];
 export const SCHEDULE_MAX_STOPS = 10;
 export const SCHEDULE_MAX_LABEL = 12;
 

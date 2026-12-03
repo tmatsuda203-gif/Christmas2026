@@ -439,6 +439,7 @@ function checkPlanOverview() {
   const links = overview.querySelectorAll('a');
   assert.deepEqual(links.map(link => link.getAttribute('href')), ['meeting', 'skate', 'transfer', 'cafe', 'lights', 'dinner'].map(id => `#test-area-${id}`));
   assert.equal(links[2].textContent, '16:15表参道へ', 'Keep optional transfers in source order');
+  assert.ok(links[2].querySelector('.plan-icon-walk'), 'A transfer without a named vehicle is shown as walking');
   assert.equal(links[5].textContent, '18:00ディナー候補2店', 'Show candidates as candidates with their count');
   assert.deepEqual(links.map(link => link.getAttribute('data-phase')), ['day', 'day', 'day', 'sunset', 'sunset', 'night'], 'Color each stop by its scene');
   links.forEach(link => assert.ok(env.document.getElementById(link.getAttribute('href').slice(1)), 'Every overview destination exists'));
@@ -509,9 +510,12 @@ async function checkScheduleEditing() {
   env.context.initializePlanOverview(panel, schedule);
   const overview = scenes[0].children[0];
   const labels = () => overview.querySelectorAll('.plan-overview-stop').map(entry => entry.querySelector('.plan-overview-label').textContent);
-  const toggle = overview.querySelector('.plan-edit-toggle');
+  const open = overview.querySelector('.plan-edit-open');
+  const done = overview.querySelector('.plan-edit-done');
+  const editor = overview.querySelector('.plan-editor');
+  const field = (form, name) => form.querySelector(`[name="${name}"]`);
   assert.deepEqual(labels(), ['集合', 'スケート', 'カフェ', 'ディナー候補'], 'The page markup shows until the shared schedule arrives');
-  assert.equal(toggle.hidden, true, 'Editing waits for the server');
+  assert.equal(open.hidden, true, 'Editing waits for the server');
   await schedule.pull(); await settle();
   assert.deepEqual(labels(), ['集合', 'スケート', 'お茶', 'ディナー候補'], 'The shared schedule replaces the markup');
   assert.equal(requests.length, 0, 'An existing shared schedule is not reseeded');
@@ -522,51 +526,72 @@ async function checkScheduleEditing() {
   assert.equal(times['roppongi-skate'].textContent, '15:45', 'Edited times are shown in the body');
   assert.equal(times['roppongi-skate'].getAttribute('datetime'), '2026-12-23T15:45:00+09:00');
   assert.equal(times['roppongi-cafe'].textContent, '16:30', 'A removed stop leaves its body time as written');
-  assert.equal(toggle.hidden, false);
+  assert.equal(open.hidden, false);
+  assert.equal(open.getAttribute('aria-label'), '予定を編集', 'The icon-only pencil has a spoken name');
 
-  await toggle.emit('click');
-  const editor = overview.querySelector('.plan-editor');
+  await open.emit('click');
   assert.equal(editor.hidden, false);
-  assert.equal(toggle.getAttribute('aria-pressed'), 'true');
+  assert.equal(open.hidden, true, 'The pencil gives way to 完了 while editing');
+  assert.equal(open.getAttribute('aria-expanded'), 'true');
+  assert.equal(env.document.activeElement, done, 'Focus moves to 完了 when the pencil disappears');
   let rows = overview.querySelectorAll('.plan-editor-row');
   assert.equal(rows.length, 4);
-  const [time, label, select] = rows[2].children;
-  time.value = '17:10'; label.value = ' お茶する '; select.value = 'clock';
+  assert.equal(rows.some(row => row.querySelector('.plan-editor-save')), false, 'Rows save themselves without a save button');
+  assert.ok(rows[0].querySelector('.plan-editor-icon .plan-icon-meeting'), 'The chip shows the chosen icon');
+
+  field(rows[2], 'time').value = '17:10'; field(rows[2], 'label').value = ' お茶する ';
   await rows[2].emit('input');
   await rows[2].emit('submit'); await settle();
-  assert.deepEqual(requests.at(-1), { op: 'edit', area: 'roppongi', id: 'roppongi-plan-1', time: '17:10', label: 'お茶する', icon: 'clock' });
+  assert.deepEqual(requests.at(-1), { op: 'edit', area: 'roppongi', id: 'roppongi-plan-1', time: '17:10', label: 'お茶する', icon: 'cafe' }, 'Enter saves at once');
   assert.deepEqual(labels(), ['集合', 'スケート', 'お茶する', 'ディナー候補']);
 
+  const sent = requests.length;
+  field(rows[2], 'icon').value = 'train';
+  await rows[2].emit('change');
+  assert.ok(rows[2].querySelector('.plan-editor-icon .plan-icon-train'), 'Choosing an icon updates the chip immediately');
+  assert.equal(requests.length, sent, 'A change waits briefly before saving');
+  env.advance(600); await settle();
+  assert.deepEqual(requests.at(-1), { op: 'edit', area: 'roppongi', id: 'roppongi-plan-1', time: '17:10', label: 'お茶する', icon: 'train' }, 'Changes save automatically');
+  assert.ok(overview.querySelectorAll('.plan-overview-stop')[2].querySelector('.plan-icon-train'));
+  await rows[2].emit('change'); env.advance(600); await settle();
+  assert.equal(requests.length, sent + 1, 'An unchanged row is not sent again');
+
   const add = overview.querySelector('.plan-editor-add');
-  add.children[0].value = '20:30'; add.children[1].value = '夜景'; add.children[2].value = 'lights';
+  field(add, 'time').value = '20:30'; field(add, 'label').value = '夜景'; field(add, 'icon').value = 'walk';
   await add.emit('submit'); await settle();
-  assert.deepEqual(requests.at(-1), { op: 'add', area: 'roppongi', time: '20:30', label: '夜景', icon: 'lights' });
-  assert.equal(add.children[1].value, '', 'The add form is cleared for the next stop');
+  assert.deepEqual(requests.at(-1), { op: 'add', area: 'roppongi', time: '20:30', label: '夜景', icon: 'walk' });
+  assert.equal(field(add, 'label').value, '', 'The add form is cleared for the next stop');
   assert.deepEqual(labels(), ['集合', 'スケート', 'お茶する', 'ディナー候補', '夜景']);
   assert.equal(overview.querySelectorAll('.plan-overview-stop')[4].getAttribute('data-phase'), 'night');
 
   rows = overview.querySelectorAll('.plan-editor-row');
-  rows[0].children[1].value = '入力中'; await rows[0].emit('input');
+  field(rows[0], 'label').value = '入力中'; await rows[0].emit('input');
   server.roppongi[0].label = '待ち合わせ';
   await schedule.pull(); await settle();
-  assert.equal(rows[0].children[1].value, '入力中', 'A remote change does not overwrite typing in progress');
+  assert.equal(field(rows[0], 'label').value, '入力中', 'A remote change does not overwrite typing in progress');
   assert.equal(labels()[0], '待ち合わせ');
 
   env.window.confirm = () => false;
-  await rows[1].children[4].emit('click');
+  await rows[1].querySelector('.plan-editor-delete').emit('click');
   assert.equal(requests.at(-1).op, 'add', 'Cancelling the confirmation keeps the stop');
   env.window.confirm = () => true;
-  await rows[1].children[4].emit('click'); await settle();
+  await rows[1].querySelector('.plan-editor-delete').emit('click'); await settle();
   assert.deepEqual(requests.at(-1), { op: 'delete', area: 'roppongi', id: 'roppongi-skate' });
   assert.equal(overview.querySelectorAll('.plan-editor-row').length, 4);
   assert.equal(times['roppongi-skate'].textContent, '15:30', 'Deleting a stop restores the body time from the page');
 
-  await toggle.emit('click');
+  rows = overview.querySelectorAll('.plan-editor-row');
+  field(rows[1], 'label').value = ''; await rows[1].emit('input');
+  const beforeDone = requests.length;
+  await done.emit('click'); await settle();
+  assert.equal(requests.length, beforeDone + 1, 'Leaving the editor sends finished typing and drops an empty name');
+  assert.deepEqual(requests.at(-1), { op: 'edit', area: 'roppongi', id: 'roppongi-meeting', time: '15:00', label: '入力中', icon: 'meeting' });
   assert.equal(editor.hidden, true);
-  assert.equal(overview.querySelectorAll('.plan-editor-row').length, 0, 'Unsaved typing is discarded when editing ends');
+  assert.equal(overview.querySelectorAll('.plan-editor-row').length, 0);
+  assert.equal(env.document.activeElement, open, 'Focus returns to the pencil');
   gateway.read = async () => { throw new Error('offline'); };
   await schedule.pull(); await settle();
-  assert.equal(toggle.hidden, true, 'Editing is hidden while disconnected');
+  assert.equal(open.hidden, true, 'Editing is hidden while disconnected');
 }
 
 function checkInitialization() {

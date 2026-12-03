@@ -5,15 +5,23 @@ import {
 // The page markup seeds the editable day schedule; restaurant cards stay the comparison's source.
 const ICONS = {
   meeting: '<path d="M12 21s-6.5-5.6-6.5-10.5a6.5 6.5 0 0 1 13 0C18.5 15.4 12 21 12 21Z"/><circle cx="12" cy="10.5" r="2.3"/>',
+  walk: '<circle cx="13.2" cy="4.6" r="1.8"/><path d="m12.7 8.2-.9 5"/><path d="m11.8 13.2-2.4 7.3"/><path d="m11.8 13.2 2.1 3 1 4.3"/><path d="m12.6 9.2-2.9 2.4"/><path d="m12.6 9.2 2.9 2.6"/>',
+  train: '<rect x="6" y="3.5" width="12" height="13.5" rx="3"/><path d="M6 10.5h12M10 6.5h4"/><circle cx="9.3" cy="13.7" r=".9"/><circle cx="14.7" cy="13.7" r=".9"/><path d="m10 17-1.5 3.5M14 17l1.5 3.5"/>',
+  car: '<path d="M5.5 11.5 7.2 7a1.8 1.8 0 0 1 1.7-1.2h6.2A1.8 1.8 0 0 1 16.8 7l1.7 4.5"/><rect x="3.5" y="11.5" width="17" height="5.5" rx="1.6"/><path d="M6 17v2M18 17v2"/><circle cx="7.5" cy="14.2" r=".9"/><circle cx="16.5" cy="14.2" r=".9"/>',
   skate: '<path d="M6 3.5h4.5v6l6.2 2.2a2.6 2.6 0 0 1 1.8 2.5V16H6Z"/><path d="M3.5 19.5h14.8a2.6 2.6 0 0 0 2.2-1.2"/><path d="M8.5 16v3.5M15.5 16v3.5"/>',
-  transfer: '<path d="M4.5 12h14"/><path d="m13.5 6.5 5.5 5.5-5.5 5.5"/>',
   cafe: '<path d="M4.5 9.5h12v3.5a5 5 0 0 1-5 5h-2a5 5 0 0 1-5-5Z"/><path d="M16.5 11h1.3a2.4 2.4 0 0 1 0 4.8h-1.9"/><path d="M8.5 3.5c-.8 1 .8 1.8 0 3M12.5 3.5c-.8 1 .8 1.8 0 3"/>',
   lights: '<path d="m12 3 1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9Z"/><path d="m18.5 15 .7 1.8 1.8.7-1.8.7-.7 1.8-.7-1.8-1.8-.7 1.8-.7Z"/>',
   dinner: '<path d="M7.5 3.5h9l-.6 5a3.9 3.9 0 0 1-7.8 0Z"/><path d="M12 12.5v7M8.5 20h7"/>',
   clock: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>',
   info: '<circle cx="12" cy="12" r="8.5"/><path d="M12 11v5M12 7.8v.2"/>'
 };
+const ICON_NAMES = {
+  meeting: '集合', walk: '徒歩', train: '電車', car: '車・タクシー', skate: 'スケート',
+  cafe: 'カフェ', lights: 'イルミ', dinner: 'ディナー', clock: '時計', info: 'その他'
+};
 const GLASS = '<path d="M2 1h8l-.5 4a3.5 3.5 0 0 1-2.75 3.05v5.35H9.2V15H2.8v-1.6h2.45V8.05A3.5 3.5 0 0 1 2.5 5Z"/>';
+// A short pause lets a time picker or several quick changes become one shared save.
+const SAVE_DELAY = 600;
 
 function node(tag, className, text) {
   const result = document.createElement(tag);
@@ -38,10 +46,12 @@ function phaseOf(heading) {
   return 'day';
 }
 
-const ICON_NAMES = {
-  meeting: '集合', skate: 'スケート', transfer: '移動', cafe: 'カフェ',
-  lights: 'イルミ', dinner: 'ディナー', clock: '時計', info: 'その他'
-};
+// A transfer heading names its means of travel; anything else is shown as walking.
+function travelIcon(text) {
+  if (/電車|地下鉄|メトロ|ゆりかもめ|モノレール|線/.test(text)) return 'train';
+  if (/タクシー|車/.test(text)) return 'car';
+  return 'walk';
+}
 
 // The page markup supplies the first schedule and the sections the stops link to.
 function readStops(panel) {
@@ -50,8 +60,8 @@ function readStops(panel) {
     if (heading.closest('details')) return;
     const time = heading.parentElement.querySelector('time[datetime]');
     if (!time || !heading.id) return;
-    let kind = 'transfer';
     let label = heading.textContent.trim();
+    let kind = travelIcon(label);
     if (heading.closest('.meeting')) [kind, label] = ['meeting', '集合'];
     else if (heading.closest('.skate-gallery')) [kind, label] = ['skate', 'スケート'];
     else if (heading.closest('.cafe-section')) [kind, label] = ['cafe', 'カフェ'];
@@ -68,46 +78,56 @@ function readStops(panel) {
 
 function field(tag, name, label) {
   const result = node(tag);
-  result.name = name;
+  result.setAttribute('name', name);
   result.setAttribute('aria-label', label);
   return result;
 }
 
+function button(className, label, type = 'button') {
+  const result = node('button', className);
+  result.type = type;
+  result.title = label;
+  result.setAttribute('aria-label', label);
+  return result;
+}
+
+// One row: time, an icon chip over a native select, the name, and delete (or add).
 function stopFields(stop) {
   const form = node('form', stop ? 'plan-editor-row' : 'plan-editor-add');
   const time = field('input', 'time', '時刻');
   time.type = 'time';
   time.required = true;
-  const label = field('input', 'label', '名前');
-  label.type = 'text';
-  label.maxLength = SCHEDULE_MAX_LABEL;
-  label.required = true;
-  label.autocomplete = 'off';
-  if (!stop) label.placeholder = '予定の名前';
+  const chip = node('span', 'plan-editor-icon');
+  const preview = node('span', 'plan-editor-icon-preview');
   const select = field('select', 'icon', 'アイコン');
   SCHEDULE_ICONS.forEach(name => {
     const option = node('option', '', ICON_NAMES[name]);
     option.value = name;
     select.append(option);
   });
-  const submit = node('button', 'plan-editor-save', stop ? '保存' : '追加');
-  submit.type = 'submit';
-  form.append(time, label, select, submit);
-  let remove = null;
-  if (stop) {
-    remove = node('button', 'plan-editor-delete');
-    remove.type = 'button';
-    remove.title = '削除';
-    form.append(remove);
-  }
-  return { form, time, label, select, submit, remove };
+  chip.append(preview, select);
+  const label = field('input', 'label', stop ? '名前' : '追加する予定の名前');
+  label.type = 'text';
+  label.maxLength = SCHEDULE_MAX_LABEL;
+  label.required = true;
+  label.autocomplete = 'off';
+  label.enterKeyHint = stop ? 'done' : 'enter';
+  if (!stop) label.placeholder = '予定を追加';
+  const action = stop ? button('plan-editor-delete', '削除') : button('plan-editor-add-button', '追加', 'submit');
+  form.append(time, chip, label, action);
+  return { form, time, select, preview, label, action };
+}
+
+function showIcon(fields) {
+  fields.preview.replaceChildren(icon(SCHEDULE_ICONS.includes(fields.select.value) ? fields.select.value : 'clock'));
 }
 
 function fill(fields, stop) {
   fields.time.value = stop.time;
   fields.label.value = stop.label;
   fields.select.value = stop.icon;
-  fields.remove?.setAttribute('aria-label', `「${stop.label}」を削除`);
+  showIcon(fields);
+  fields.action.setAttribute('aria-label', `「${stop.label}」を削除`);
 }
 
 function buildOverview(panel, sources, dinnerCount, schedule) {
@@ -135,7 +155,7 @@ function buildOverview(panel, sources, dinnerCount, schedule) {
       const time = node('time', '', stop.time);
       time.setAttribute('datetime', `${date}${stop.time}:00+09:00`);
       const name = node('span', 'plan-overview-label', stop.label);
-      entry.append(time, icon(stop.icon), name);
+      entry.append(time, icon(SCHEDULE_ICONS.includes(stop.icon) ? stop.icon : 'clock'), name);
       if (source?.dinner && dinnerCount) {
         // The badge on the icon shows these are candidates without another line of copy.
         name.append(hiddenText('候補'));
@@ -168,43 +188,71 @@ function buildOverview(panel, sources, dinnerCount, schedule) {
     return overview;
   }
 
+  const editorId = `${area}-plan-editor`;
+  // A round pencil on the card's lower edge; the editor's own heading holds 完了.
+  const open = button('plan-edit-open', '予定を編集');
+  open.hidden = true;
+  open.setAttribute('aria-expanded', 'false');
+  open.setAttribute('aria-controls', editorId);
+  open.setAttribute('data-plan-edit', '');
+  const alert = node('p', 'plan-overview-alert');
+  alert.setAttribute('role', 'status');
+
   const editor = node('div', 'plan-editor');
-  editor.setAttribute('id', `${area}-plan-editor`);
+  editor.setAttribute('id', editorId);
   editor.hidden = true;
+  const head = node('div', 'plan-editor-head');
+  const heading = node('div', 'plan-editor-heading');
+  const headingTitle = node('p', 'plan-editor-title', '予定を編集');
+  const hint = node('p', 'plan-editor-hint');
+  hint.setAttribute('role', 'status');
+  heading.append(headingTitle, hint);
+  const done = node('button', 'plan-edit-done', '完了');
+  done.type = 'button';
+  done.setAttribute('data-plan-edit', '');
+  head.append(heading, done);
   const list = node('ul', 'plan-editor-list');
   const add = stopFields(null);
-  editor.append(list, add.form);
-  const tools = node('div', 'plan-overview-tools');
-  const status = node('p', 'plan-editor-status');
-  status.setAttribute('role', 'status');
-  const toggle = node('button', 'plan-edit-toggle', '編集');
-  toggle.type = 'button';
-  toggle.hidden = true;
-  toggle.setAttribute('aria-pressed', 'false');
-  toggle.setAttribute('aria-controls', editor.id);
-  tools.append(status, toggle);
-  overview.append(editor, tools);
+  editor.append(head, list, add.form);
+  overview.append(alert, editor, open);
 
   const rows = new Map();
   let editing = false;
+  let editable = false;
   let shown = '';
 
   function createRow(stop) {
     const fields = stopFields(stop);
-    const row = { fields, stop, dirty: false, item: node('li') };
+    const row = { fields, stop, dirty: false, timer: 0, item: node('li') };
     row.item.append(fields.form);
-    // Typing in one row is not overwritten when the other person's change arrives.
-    fields.form.addEventListener('input', () => { row.dirty = true; });
-    fields.form.addEventListener('change', () => { row.dirty = true; });
-    fields.form.addEventListener('submit', event => {
-      event.preventDefault();
+    row.save = () => {
+      window.clearTimeout(row.timer);
+      row.timer = 0;
+      if (!row.dirty) return;
       const label = fields.label.value.trim();
+      // An unfinished entry waits; leaving the editor discards it.
       if (!label || !validScheduleTime(fields.time.value)) return;
       row.dirty = false;
+      if (label === row.stop.label && fields.time.value === row.stop.time && fields.select.value === row.stop.icon) return;
       void schedule.edit({ op: 'edit', area, id: row.stop.id, time: fields.time.value, label, icon: fields.select.value });
+    };
+    // Typing in one row is not overwritten when the other person's change arrives.
+    fields.form.addEventListener('input', () => { row.dirty = true; });
+    fields.form.addEventListener('change', () => {
+      row.dirty = true;
+      showIcon(fields);
+      window.clearTimeout(row.timer);
+      row.timer = window.setTimeout(row.save, SAVE_DELAY);
     });
-    fields.remove.addEventListener('click', () => {
+    fields.form.addEventListener('submit', event => {
+      event.preventDefault();
+      row.dirty = true;
+      row.save();
+    });
+    fields.action.addEventListener('click', () => {
       if (!window.confirm(`「${row.stop.label}」を予定から削除しますか？`)) return;
+      window.clearTimeout(row.timer);
+      row.dirty = false;
       void schedule.edit({ op: 'delete', area, id: row.stop.id });
     });
     fill(fields, stop);
@@ -215,6 +263,7 @@ function buildOverview(panel, sources, dinnerCount, schedule) {
     const ids = new Set(stops.map(stop => stop.id));
     rows.forEach((row, id) => {
       if (ids.has(id)) return;
+      window.clearTimeout(row.timer);
       row.item.remove();
       rows.delete(id);
     });
@@ -226,7 +275,7 @@ function buildOverview(panel, sources, dinnerCount, schedule) {
       } else if (!row.dirty) fill(row.fields, stop);
       row.stop = stop;
       // An added stop can be changed once the server has given it an ID.
-      [row.fields.time, row.fields.label, row.fields.select, row.fields.submit, row.fields.remove]
+      [row.fields.time, row.fields.select, row.fields.label, row.fields.action]
         .forEach(control => { control.disabled = Boolean(stop.pending); });
       if (list.children[index] !== row.item) list.insertBefore(row.item, list.children[index] ?? null);
     });
@@ -235,16 +284,17 @@ function buildOverview(panel, sources, dinnerCount, schedule) {
 
   function setEditing(value) {
     editing = value;
-    editor.hidden = !value;
-    toggle.setAttribute('aria-pressed', String(value));
-    toggle.textContent = value ? '完了' : '編集';
     if (value) overview.setAttribute('data-plan-editing', '');
     else {
       overview.removeAttribute('data-plan-editing');
-      // Unsaved typing is discarded when editing ends.
+      // Leaving the editor sends finished changes and discards unfinished ones.
+      rows.forEach(row => row.save());
       rows.forEach(row => row.item.remove());
       rows.clear();
     }
+    editor.hidden = !value;
+    open.hidden = value || !editable;
+    open.setAttribute('aria-expanded', String(value));
   }
 
   function update() {
@@ -256,19 +306,30 @@ function buildOverview(panel, sources, dinnerCount, schedule) {
       renderRail(state.stops);
       syncBody(state.stops);
     }
-    toggle.hidden = !state.editable;
-    if (!state.editable && editing) setEditing(false);
+    editable = state.editable;
+    if (!editable && editing) setEditing(false);
+    open.hidden = editing || !editable;
     if (editing) renderEditor(state.stops);
-    const text = state.message ?? (editing ? '時刻順に並ぶよ。変更はお互いに共有されるよ' : '');
+    const hintText = state.message ?? (state.saving ? '保存中…' : '変更は自動で保存され、相手にも共有されるよ');
+    const alertText = editing ? '' : state.message ?? '';
     // Rewriting the same text would make screen readers announce it again.
-    if (status.textContent !== text) status.textContent = text;
+    if (hint.textContent !== hintText) hint.textContent = hintText;
+    if (alert.textContent !== alertText) alert.textContent = alertText;
   }
 
-  toggle.addEventListener('click', () => {
-    setEditing(!editing);
+  open.addEventListener('click', () => {
+    setEditing(true);
     update();
+    done.focus();
+  });
+  done.addEventListener('click', () => {
+    setEditing(false);
+    update();
+    if (!open.hidden) open.focus();
   });
   add.select.value = 'clock';
+  showIcon(add);
+  add.form.addEventListener('change', () => showIcon(add));
   add.form.addEventListener('submit', event => {
     event.preventDefault();
     const label = add.label.value.trim();
