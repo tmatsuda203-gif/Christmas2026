@@ -25,7 +25,7 @@ server/
   checklist/               確認事項のルール・操作・HTTP・保存先
   schedule/                一日の流れのルール・HTTP・保存先
   tabelog/                 試作ページ用：食べログ店舗ページの読み取り・HTTP・KVキャッシュ
-  day-plans/               試作ページ用：2人の確定内容のルール・HTTP・保存先
+  day-plans/               試作ページ用：2人の確定内容と共有の店のルール・HTTP・保存先
   auth/                    共通パスワード・セッション・アクセス制御
 functions/                 Pagesの認証ミドルウェア・APIの入口
 scripts/                   検証・生成・ローカルプレビュー

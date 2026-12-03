@@ -7,7 +7,7 @@ from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
 import day_plans_preview
-from day_plans_preview import clean_entry, write_plan
+from day_plans_preview import clean_entry, write_plan, write_store
 from preview import PreviewHandler, PUBLIC_DIR
 
 CAFE = {'id': 'futakotamagawa-cafe-1', 'name': 'HARBS 二子玉川店', 'area': 'futakotamagawa', 'photo': 'media/futako-harbs.webp'}
@@ -44,6 +44,26 @@ class DayPlansTests(unittest.TestCase):
         self.assertEqual(entry['plan']['cafe']['photo'], '')
         self.assertIsNone(write_plan('santa', {'name': 'x'}))
 
+    def test_stores_are_shared_checked_and_limited(self):
+        def shop(n, scene='cafe'):
+            return {'id': 'tabelog-1318{:04d}'.format(n), 'url': 'https://tabelog.com/tokyo/A1307/A130701/1318{:04d}/'.format(n),
+                    'name': '店{}'.format(n), 'scene': scene, 'area': 'roppongi', 'rating': 3.5, 'review': '口コミ'}
+
+        status, stores, _ = write_store({'op': 'add-store', 'store': shop(1)})
+        self.assertEqual((status, len(stores)), (200, 1))
+        self.assertNotIn('review', stores[0], 'Only known store fields are kept')
+        self.assertEqual(write_store({'op': 'add-store', 'store': {**shop(2), 'url': 'https://evil.example/'}})[0], 400)
+        for n in range(2, 11):
+            self.assertEqual(write_store({'op': 'add-store', 'store': shop(n)})[0], 200)
+        self.assertEqual(write_store({'op': 'add-store', 'store': shop(11)})[0], 409, 'At most ten in one step')
+        self.assertEqual(write_store({'op': 'add-store', 'store': shop(11, 'dinner')})[0], 200)
+        self.assertEqual(write_store({'op': 'move-store', 'id': shop(11)['id'], 'scene': 'cafe'})[0], 409)
+        write_store({'op': 'remove-store', 'id': shop(1)['id']})
+        status, stores, _ = write_store({'op': 'move-store', 'id': shop(11)['id'], 'scene': 'cafe'})
+        self.assertEqual(status, 200)
+        self.assertEqual(sum(1 for store in stores if store['scene'] == 'cafe'), 10)
+        self.assertEqual(len(day_plans_preview.read_stores()), 10)
+
     def test_http_round_trip(self):
         server = ThreadingHTTPServer(('127.0.0.1', 0), partial(Quiet, directory=str(PUBLIC_DIR)))
         thread = threading.Thread(target=server.serve_forever, daemon=True)
@@ -60,6 +80,14 @@ class DayPlansTests(unittest.TestCase):
             with self.assertRaises(HTTPError) as error:
                 urlopen(Request(url, data=b'{"role":"santa"}'), timeout=5)
             self.assertEqual(error.exception.code, 400)
+            store = {**DINNER, 'scene': 'dinner'}
+            body = json.dumps({'op': 'add-store', 'store': store}).encode()
+            with urlopen(Request(url, data=body, headers={'Content-Type': 'application/json'}), timeout=5) as response:
+                reply = json.load(response)
+            self.assertEqual(reply['stores'][0]['name'], 'Arcon')
+            self.assertEqual(reply['plans']['snowman']['name'], 'ゆき')
+            with urlopen(url, timeout=5) as response:
+                self.assertEqual(json.load(response)['stores'][0]['id'], DINNER['id'])
         finally:
             server.shutdown()
             server.server_close()

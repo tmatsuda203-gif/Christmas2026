@@ -1,4 +1,5 @@
-// The two people's confirmed day plans for the day builder (public/lab/day-builder.html).
+// The two people's confirmed day plans and their shared stores for the day builder
+// (public/lab/day-builder.html).
 // The same rules serve the local preview in scripts/day_plans_preview.py; keep both in step.
 // Each person is one of two characters with a display name and a plan: the chosen area and
 // snapshots of the cafe and dinner stores, so the other person can see a store that was added
@@ -59,4 +60,58 @@ export function applyDayPlan(current, body) {
   const entry = cleanDayPlanEntry(body);
   if (!DAY_PLAN_ROLES.includes(role) || !entry) return { status: 400, error: '送信内容が正しくありません', plans, changed: false };
   return { status: 200, plans: { ...plans, [role]: entry }, changed: true };
+}
+
+// The stores both people choose cafes and dinners from: each one added from a Tabelog link.
+// They are shared, so a store one person adds or removes is added or removed for both.
+export const DAY_STORE_MAX_PER_SCENE = 10;
+const STORE_ID = /^tabelog-\d{6,10}$/;
+const SCENE_LABELS = { cafe: 'カフェ', dinner: 'ディナー' };
+
+function bounded(value, min, max) {
+  return typeof value === 'number' && Number.isFinite(value) && value >= min && value <= max ? value : null;
+}
+
+// A normalized shared store, or null when it is not acceptable.
+export function cleanDayStore(raw) {
+  if (!raw || typeof raw !== 'object' || !STORE_ID.test(String(raw.id ?? ''))) return null;
+  const name = text(raw.name, 80);
+  if (!name || !SCENES.includes(raw.scene) || typeof raw.area !== 'string' || !ID.test(raw.area)) return null;
+  if (typeof raw.url !== 'string' || raw.url.length > 200 || !raw.url.startsWith('https://tabelog.com/')) return null;
+  return {
+    id: raw.id, url: raw.url, name, scene: raw.scene, area: raw.area, photo: photo(raw.photo),
+    rating: bounded(raw.rating, 0, 5), cuisine: text(raw.cuisine, 80) ?? '', comment: text(raw.comment, 200) ?? '',
+    address: text(raw.address, 120) ?? '', station: text(raw.station, 40) ?? '', km: bounded(raw.km, 0, 50)
+  };
+}
+
+export function cleanDayStores(list) {
+  return Array.isArray(list) ? list.map(cleanDayStore).filter(Boolean) : [];
+}
+
+// Add, remove or move one shared store. The body is { op: 'add-store', store },
+// { op: 'remove-store', id } or { op: 'move-store', id, scene }.
+export function applyDayStore(current, body) {
+  const stores = cleanDayStores(current);
+  const same = { status: 200, stores, changed: false };
+  const fail = (status, error) => ({ status, error, stores, changed: false });
+  const full = scene => stores.filter(store => store.scene === scene).length >= DAY_STORE_MAX_PER_SCENE;
+  const tooMany = scene => fail(409, `${SCENE_LABELS[scene]}のオーナメントは${DAY_STORE_MAX_PER_SCENE}個までです`);
+  if (body?.op === 'add-store') {
+    const store = cleanDayStore(body.store);
+    if (!store) return fail(400, '送信内容が正しくありません');
+    if (stores.some(entry => entry.id === store.id)) return same;
+    if (full(store.scene)) return tooMany(store.scene);
+    return { status: 200, stores: [...stores, store], changed: true };
+  }
+  const index = stores.findIndex(entry => entry.id === body?.id);
+  if (body?.op === 'remove-store') {
+    return index < 0 ? same : { status: 200, stores: stores.filter((_, i) => i !== index), changed: true };
+  }
+  if (body?.op === 'move-store' && index >= 0 && SCENES.includes(body.scene)) {
+    if (stores[index].scene === body.scene) return same;
+    if (full(body.scene)) return tooMany(body.scene);
+    return { status: 200, stores: stores.map((entry, i) => i === index ? { ...entry, scene: body.scene } : entry), changed: true };
+  }
+  return fail(400, '送信内容が正しくありません');
 }

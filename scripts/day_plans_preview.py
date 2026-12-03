@@ -1,8 +1,10 @@
-"""Keep the two people's confirmed day plans for the day-builder prototype (local preview only).
+"""Keep the two people's confirmed day plans and shared stores for the day-builder prototype
+(local preview only). Same rules as server/day-plans; keep both in step.
 
-Plans live in memory while the preview server runs. Each person is one of two characters and
+Plans and stores live in memory while the preview server runs. Each person is one of two characters and
 keeps a display name and a plan: the chosen area and snapshots of the cafe and dinner bubbles, so
-the other person can see a store that was added from a Tabelog link on another device.
+the other person can see a store that was added from a Tabelog link on another device. The stores
+both people choose from are the ones added from Tabelog links, shared by both.
 """
 import re
 import threading
@@ -13,6 +15,10 @@ MAX_BODY = 16_000
 _ID = re.compile(r'^[A-Za-z0-9_-]{1,80}$')
 _lock = threading.Lock()
 _plans = {role: None for role in ROLES}
+_stores = []
+MAX_PER_SCENE = 10
+_STORE_ID = re.compile(r'^tabelog-\d{6,10}$')
+_SCENE_LABELS = {'cafe': 'カフェ', 'dinner': 'ディナー'}
 
 
 def _text(value, limit):
@@ -79,7 +85,75 @@ def write_plan(role, raw):
         return dict(_plans)
 
 
+def _bounded(value, low, high):
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return None
+    return value if low <= value <= high else None
+
+
+def clean_store(raw):
+    """Return a normalized shared store, or None when it is not acceptable."""
+    if not isinstance(raw, dict) or not _STORE_ID.match(str(raw.get('id', ''))):
+        return None
+    name = _text(raw.get('name'), 80)
+    area = raw.get('area')
+    url = raw.get('url')
+    if not name or raw.get('scene') not in SCENES or not isinstance(area, str) or not _ID.match(area):
+        return None
+    if not isinstance(url, str) or len(url) > 200 or not url.startswith('https://tabelog.com/'):
+        return None
+    return {
+        'id': raw['id'], 'url': url, 'name': name, 'scene': raw['scene'], 'area': area,
+        'photo': _photo(raw.get('photo')), 'rating': _bounded(raw.get('rating'), 0, 5),
+        'cuisine': _text(raw.get('cuisine'), 80) or '', 'comment': _text(raw.get('comment'), 200) or '',
+        'address': _text(raw.get('address'), 120) or '', 'station': _text(raw.get('station'), 40) or '',
+        'km': _bounded(raw.get('km'), 0, 50),
+    }
+
+
+def read_stores():
+    with _lock:
+        return list(_stores)
+
+
+def write_store(body):
+    """Add, remove or move one shared store. Returns (status, stores, error or None)."""
+    body = body if isinstance(body, dict) else {}
+    op = body.get('op')
+
+    def full(scene):
+        return sum(1 for store in _stores if store['scene'] == scene) >= MAX_PER_SCENE
+
+    def too_many(scene):
+        return 409, list(_stores), '{}のオーナメントは{}個までです'.format(_SCENE_LABELS[scene], MAX_PER_SCENE)
+
+    with _lock:
+        if op == 'add-store':
+            store = clean_store(body.get('store'))
+            if not store:
+                return 400, list(_stores), '送信内容が正しくありません'
+            if any(entry['id'] == store['id'] for entry in _stores):
+                return 200, list(_stores), None
+            if full(store['scene']):
+                return too_many(store['scene'])
+            _stores.append(store)
+            return 200, list(_stores), None
+        index = next((i for i, entry in enumerate(_stores) if entry['id'] == body.get('id')), None)
+        if op == 'remove-store':
+            if index is not None:
+                del _stores[index]
+            return 200, list(_stores), None
+        if op == 'move-store' and index is not None and body.get('scene') in SCENES:
+            if _stores[index]['scene'] != body['scene']:
+                if full(body['scene']):
+                    return too_many(body['scene'])
+                _stores[index] = {**_stores[index], 'scene': body['scene']}
+            return 200, list(_stores), None
+        return 400, list(_stores), '送信内容が正しくありません'
+
+
 def clear():
     with _lock:
         for role in ROLES:
             _plans[role] = None
+        _stores.clear()
