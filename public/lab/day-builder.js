@@ -353,7 +353,9 @@ function renderTree() {
   const mine = state.role ? state.plans[state.role]?.plan : null;
   finish.hidden = !done;
   $('.stage').classList.toggle('has-finish', done);
-  $('[data-link-form]').hidden = state.step === 'area';
+  // No link field on the area step, but its messages still show (a store from the shortcut can
+  // arrive on any step).
+  $('[data-link-form]').classList.toggle('is-off', state.step === 'area');
   finish.textContent = mine && JSON.stringify(mine) !== JSON.stringify(planSnapshot()) ? '確定し直す' : '確定';
   $('[data-open-axes]').hidden = !ROLE_KEYS.some(role => state.plans[role]?.plan);
   requestAnimationFrame(measureObstacles);
@@ -626,7 +628,8 @@ function createBubble({ kind, item = null, area, photo, label, ariaLabel, badge,
   element.addEventListener('pointerdown', event => onBubbleDown(event, bubble));
   element.addEventListener('click', () => {
     if (performance.now() < state.suppressClickUntil) return;
-    if (kind === 'area') chooseArea(area, bubble);
+    // A tap shows the details; an area goes on the star by dragging it there (or from its sheet).
+    if (kind === 'area') openAreaSheet(area);
     else openSheet(item);
   });
   $('[data-bubbles]').append(element);
@@ -1142,12 +1145,13 @@ async function createFromLink(raw, pasted = null, known = null) {
   if (state.items.has(id)) {
     const item = state.items.get(id);
     linkStatus(`${item.name}はもうオーナメントになっているよ`);
-    if (state.step !== item.scene) setStep(item.scene);
+    // Shown on its own step even before an area is chosen (setStep would stay on the star).
+    if (state.step !== item.scene) { switchStep(item.scene); renderTree(); }
     return;
   }
   const form = $('[data-link-form]');
   form.classList.add('is-busy');
-  linkStatus('食べログから読み込み中…');
+  linkStatus(known ? 'ショートカットから受け取ったお店を追加中…' : '食べログから読み込み中…');
   const forming = node('span', 'forming');
   const start = birthPoint(34);
   forming.style.left = `${start.x}px`;
@@ -1274,6 +1278,43 @@ function sheetButton(label, onClick, className = 'secondary') {
   button.type = 'button';
   button.addEventListener('click', onClick);
   return button;
+}
+
+// An area's sheet: its photo, the day's times there, and what the star brings (skate and lights).
+function openAreaSheet(areaId) {
+  const area = state.areaById.get(areaId);
+  if (!area) return;
+  const dialog = $('#sheet');
+  dialog.style.setProperty('--area', area.color);
+  const photo = $('[data-sheet-photo]', dialog);
+  photo.hidden = !area.photo;
+  photo.referrerPolicy = 'no-referrer';
+  photo.src = area.photo;
+  const skate = state.skateOf.get(area.id);
+  const lights = state.lightsOf.get(area.id);
+  $('[data-sheet-meta]', dialog).textContent = 'エリア';
+  $('[data-sheet-title]', dialog).textContent = area.name;
+  $('[data-sheet-place]', dialog).textContent = area.meeting
+    ? `集合：${area.meeting.name}${area.meeting.time != null ? ` ${clock(area.meeting.time)}` : ''}` : '';
+  $('[data-sheet-line]', dialog).textContent = [skate && `スケート：${skate.name}`, lights && `イルミ：${lights.name}`].filter(Boolean).join('／');
+  $('[data-sheet-quote]', dialog).hidden = true;
+  const facts = SCENES.filter(scene => area.times[scene.key] != null).map(scene => `${scene.label} ${clock(area.times[scene.key])}ごろ`);
+  $('[data-sheet-facts]', dialog).replaceChildren(...facts.map(fact => node('li', '', fact)));
+
+  const buttons = [];
+  if (area.id !== state.area) {
+    buttons.push(sheetButton('星に飾る', () => {
+      dialog.close();
+      chooseArea(area.id, state.bubbles.find(bubble => bubble.kind === 'area' && bubble.area === area.id && !bubble.leaving));
+    }, 'primary'));
+  }
+  const link = node('a', 'secondary', '元のページでくわしく');
+  link.href = new URL(`index.html#${area.id}`, BASE).href;
+  link.target = '_blank';
+  link.rel = 'noopener noreferrer';
+  buttons.push(link);
+  $('[data-sheet-actions]', dialog).replaceChildren(...buttons);
+  dialog.showModal();
 }
 
 function openSheet(item) {

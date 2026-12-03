@@ -439,7 +439,8 @@ a.pill { color: inherit; text-decoration: none; }
 .link-bar input::placeholder { color: var(--muted); font-size: .8rem; }
 .link-bar:focus-within { border-color: var(--gold); }
 .link-bar button { flex: none; padding: .45rem .9rem; border: 0; border-radius: 999px; background: var(--gold); color: #1b1730; font-size: .78rem; font-weight: 600; cursor: pointer; }
-.link-bar[hidden] { display: none; }
+.link-bar.is-off { visibility: hidden; pointer-events: none; }
+.link-bar.is-off .link-status { visibility: visible; }
 .link-bar.is-busy button { opacity: .5; cursor: progress; }
 .link-status { position: absolute; left: .9rem; right: .9rem; bottom: calc(100% + .35rem); margin: 0; font-size: .72rem; text-align: center; text-shadow: 0 1px 3px #000c; pointer-events: none; }
 .link-status.is-error { color: #ffb3b3; }
