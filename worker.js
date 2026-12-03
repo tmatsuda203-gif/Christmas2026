@@ -1,9 +1,13 @@
 import { createKVChecklistRepository } from './server/checklist/checklist-kv.js';
 import { handleChecklistRequest } from './server/checklist/checklist-http.js';
+import { createKVScheduleRepository } from './server/schedule/schedule-kv.js';
+import { handleScheduleRequest } from './server/schedule/schedule-http.js';
 
 export default {
   async fetch(request, env) {
-    if (new URL(request.url).pathname === '/api/checklist') return handleChecklist(request, env);
+    const { pathname } = new URL(request.url);
+    if (pathname === '/api/checklist') return handleChecklist(request, env);
+    if (pathname === '/api/schedule') return handleSchedule(request, env);
     return env.ASSETS.fetch(request);
   }
 };
@@ -17,5 +21,13 @@ export async function handleChecklist(request, env) {
   const repository = env.CHECKS ? createKVChecklistRepository(env.CHECKS) : null;
   return handleChecklistRequest(request, repository, {
     random: Math.random, newId: area => `${area}-${crypto.randomUUID().slice(0, 8)}`
+  });
+}
+
+// The schedule shares the existing KV binding, so no new Cloudflare setting is needed.
+export async function handleSchedule(request, env) {
+  const repository = env.CHECKS ? createKVScheduleRepository(env.CHECKS) : null;
+  return handleScheduleRequest(request, repository, {
+    newId: area => `${area}-plan-${crypto.randomUUID().slice(0, 8)}`
   });
 }

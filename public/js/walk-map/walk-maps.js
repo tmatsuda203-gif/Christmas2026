@@ -48,16 +48,16 @@ export const WALK_MAPS = {
     ],
     walkTime: {"text": "ホテル〜デックスは徒歩", at: [35.63065, 139.7732]},
     cards: [
-      {"number": 1, "title": "東京テレポート", "time": "辰巳駅 15:45出発（仮）", "x": 12, "y": 76, "width": 182, "rows": [{"icon": "cafe", "text": "降車後は各カフェへ"}]},
-      {"number": 2, "title": "カフェは2択", "x": 204, "y": 76, "width": 144, "rows": [{"icon": "cafe", "text": "16:30から"}, {"icon": "cafe", "text": "パフェL.O.17時"}]},
-      {"number": 3, "title": "デックスと台場の夜", "x": 12, "y": 516, "width": 336, "rows": [{"icon": "lights", "text": "YAKEI・夜景", "time": "17:30"}, {"icon": "dinner", "text": "ホテルかbillsで夕食", "time": "18:30"}]},
+      {"number": 1, "title": "東京テレポート", "x": 12, "y": 76, "width": 182, "rows": [{"icon": "cafe", "text": "降車後は各カフェへ"}]},
+      {"number": 2, "title": "カフェは2択", "x": 204, "y": 76, "width": 144, "rows": [{"icon": "cafe", "text": "パフェL.O.17時"}]},
+      {"number": 3, "title": "デックスと台場の夜", "x": 12, "y": 516, "width": 336, "rows": [{"icon": "lights", "text": "YAKEI・夜景"}, {"icon": "dinner", "text": "ホテルかbillsで夕食"}]},
     ],
     legend: {"x": 20, "y": 620},
   },
   marunouchi: {
     title: "丸の内・日比谷 散歩マップ",
     subtitle: "12.23 · 丸の内 → 日比谷も選べる",
-    description: "北が上の散歩マップ。KITTEでスケートと館内のフォトスポットを楽しんでから、丸ビル・新丸ビル、行幸通りのマーケット、仲通りへ。夕食後はKITTEのショーを見て東京駅へ戻る。オアゾは寄り道候補。日比谷のカフェを選ぶ日は丸ビルのショーを17:30以降に調整。日比谷で夕食を選んだら、食後はステップ広場と6F庭園へ。KITTEと日比谷の食後の散歩はどちらか一方を選ぶ。",
+    description: "北が上の散歩マップ。KITTEでスケートと館内のフォトスポットを楽しんでから、丸ビル・新丸ビル、行幸通りのマーケット、仲通りへ。夕食後はKITTEのショーを見て東京駅へ戻る。オアゾは寄り道候補。日比谷のカフェを選ぶ日は丸ビルのショーの時間を調整。日比谷で夕食を選んだら、食後はステップ広場と6F庭園へ。KITTEと日比谷の食後の散歩はどちらか一方を選ぶ。",
     size: [360, 800],
     bounds: [[35.6725, 139.7583], [35.6836, 139.767]],
     places: {
@@ -139,10 +139,10 @@ export const WALK_MAPS = {
     ],
     walkTime: {"text": "徒歩 約3〜5分", "at": [35.6806, 139.7654]},
     cards: [
-      {"number": 1, "title": "KITTE", "x": 188, "y": 355, "width": 157, "rows": [{"icon": "skate", "text": "スケート", "time": "15:15"}, {"icon": "tree", "text": "館内巡り", "time": "16:00"}, {"icon": "lights", "text": "食後のショー", "time": "20:10〜"}]},
-      {"number": 2, "title": "丸ビル・新丸ビル", "x": 10, "y": 79, "width": 165, "rows": [{"icon": "cafe", "text": "カフェ", "time": "16:25"}, {"icon": "tree", "text": "ツリー・装飾", "time": "17:00"}]},
-      {"number": 3, "title": "行幸通り・仲通り", "x": 6, "y": 425, "width": 172, "rows": [{"icon": "market", "text": "マーケット", "time": "17:40"}, {"icon": "dinner", "text": "夕食", "time": "18:30"}]},
-      {"number": 4, "title": "日比谷を選ぶなら", "x": 174, "y": 624, "width": 173, "rows": [{"icon": "dinner", "text": "夕食候補", "time": "18:30"}, {"icon": "lights", "text": "食後のイルミ", "time": "20:45"}]}
+      {"number": 1, "title": "KITTE", "x": 188, "y": 355, "width": 157, "rows": [{"icon": "skate", "text": "スケート"}, {"icon": "tree", "text": "館内巡り"}, {"icon": "lights", "text": "食後のショー"}]},
+      {"number": 2, "title": "丸ビル・新丸ビル", "x": 10, "y": 79, "width": 165, "rows": [{"icon": "cafe", "text": "カフェ"}, {"icon": "tree", "text": "ツリー・装飾"}]},
+      {"number": 3, "title": "行幸通り・仲通り", "x": 6, "y": 425, "width": 172, "rows": [{"icon": "market", "text": "マーケット"}, {"icon": "dinner", "text": "夕食"}]},
+      {"number": 4, "title": "日比谷を選ぶなら", "x": 174, "y": 624, "width": 173, "rows": [{"icon": "dinner", "text": "夕食候補"}, {"icon": "lights", "text": "食後のイルミ"}]}
     ],
     legend: {"x": 18, "y": 777}
   },
@@ -193,18 +193,18 @@ export const WALK_MAPS = {
       {
         number: 1, title: '東京ミッドタウン', x: 10, y: 66, width: 158,
         rows: [
-          { icon: 'skate', text: 'スケート', time: '15:30' },
-          { icon: 'cafe', text: 'カフェ', time: '16:30' },
-          { icon: 'lights', text: 'イルミ', time: '17:00' },
-          { icon: 'dinner', text: '夕食', time: '18:00' }
+          { icon: 'skate', text: 'スケート' },
+          { icon: 'cafe', text: 'カフェ' },
+          { icon: 'lights', text: 'イルミ' },
+          { icon: 'dinner', text: '夕食' }
         ]
       },
       {
-        number: 3, title: '六本木ヒルズ', time: '20:00〜22:00', x: 6, y: 232, width: 148,
+        number: 3, title: '六本木ヒルズ', x: 6, y: 232, width: 148,
         rows: [
-          { icon: 'market', text: 'マーケット', time: '〜21時' },
+          { icon: 'market', text: 'マーケット' },
           { icon: 'tree', text: '毛利庭園' },
-          { icon: 'lights-blue', text: 'けやき坂', time: '〜22時' }
+          { icon: 'lights-blue', text: 'けやき坂' }
         ]
       }
     ],
@@ -252,20 +252,20 @@ export const WALK_MAPS = {
     walkTime: { text: '徒歩 約5分', at: [35.61060, 139.62700] },
     cards: [
       {
-        number: 1, title: '二子玉川ライズ', time: '15:00〜', x: 196, y: 64, width: 152,
+        number: 1, title: '二子玉川ライズ', x: 196, y: 64, width: 152,
         rows: [
-          { icon: 'skate', text: 'スケート', time: '15:15' },
-          { icon: 'cafe', text: 'カフェ', time: '16:20' },
-          { icon: 'lights', text: 'イルミ', time: '17:00' },
-          { icon: 'dinner', text: '夕食', time: '18:00' }
+          { icon: 'skate', text: 'スケート' },
+          { icon: 'cafe', text: 'カフェ' },
+          { icon: 'lights', text: 'イルミ' },
+          { icon: 'dinner', text: '夕食' }
         ]
       },
       {
-        number: 3, title: '玉川高島屋S.C.', time: '20:15〜22:00', x: 8, y: 380, width: 170,
+        number: 3, title: '玉川高島屋S.C.', x: 8, y: 380, width: 170,
         rows: [
-          { icon: 'lights', text: '屋上テラス', time: '〜22時' },
+          { icon: 'lights', text: '屋上テラス' },
           { icon: 'lights-blue', text: '外周のイルミ' },
-          { icon: 'cafe', text: '温かい飲み物', time: '〜21:30' }
+          { icon: 'cafe', text: '温かい飲み物' }
         ]
       }
     ],
@@ -316,18 +316,18 @@ export const WALK_MAPS = {
     walkTime: { text: '徒歩 30〜40分', at: [35.67450, 139.71420] },
     cards: [
       {
-        number: 1, title: '明治神宮外苑', time: '15:00〜', x: 8, y: 66, width: 150,
+        number: 1, title: '明治神宮外苑', x: 8, y: 66, width: 150,
         rows: [
-          { icon: 'skate', text: 'スケート', time: '15:15' },
-          { icon: 'tree', text: '表参道へ', time: '16:15' }
+          { icon: 'skate', text: 'スケート' },
+          { icon: 'tree', text: '表参道へ' }
         ]
       },
       {
-        number: 2, title: '表参道', time: '16:45〜', x: 210, y: 430, width: 142,
+        number: 2, title: '表参道', x: 210, y: 430, width: 142,
         rows: [
-          { icon: 'cafe', text: 'カフェ', time: '16:45' },
-          { icon: 'lights-blue', text: 'ケヤキ並木', time: '17:30' },
-          { icon: 'dinner', text: '夕食', time: '18:30' }
+          { icon: 'cafe', text: 'カフェ' },
+          { icon: 'lights-blue', text: 'ケヤキ並木' },
+          { icon: 'dinner', text: '夕食' }
         ]
       }
     ],

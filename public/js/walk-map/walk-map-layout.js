@@ -190,17 +190,16 @@ export function buildWalkMap(area, config, shops) {
 
   (config.cards || []).forEach(card => {
     const rowHeight = 23;
-    const top = card.time ? 50 : 34;
+    // No clock times: the editable day schedule is the only place for them.
+    const top = 34;
     const h = top + card.rows.length * rowHeight + 2;
     const parts = [`<rect width="${card.width}" height="${h}" rx="10" fill="${C.card}" stroke="${C.cardEdge}"/>`];
     parts.push(badge(18, 18, card.number, 10.5));
     parts.push(text(34, 23, card.title, `font-size="14" font-weight="700" fill="${C.ink}"`));
-    if (card.time) parts.push(text(14, 42, card.time, `font-size="12" font-weight="700" fill="${C.gold}"`));
     card.rows.forEach((row, i) => {
       const y = top + i * rowHeight + 10;
       parts.push(icon(row.icon, 19, y));
       parts.push(text(33, y + 4.5, row.text, `font-size="13" fill="${C.text}"`));
-      if (row.time) parts.push(text(card.width - 10, y + 4.5, row.time, `text-anchor="end" font-size="12" font-weight="700" fill="${C.gold}"`));
     });
     overlay.push(`<g transform="translate(${card.x} ${card.y})">${parts.join('')}</g>`);
     take(card.x, card.y, card.width, h);

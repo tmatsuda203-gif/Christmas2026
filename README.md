@@ -2,13 +2,15 @@
 
 公開用のファイルは `public/` に置いている。ビルドや追加パッケージは不要で、Cloudflareではこれまでどおり `public/` を公開する。
 
-ファイルは機能ごとにまとめる。本文は `public/content/`、画像は `public/media/`、スタイルは `public/css/`、JavaScriptは `public/js/`。JavaScript内は `checklist/`（確認事項）・`areas/`（エリア）・`walk-map/`（地図）・`effects/`（演出）・`ui/`（表示・操作）・`shared/`（共通ルール）に分け、起動点は `public/js/app.js` に置く。サーバー側の確認事項は `server/checklist/`、検証・生成・プレビューは `scripts/` に置く。全体の配置と依存方向は [ARCHITECTURE.md](ARCHITECTURE.md) を参照。
+ファイルは機能ごとにまとめる。本文は `public/content/`、画像は `public/media/`、スタイルは `public/css/`、JavaScriptは `public/js/`。JavaScript内は `checklist/`（確認事項）・`schedule/`（一日の流れの編集・共有）・`areas/`（エリア）・`walk-map/`（地図）・`effects/`（演出）・`ui/`（表示・操作）・`shared/`（共通ルール）に分け、起動点は `public/js/app.js` に置く。サーバー側の確認事項は `server/checklist/`、一日の流れは `server/schedule/`、検証・生成・プレビューは `scripts/` に置く。全体の配置と依存方向は [ARCHITECTURE.md](ARCHITECTURE.md) を参照。
 
 確認事項はページ上で追加・編集・削除でき、チェックとあわせてサーバー側で共有する（URLを知る人は誰でも編集できる）。本番はCloudflare Pages（christmas-date-2026.pages.dev）で、`functions/api/checklist.js` が `/api/checklist` を受ける。`worker.js` は入口の振り分け、`server/` はHTTP・項目のルール・保存アダプターを担当する。変更は `add`・`edit`・`delete`・`check` の操作としてPOSTする。従来のCloudflare KV（バインディング名 `CHECKS`、キー `checklist`）を引き続き使え、`CHECKLIST_STORE` を接続した場合はDurable Objectsで更新を確定する。KVバインディングはPagesのダッシュボード（設定 → バインディング）で `CHECKS` として追加する。`wrangler.jsonc` はWorkersで公開する場合の設定で、Pagesは読まない。責務の分割・キャッシュ形式・保存先の移行手順は [ARCHITECTURE.md](ARCHITECTURE.md) を参照。
 
 `index.html` に書いた確認事項は、サーバーに一覧がまだないときの初期データ（初回に `seed` として送る）と、読み込み中の表示にだけ使う。一覧ができた後にHTMLを書き換えても本番には反映されないので、項目の変更はページの「編集」から行う。初期データの各 `li` には `data-check-area`（エリアパネルのid、全エリア共通は `all`）、checkboxに `data-check-id`、`span.check-face` に `data-character` を付ける。画面から追加した項目のキャラクター（snowman・reindeer・gingerbread・elf・polarbear・tree）は自動で割り当てる。追加先で直前に並ぶ項目（一覧の最後と、そのエリアのタブで最後に表示される項目）と同じキャラは選ばず、残りから使われている数が少ないものを選ぶ（同数ならランダム）。絵の原本は `public/media/characters/` の「名前-thinking.svg」（未確認）と「名前-happy.svg」（確認済み）。表示には両方を左右に並べた「名前.svg」を使い、チェック時は同じ画像の表示位置だけを切り替える。表情を変更・追加したら `py -3 scripts/build_check_faces.py` で表示用SVGを再生成する（通常の公開時にビルドは不要）。キャラクターを足すときは原本2枚を作り、再生成したうえで `public/css/updates.css` に同じ形の1行と `public/js/shared/checklist-rules.js` の `CHECKLIST_CHARACTERS` への追加を行う。
 
 確認事項の欄はエリアタブの下にあり、選択中のエリアの項目と全エリア共通の項目だけを表示する。全エリア共通の項目を常に先頭へまとめ、それぞれのグループ内では元の順序を保つ。追加・エリア変更・共有データの再取得時にも同じ表示順を適用し、サーバーとキャッシュの保存順は変更しない。サーバーに届かないとき（ローカルの静的プレビュー等）は、最後に読み込んだ一覧をブラウザーの保存から表示し、チェックだけ端末に保存してつながったときに送り直す。この間は編集ボタンを出さない。
+
+一日の流れ（各エリア冒頭のタイムライン）もページ上の「編集」から時刻・名前・アイコンの変更と予定の追加・削除ができ、サーバー側で共有する（URLを知る人は誰でも編集できる）。`functions/api/schedule.js` が `/api/schedule` を受け、確認事項と同じKVバインディング `CHECKS` のキー `schedule` に全エリア分を保存する。Cloudflareの設定追加は不要。変更は `seed`・`add`・`edit`・`delete` の操作としてPOSTする。各エリアの初回表示時に本文の時刻付き見出しから作った予定を `seed` として送り、以後はサーバーの予定が正本になる。一覧ができた後に本文の時刻を書き換えても本番のタイムラインには反映されないので、時刻の変更はページの「編集」から行う。サーバーに届かないときは最後に読み込んだ予定（なければ本文の予定）を表示し、編集ボタンを出さない。
 
 初回取得や共有データの更新では、項目IDを基準に既存の行とイラストを再利用し、変わった内容だけを更新する。チェックの保存は1件ずつ送り、連打中も最新の選択を表示・端末保存する。保存中の再取得と古い取得応答の反映を避け、遅い応答で表情が戻らないようにする。チェック操作ではイラストが跳ね、解除時は揺れる。進捗のアニメーションも維持し、OSやブラウザーで動きを減らす設定が有効な場合は演出を止める。
 
@@ -23,9 +25,12 @@
 | 確認事項の操作・同期・未送信管理 | `public/js/checklist/checklist-controller.js` |
 | 確認事項のHTTP・端末保存 | `public/js/checklist/checklist-adapters.js` |
 | ブラウザー・サーバー共通の確認事項の制限 | `public/js/shared/checklist-rules.js` |
+| 一日の流れの共有・同期・端末保存 | `public/js/schedule/schedule-controller.js`・`public/js/schedule/schedule-model.js`・`public/js/schedule/schedule-adapters.js` |
+| ブラウザー・サーバー共通の一日の流れの制限（アイコン・件数・文字数・時刻形式） | `public/js/shared/schedule-rules.js` |
 | エリアの選択状態・変更通知 | `public/js/areas/area-state.js` |
 | 確認事項を保存するAPIの入口 | `functions/api/checklist.js`・`worker.js` |
 | 確認事項のルール・ユースケース・保存 | `server/checklist/checklist-domain.js`・`server/checklist/checklist-service.js`・`server/checklist/checklist-kv.js`・`server/checklist/checklist-object.js` |
+| 一日の流れを保存するAPIの入口・ルール・保存 | `functions/api/schedule.js`・`worker.js`・`server/schedule/` |
 | Durable Object専用Workerの設定 | `checklist-worker.js`・`wrangler.checklist.jsonc`（有効化は別途必要） |
 | 六本木の予定・リンク評価・お店・写真の出典 | `public/content/roppongi.html` |
 | 二子玉川の予定・リンク評価・お店・写真の出典 | `public/content/futakotamagawa.html` |
@@ -37,7 +42,7 @@
 | 全エリア共通のカフェカード・写真のレイアウト | `public/css/cafes.css` |
 | 全エリア共通のイルミネーション・イベント写真 | `public/css/illuminations.css` |
 | 散歩コース・店舗リンクの表示 | `public/css/routes.css` |
-| 散歩マップの設定（範囲・道路・敷地・名所・ルート・時間カード） | `public/js/walk-map/walk-maps.js` |
+| 散歩マップの設定（範囲・道路・敷地・名所・ルート・案内カード） | `public/js/walk-map/walk-maps.js` |
 | 散歩マップのDOM・店舗データの読み取り | `public/js/walk-map/walk-map.js` |
 | 散歩マップの座標計算・配置・SVG文字列 | `public/js/walk-map/walk-map-layout.js` |
 | 全エリア共通の掲載説明・更新日の連動 | `public/js/ui/publication.js` |
@@ -94,13 +99,15 @@ HTMLのインデントは2スペース。カフェ写真は `figure`・`a`・`im
 
 ### 一日の流れとディナー候補の比較
 
-`public/js/ui/plan-overview.js` が本文取得後、予定のある全エリアに共通の案内を生成する。本文・既存ID・カードの並び順は維持し、表示内容を別データへ複製しない。検討中のエリアには生成しない。
+`public/js/ui/plan-overview.js` が本文取得後、予定のある全エリアに共通の案内を生成する。本文・既存ID・カードの並び順は維持し、HTMLファイルは書き換えない。検討中のエリアには生成しない。
 
-- 昼の `.scene-inner` の先頭に `nav.plan-overview` を置く。本文の時刻付きh2から、集合・スケート・任意の移動・カフェ・イルミ・ディナー候補を本文順に並べる。食後の任意の寄り道は含めない。リンク先は既存見出しのID、時刻はその見出しと同じ親要素のtimeから読み、開始時刻を表示する。見出しや説明文は画面に出さず、時刻・アイコン・短い名前を線でつないだ1行のタイムラインにする。各予定の色は見出しが属する昼・夕方・夜の `.scene` から決め（`data-phase`）、ディナーのアイコンには候補の店数を重ねる。「一日の流れ」「候補」「店」は読み上げ用に残す。
+- 昼の `.scene-inner` の先頭に `section.plan-overview` を置く。初期データは本文の時刻付きh2から作り、集合・スケート・任意の移動・カフェ・イルミ・ディナー候補を並べる。食後の任意の寄り道は含めない。リンク先は既存見出しのID、時刻はその見出しと同じ親要素のtimeのdatetimeから読む。移動の予定名には見出しの文字を使うため、移動の見出しは12文字以内にする。見出しや説明文は画面に出さず、時刻・アイコン・短い名前を線でつないだ1行のタイムラインにする。各予定の色は見出しが属する昼・夕方・夜の `.scene` から決め（`data-phase`）、ディナーのアイコンには候補の店数を重ねる。「一日の流れ」「候補」「店」は読み上げ用に残す。
+- 表示する予定は共有された一日の流れ（上記の `/api/schedule`）で、時刻順に並べる。サーバーにつながっているときだけ、タイムラインの下に「編集」ボタンを出す。編集中は予定ごとに時刻・名前（12文字以内）・アイコン（集合・スケート・移動・カフェ・イルミ・ディナー・時計・その他）の欄と保存・削除ボタン、最後に追加欄を並べる。予定は1エリア10件まで。7件以上は横にスクロールする。
+- 本文の見出しから作った予定は、その見出しへのリンクを保つ。時刻を変えると、本文の見出し横の時刻も同じ時刻で表示する（HTMLは元の時刻のまま）。予定を削除しても本文の欄は残り、本文の時刻は元に戻る。画面から追加した予定はリンクにならず、直前の予定の色を使う。時刻は一日の流れだけに表示し、散歩マップ（`walk-maps.js`）には書かない。
 - `.dinner-header` の直後に、初期状態が閉じた `details.dinner-comparison` を置く。summaryは全店の写真を重ねて「n店を比較」とだけ表示する。中は全グループの `article.restaurant` を本文順に並べた `ul.comparison-list` で、1店ごとに写真・店名・料理と場所（`.restaurant-meta` の先頭span）・食べログの点数（`.score` がある店のみ）、お酒のグラス（`.drink-meter` の `data-drink-score`）、時計アイコンと時間（`.duration`）、コースの帯（`.xmas-status`）を表示する。店名と写真から元の店舗カードへ移動し、本命の店は金色の枠と `.pick-label` の文言で示す。
 - 時間がない店はダッシュを表示し、読み上げでは「本文に記載なし」と伝える。`.course-caution` がある店だけ、コースの帯をsummaryにした `details.comparison-course` で注意書きを開閉する。予算や未確認の条件を推測で追加しない。新規IDはエリア名を先頭に付け、再初期化で一覧を重複生成しない。
 
-スタイルは `public/css/plan-overview.css`、接続は `public/js/app.js`。構造チェックでは、各予定の見出しID・時刻と、比較に使う各店舗の必須情報を検証する。
+スタイルは `public/css/plan-overview.css`、接続は `public/js/app.js`。構造チェックでは、各予定の見出しID・時刻・移動の見出しの文字数、エリアIDが `CHECKLIST_AREAS` にあること、比較に使う各店舗の必須情報を検証する。新しいエリアを足すときは `public/js/shared/checklist-rules.js` の `CHECKLIST_AREAS` にIDを追加する（一日の流れの編集対象もこの一覧から決まる）。
 
 ### イルミネーションのイベント写真
 
@@ -128,7 +135,7 @@ HTMLのインデントは2スペース。カフェ写真は `figure`・`a`・`im
 
 散歩コースは全エリアで独立した `section.walk-map` とし、集合案内の後、リンク評価を含むスケート欄の直前に1つ置く。中は `details.walk-map-disclosure` で囲み、`open` を付けず初期状態では閉じる。`summary > h2` → `div.route-overview > figure`（空）→ 会場間の徒歩ルート → `details.route-destinations`（カフェ・ディナー別の店舗への徒歩ルート）の順にする。実線を基本の移動、点線を寄り道や別候補に使う。
 
-地図は画像ファイルを作らず、エリアごとに `public/js/walk-map/walk-maps.js` へ設定を書く。`public/js/walk-map/walk-map.js` が本文の読み込み後に地図を描き、空の `figure` に入れる。地図に時間のカード・番号・凡例が入るため、番号付きの予定リストやfigcaptionは置かない。設定のキーは `section.walk-map` のIDから `-route` を除いた名前（例：`roppongi-route` → `roppongi`）。座標はすべて `[緯度, 経度]`。
+地図は画像ファイルを作らず、エリアごとに `public/js/walk-map/walk-maps.js` へ設定を書く。`public/js/walk-map/walk-map.js` が本文の読み込み後に地図を描き、空の `figure` に入れる。地図に案内カード・番号・凡例が入るため、番号付きの予定リストやfigcaptionは置かない。設定のキーは `section.walk-map` のIDから `-route` を除いた名前（例：`roppongi-route` → `roppongi`）。座標はすべて `[緯度, 経度]`。
 
 | 設定 | 内容 |
 | --- | --- |
@@ -139,7 +146,7 @@ HTMLのインデントは2スペース。カフェ写真は `figure`・`a`・`im
 | `landmarks` | 駅・高い建物・東京タワー。範囲外の目印は方角の端に「〜方面」として表示 |
 | `spots` | スケート・イルミ・ツリー・マーケット等の、お店以外の立ち寄り先 |
 | `stops`・`routes`・`walkTime` | 番号の丸、実線・点線のルート、所要時間のラベル |
-| `cards`・`legend` | 時間のカードと凡例。地図の空いている所に `x`・`y`（地図の単位、幅は `size`）で置く |
+| `cards`・`legend` | 案内カード（番号・場所名・アイコンと短い説明）と凡例。予定の時刻は一日の流れで編集・共有するため、カードには `time` を書かない（設計チェックで検証）。地図の空いている所に `x`・`y`（地図の単位、幅は `size`）で置く |
 
 **お店は地図の設定に書かず、カフェ・ディナーのカードに属性を付ける。** カードを足せば地図にも出る。
 

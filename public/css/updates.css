@@ -174,8 +174,8 @@
 .checks-status[data-shared="false"] { color: #8a4727; }
 .checks-status[data-shared="false"]::before { content: "! "; }
 .checks-status:empty { display: none; }
-/* Checklist editing: icon buttons drawn with masks so they follow the text colour. */
-.checks {
+/* Editing icons for the checklist and the day schedule, drawn with masks so they follow the text colour. */
+:root {
   --icon-pencil: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4.5 19.5h4l10-10a2.1 2.1 0 0 0-4-4l-10 10z'/%3E%3Cpath d='M13.5 6.5l4 4'/%3E%3C/svg%3E");
   --icon-trash: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4.5 7h15M9.5 7V4.5h5V7M6.5 7l.9 12.5h9.2L17.5 7M10.2 11v5M13.8 11v5'/%3E%3C/svg%3E");
   --icon-check: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E");

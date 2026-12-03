@@ -464,21 +464,134 @@ function checkPlanOverview() {
   assert.equal(empty.childElementCount, 0, 'Do not fill a planned area with empty UI');
 }
 
+async function checkScheduleEditing() {
+  const env = environment();
+  env.load(['js/ui/plan-overview.js', 'js/schedule/schedule-controller.js', '../server/schedule/schedule-domain.js']);
+  const settle = async () => { for (let i = 0; i < 40; i++) await Promise.resolve(); };
+  const copy = value => JSON.parse(JSON.stringify(value));
+  const panel = new Element('section', { id: 'roppongi', class: 'area-panel' });
+  const scenes = ['scene-day', 'scene-sunset', 'scene-night'].map(cls => {
+    const scene = element('div', cls); const inner = element('div', 'scene-inner');
+    scene.append(inner); panel.append(scene); return inner;
+  });
+  env.document.body.append(panel);
+  const times = {};
+  function stop(container, cls, id, label, hour) {
+    const wrapper = element('section', cls); const header = element('header');
+    times[id] = new Element('time', { datetime: `2026-12-23T${hour}:00+09:00` }, hour);
+    header.append(times[id], new Element('h2', { id }, label));
+    wrapper.append(header); container.append(wrapper); return wrapper;
+  }
+  stop(scenes[0], 'meeting', 'roppongi-meeting', '集合場所', '15:00');
+  stop(scenes[0], 'skate-gallery', 'roppongi-skate', 'スケート', '15:30');
+  stop(scenes[1], 'cafe-section', 'roppongi-cafe', 'カフェ', '16:30');
+  const dinner = stop(scenes[2], 'dinner-stop', 'roppongi-dinner', 'ディナー候補', '20:00');
+  const store = new Element('article', { id: 'roppongi-store', class: 'restaurant' });
+  const meta = element('div', 'restaurant-meta'); meta.append(element('span', '', 'フレンチ'));
+  store.append(meta, element('h4', '', '店'), element('span', 'xmas-status', '通常コース'));
+  dinner.append(store);
+  const seedOf = (id, hour, label, icon) => ({ id, target: id, time: hour, label, icon });
+  let server = { roppongi: [
+    seedOf('roppongi-meeting', '15:00', '集合', 'meeting'), seedOf('roppongi-skate', '15:45', 'スケート', 'skate'),
+    { id: 'roppongi-plan-1', time: '16:00', label: 'お茶', icon: 'cafe' }, seedOf('roppongi-dinner', '19:00', 'ディナー', 'dinner')
+  ] };
+  const requests = [];
+  const gateway = {
+    read: async () => ({ ok: true, areas: copy(server) }),
+    write: async body => {
+      requests.push(copy(body));
+      const result = env.context.applyScheduleOperation(copy(server), copy(body), { newId: () => 'roppongi-plan-2' });
+      server = copy(result.areas);
+      return { ok: result.status === 200, areas: copy(server) };
+    }
+  };
+  const schedule = env.context.createScheduleController({ gateway, cache: { load: () => null, save() {} } });
+  env.context.initializePlanOverview(panel, schedule);
+  const overview = scenes[0].children[0];
+  const labels = () => overview.querySelectorAll('.plan-overview-stop').map(entry => entry.querySelector('.plan-overview-label').textContent);
+  const toggle = overview.querySelector('.plan-edit-toggle');
+  assert.deepEqual(labels(), ['集合', 'スケート', 'カフェ', 'ディナー候補'], 'The page markup shows until the shared schedule arrives');
+  assert.equal(toggle.hidden, true, 'Editing waits for the server');
+  await schedule.pull(); await settle();
+  assert.deepEqual(labels(), ['集合', 'スケート', 'お茶', 'ディナー候補'], 'The shared schedule replaces the markup');
+  assert.equal(requests.length, 0, 'An existing shared schedule is not reseeded');
+  const entries = overview.querySelectorAll('.plan-overview-stop');
+  assert.deepEqual(entries.map(entry => entry.tag), ['a', 'a', 'span', 'a'], 'Only stops with a body section are links');
+  assert.deepEqual(entries.map(entry => entry.getAttribute('data-phase')), ['day', 'day', 'day', 'night'], 'An added stop takes the previous stop colour');
+  assert.equal(entries[1].querySelector('time').textContent, '15:45');
+  assert.equal(times['roppongi-skate'].textContent, '15:45', 'Edited times are shown in the body');
+  assert.equal(times['roppongi-skate'].getAttribute('datetime'), '2026-12-23T15:45:00+09:00');
+  assert.equal(times['roppongi-cafe'].textContent, '16:30', 'A removed stop leaves its body time as written');
+  assert.equal(toggle.hidden, false);
+
+  await toggle.emit('click');
+  const editor = overview.querySelector('.plan-editor');
+  assert.equal(editor.hidden, false);
+  assert.equal(toggle.getAttribute('aria-pressed'), 'true');
+  let rows = overview.querySelectorAll('.plan-editor-row');
+  assert.equal(rows.length, 4);
+  const [time, label, select] = rows[2].children;
+  time.value = '17:10'; label.value = ' お茶する '; select.value = 'clock';
+  await rows[2].emit('input');
+  await rows[2].emit('submit'); await settle();
+  assert.deepEqual(requests.at(-1), { op: 'edit', area: 'roppongi', id: 'roppongi-plan-1', time: '17:10', label: 'お茶する', icon: 'clock' });
+  assert.deepEqual(labels(), ['集合', 'スケート', 'お茶する', 'ディナー候補']);
+
+  const add = overview.querySelector('.plan-editor-add');
+  add.children[0].value = '20:30'; add.children[1].value = '夜景'; add.children[2].value = 'lights';
+  await add.emit('submit'); await settle();
+  assert.deepEqual(requests.at(-1), { op: 'add', area: 'roppongi', time: '20:30', label: '夜景', icon: 'lights' });
+  assert.equal(add.children[1].value, '', 'The add form is cleared for the next stop');
+  assert.deepEqual(labels(), ['集合', 'スケート', 'お茶する', 'ディナー候補', '夜景']);
+  assert.equal(overview.querySelectorAll('.plan-overview-stop')[4].getAttribute('data-phase'), 'night');
+
+  rows = overview.querySelectorAll('.plan-editor-row');
+  rows[0].children[1].value = '入力中'; await rows[0].emit('input');
+  server.roppongi[0].label = '待ち合わせ';
+  await schedule.pull(); await settle();
+  assert.equal(rows[0].children[1].value, '入力中', 'A remote change does not overwrite typing in progress');
+  assert.equal(labels()[0], '待ち合わせ');
+
+  env.window.confirm = () => false;
+  await rows[1].children[4].emit('click');
+  assert.equal(requests.at(-1).op, 'add', 'Cancelling the confirmation keeps the stop');
+  env.window.confirm = () => true;
+  await rows[1].children[4].emit('click'); await settle();
+  assert.deepEqual(requests.at(-1), { op: 'delete', area: 'roppongi', id: 'roppongi-skate' });
+  assert.equal(overview.querySelectorAll('.plan-editor-row').length, 4);
+  assert.equal(times['roppongi-skate'].textContent, '15:30', 'Deleting a stop restores the body time from the page');
+
+  await toggle.emit('click');
+  assert.equal(editor.hidden, true);
+  assert.equal(overview.querySelectorAll('.plan-editor-row').length, 0, 'Unsaved typing is discarded when editing ends');
+  gateway.read = async () => { throw new Error('offline'); };
+  await schedule.pull(); await settle();
+  assert.equal(toggle.hidden, true, 'Editing is hidden while disconnected');
+}
+
 function checkInitialization() {
   const calls = [];
-  let ready, onTabChange, onLayoutChange;
+  let ready, onTabChange, onLayoutChange, onScheduleChange;
   let selected = 'first';
   const panel = { id: 'first', querySelectorAll: () => [] };
+  const listeners = {};
+  const schedule = {
+    pull() { calls.push('schedule'); },
+    subscribe(callback) { onScheduleChange = callback; }
+  };
   const context = {
-    document: { querySelector: () => ({ getAttribute: () => 'first' }), getElementById: () => panel },
+    document: { querySelector: () => ({ getAttribute: () => 'first' }), getElementById: () => panel,
+      addEventListener: (type, fn) => { listeners[type] = fn; }, visibilityState: 'visible' },
+    window: { addEventListener: (type, fn) => { listeners[type] = fn; } },
     createAreaState: () => ({ get: () => selected, set: value => { selected = value; } }),
     createChecklistGateway: () => ({}), createChecklistCache: () => ({}),
+    createScheduleGateway: () => ({}), createScheduleCache: () => ({}), createScheduleController: () => schedule,
     initializeUpdates() { calls.push('updates'); },
     initializeKeyboardFocus() { calls.push('focus'); },
     initializeStorePhotos(_loader, areas) { assert.equal(areas.get(), 'first'); calls.push('store-photos'); return root => { assert.equal(root, panel); calls.push('enhance-photos'); }; },
     createStorePhotoLoader: () => () => Promise.resolve({}),
     loadAreaPanels(callback) { calls.push('load'); ready = callback; },
-    initializePlanOverview(root) { assert.equal(root, panel); calls.push('overview'); },
+    initializePlanOverview(root, shared) { assert.equal(root, panel); assert.equal(shared, schedule); calls.push('overview'); },
     initializePublicationNotes(root) { assert.equal(root, panel); calls.push('publication'); },
     initializeRatings(root) { assert.equal(root, panel); calls.push('ratings'); },
     initializeWalkMaps(root) { assert.equal(root, panel); calls.push('maps'); },
@@ -488,9 +601,13 @@ function checkInitialization() {
     initializePageTools() { calls.push('tools'); return () => calls.push('refresh-tools'); }
   };
   new vm.Script(withoutImports(fs.readFileSync(path.join(publicDir, 'js/app.js'), 'utf8'))).runInNewContext(context);
-  assert.deepEqual(calls, ['updates', 'focus', 'store-photos', 'sky', 'tabs', 'tools', 'load'], 'Navigation is ready before any area content returns');
+  assert.deepEqual(calls, ['updates', 'schedule', 'focus', 'store-photos', 'sky', 'tabs', 'tools', 'load'], 'Navigation is ready before any area content returns');
+  onScheduleChange();
+  assert.equal(calls.pop(), 'refresh-sky', 'Schedule edits recalculate the sky for the new page height');
+  listeners.visibilitychange();
+  assert.equal(calls.pop(), 'schedule', 'Returning to the page fetches shared schedule changes');
   ready(panel, true);
-  assert.deepEqual(calls.slice(7), ['overview', 'publication', 'enhance-photos', 'ratings', 'maps', 'galleries', 'hash', 'refresh-sky', 'refresh-tools']);
+  assert.deepEqual(calls.slice(8), ['overview', 'publication', 'enhance-photos', 'ratings', 'maps', 'galleries', 'hash', 'refresh-sky', 'refresh-tools']);
   onTabChange('first');
   assert.deepEqual(calls.slice(-3), ['refresh-sky', 'refresh-galleries', 'refresh-tools']);
   onLayoutChange();
@@ -1015,5 +1132,5 @@ checkInitialization();
 checkPublication();
 checkUpdatesProgress();
 checkPlanOverview();
-Promise.all([checkPageTools(), checkStorePhotos(), checkStorePhotoPreloading(), checkChecklistOrdering(), checkChecklistOrdering(false), checkAreaLoading()]).then(() => console.log('PASS: JS syntax, plan overview/dinner comparison, ratings, tabs/hash/keyboard, galleries, store photo viewer/adaptive bounded preloading, sky/effects, route navigation, publication dates, checklist ordering/cold start and independent area loading'))
+Promise.all([checkScheduleEditing(), checkPageTools(), checkStorePhotos(), checkStorePhotoPreloading(), checkChecklistOrdering(), checkChecklistOrdering(false), checkAreaLoading()]).then(() => console.log('PASS: JS syntax, plan overview/shared schedule editing/dinner comparison, ratings, tabs/hash/keyboard, galleries, store photo viewer/adaptive bounded preloading, sky/effects, route navigation, publication dates, checklist ordering/cold start and independent area loading'))
   .catch(error => { console.error(error); throw error; });

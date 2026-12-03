@@ -15,6 +15,7 @@ public/
   js/
     app.js                 唯一の起動点・依存の組み立て
     checklist/             確認事項の状態・同期・通信・画面
+    schedule/              一日の流れの状態・同期・通信
     areas/                 本文取得・選択状態・タブ
     walk-map/              地図設定・配置計算・描画
     effects/               空・季節の演出
@@ -22,6 +23,7 @@ public/
     shared/                ブラウザー・サーバー共通のルール
 server/
   checklist/               確認事項のルール・操作・HTTP・保存先
+  schedule/                一日の流れのルール・HTTP・保存先
 functions/                 Pages APIの入口
 scripts/                   検証・生成・ローカルプレビュー
 ```
@@ -42,6 +44,11 @@ HTMLとエリア本文の相対URLは `public/index.html`、CSSの `url(...)` �
 | HTTP・端末保存 | `public/js/checklist/checklist-adapters.js` | fetch、localStorage、時計・待機 |
 | DOM・編集フォーム・演出 | `public/js/checklist/checklist.js` | controller、model、エリア状態 |
 | 選択中のエリアと変更通知 | `public/js/areas/area-state.js` | JavaScriptの標準機能 |
+| 一日の流れの入力ルール・並び順 | `public/js/shared/schedule-rules.js` | `checklist-rules.js`（エリア一覧） |
+| 一日の流れの応答検証・楽観的な変更 | `public/js/schedule/schedule-model.js` | shared rules |
+| 一日の流れの操作・同期 | `public/js/schedule/schedule-controller.js` | model、注入されたgateway/cache |
+| 一日の流れのHTTP・端末保存 | `public/js/schedule/schedule-adapters.js` | fetch、localStorage、時計・待機 |
+| 一日の流れのDOM・編集フォーム・本文時刻の表示 | `public/js/ui/plan-overview.js` | 一日の流れのcontroller、shared rules |
 | 起動と依存の組み立て | `public/js/app.js` | 各機能と具体的なアダプター |
 
 controllerからDOM、fetch、localStorageを直接呼ばない。外部接続はオブジェクトの関数として渡す。画面はcontrollerのsnapshotを描き、チェック・編集・同期を依頼する。
@@ -64,7 +71,13 @@ pendingChecks: 未送信・未確定の {id, checked}
 
 確認事項の進捗値とtransitionは `.checks-progress` 自身だけに置き、`--checks-progress` は `inherits: false` で登録する。祖先のカードで進捗をアニメーションさせると、キャラを含む子孫にも各フレームの値が継承されるため。再取得・保存応答・高さ再計算で進捗値や行の表示状態が変わらない場合は、styleとhidden属性を書き直さない。跳ねる・揺れる演出と進捗アニメーションは維持する。継承を無効にした登録プロパティでスタイル再計算の範囲を狭められることは [MDNのプロパティ登録の説明](https://developer.mozilla.org/en-US/docs/Web/CSS/Guides/Properties_and_values_API/Registering_properties) を参照。
 
-予定一覧とディナー比較は `public/js/ui/plan-overview.js` が各エリアの本文取得後に生成する。時刻・店舗の条件は既存DOMから読み、別のデータや店舗別処理を増やさない。`public/js/app.js` でハッシュ位置の復元・背景再計算より先に接続し、比較欄を開くときも背景を再計算する。スタイルは `public/css/plan-overview.css` にまとめる。
+予定一覧とディナー比較は `public/js/ui/plan-overview.js` が各エリアの本文取得後に生成する。店舗の条件は既存DOMから読み、別のデータや店舗別処理を増やさない。`public/js/app.js` でハッシュ位置の復元・背景再計算より先に接続し、比較欄を開くときも背景を再計算する。スタイルは `public/css/plan-overview.css` にまとめる。
+
+予定一覧だけは利用者が編集できる共有データを正本にする。本文の時刻付き見出しから作った予定はエリアごとの初期データ（`seed`）で、サーバーにそのエリアの予定がないときに1回だけ送る。`seed` はサーバー側で既存の予定を上書きしない。各予定は `{id, time: "HH:MM", label, icon, target?}` で、`target` は本文の見出しIDを指し、本文由来の予定にだけ付く。`edit` は時刻・名前・アイコンだけを変え、`target` は変えない。追加した予定のIDはサーバーで `エリア-plan-xxxxxxxx` を生成する。
+
+controllerは1つを `app.js` で作り、全エリアの画面が `register(area, seed)` と `subscribe` で共有する。読み込み前は端末保存（キー `christmas2026-schedule`、`{version: 1, areas}`）の確定値、なければ本文の予定を表示する。サーバーの予定は時刻順で、編集はその場で表示に重ね、書き込みは1件ずつ送る。書き込み中の再取得と古い取得応答は反映しない。失敗した編集は取り消して案内を出す。編集はつながっているときだけ受け付け、未送信のまま端末に残さない。他の人の変更は、ページに戻ったとき・オンラインに戻ったときに取り込む。編集中の行に入力があれば、届いた変更で上書きしない。予定の変更・編集欄の開閉でページの高さが変わるため、背景を再計算する。
+
+本文の見出し横のtimeは、対応する予定の時刻で表示を上書きする（textとdatetime）。予定がなくなったときは本文に書かれた元の時刻へ戻す。HTMLファイルは変更しない。
 
 ## サーバー
 
@@ -83,6 +96,12 @@ Pages Function / Workers入口
 `CHECKLIST_STORE` バインディングがなければ、従来の `CHECKS` とキー `checklist` を使う。データ形式と `/api/checklist` のURLは維持する。KVアダプターは `writeIntervalMs: 1100` を返し、ブラウザー側は前の保存応答からその間隔を空ける。
 
 KVでは複数端末のread-modify-writeを原子的に確定できない。ブラウザーのキューと間隔調整はその端末内の対策であり、複数端末の同時更新を保証しない。KVアダプターを使っている間はこの制約が残る。
+
+### 一日の流れ
+
+`/api/schedule` は `worker.js` の `handleSchedule` → `server/schedule/schedule-http.js` → `schedule-domain.js`（共有 `schedule-rules.js`）→ `schedule-kv.js` の順に処理する。確認事項と同じ `CHECKS` のKVに、キー `schedule` で `{areas: {エリアID: 予定[]}}` を保存するため、Cloudflareの設定追加は不要。応答は `{areas, writeIntervalMs}`。追加する予定のIDはHTTP層でtransformの前に1回だけ作る。
+
+KVを使うため、上記と同じく2台の端末がほぼ同時に保存すると片方の変更が失われることがある。`CHECKLIST_STORE` を接続しても一日の流れはKVのまま。原子的な更新が必要になったら、`repository.update(transform)` の契約を保ったまま保存アダプターを追加する。
 
 ### 原子的に更新する保存先
 
@@ -124,6 +143,6 @@ node scripts/check_architecture.cjs
 
 `npm test` は2つのJavaScriptチェックを実行する。Node.js 20以降を使う。パッケージのインストールは不要。
 
-構造チェックはHTMLとモジュールの参照・exportを確認する。操作チェックは模擬DOMで、初期化順・タブ・フォーカス・写真・演出の起動条件・チェック項目を確認する。設計チェックは、DOMを使わず未送信操作の復元・再送、古い応答、編集との順序、入力検証、KV互換性、原子的な保存アダプターと初回インポートを検証する。
+構造チェックはHTMLとモジュールの参照・exportを確認する。操作チェックは模擬DOMで、初期化順・タブ・フォーカス・写真・演出の起動条件・チェック項目と、一日の流れの共有値の表示・本文時刻の上書き・編集・追加・削除・入力中の保護を確認する。設計チェックは、DOMを使わず未送信操作の復元・再送、古い応答、編集との順序、入力検証、KV互換性、原子的な保存アダプターと初回インポート、一日の流れの初期データ・並び順・入力検証・楽観的な変更・KV保存を検証する。
 
 模擬DOMは描画エンジンではない。CSSの合成・ちらつきやCloudflare実環境でのトランザクション動作を検証したものとは扱わない。

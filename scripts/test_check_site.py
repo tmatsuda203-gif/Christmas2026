@@ -55,6 +55,16 @@ class SiteValidationTests(unittest.TestCase):
                      lambda s: s.replace('datetime="2026-12-23T15:00:00+09:00"', '', 1),
                      'Plan overview requires a time with datetime beside its heading')
 
+    def test_transfer_heading_fits_schedule_name(self):
+        self.rejects('content/jingugaien.html',
+                     lambda s: s.replace('>表参道へ</h2>', '>表参道のキャットストリートへ歩く</h2>', 1),
+                     'Transfer headings become schedule names')
+
+    def test_planned_area_is_schedule_area(self):
+        self.rejects('js/shared/checklist-rules.js',
+                     lambda s: s.replace("'jingugaien', ", '', 1),
+                     'Add the area ID to CHECKLIST_AREAS')
+
     def test_comparison_requires_course_status(self):
         self.rejects('content/futakotamagawa.html',
                      lambda s: s.replace('class="xmas-status"', 'class="missing-course-status"', 1),

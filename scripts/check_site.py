@@ -11,6 +11,8 @@ import sys
 from urllib.parse import unquote, urlsplit
 
 
+# Mirrors SCHEDULE_MAX_LABEL in public/js/shared/schedule-rules.js.
+SCHEDULE_MAX_LABEL = 12
 VOID_TAGS = set('area base br col embed hr img input link meta param source track wbr'.split())
 
 
@@ -22,6 +24,7 @@ class Node:
         self.line = line
         self.children = []
         self.has_text = False
+        self.text = ''
 
     def has_class(self, name):
         return name in self.attrs.get('class', '').split()
@@ -49,6 +52,7 @@ class Parser(HTMLParser):
             self.stack.append(node)
 
     def handle_data(self, data):
+        self.stack[-1].text += data
         if data.strip():
             self.stack[-1].has_text = True
 
@@ -82,13 +86,18 @@ def expect_children(node, expected, report, message):
     return valid
 
 
-def check_plan_overview_sources(panel, report):
+def check_plan_overview_sources(panel, report, schedule_areas):
     # The shared overview is generated from these existing sources in every planned area.
     sections = ('meeting', 'skate-gallery', 'cafe-section', 'dinner-header')
     stops = [panel.find(name) for name in sections]
-    stops += [n for n in panel.walk() if n.attrs.get('data-stage') == 'lights']
+    lights = [n for n in panel.walk() if n.attrs.get('data-stage') == 'lights']
+    stops += lights
     stops += [n for n in panel.walk() if matches(n, 'header', 'stop-header')]
     optional_nodes = {child for n in panel.walk() if matches(n, 'details', 'extra') for child in n.walk()}
+    # Other timed headings are transfers, whose heading text becomes the editable stop name.
+    named_nodes = {child for n in [*map(panel.find, sections), *lights] if n for child in n.walk()}
+    if panel.find('dinner-header') and panel.attrs.get('id') not in schedule_areas:
+        report(panel, 'Add the area ID to CHECKLIST_AREAS so its day schedule can be edited and shared')
     for stop in filter(None, stops):
         if stop in optional_nodes:
             continue
@@ -100,6 +109,8 @@ def check_plan_overview_sources(panel, report):
         time = next((n for n in parent.walk() if n.tag == 'time'), None)
         if time is None or not re.fullmatch(r'\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\+09:00', time.attrs.get('datetime', '')) or not time.has_text:
             report(heading, 'Plan overview requires a time with datetime beside its heading')
+        if heading not in named_nodes and len(heading.text.strip()) > SCHEDULE_MAX_LABEL:
+            report(heading, f'Transfer headings become schedule names; keep them to {SCHEDULE_MAX_LABEL} characters')
     for card in (n for n in panel.walk() if matches(n, 'article', 'restaurant')):
         meta = card.find('restaurant-meta')
         if (not card.attrs.get('id') or not any(n.tag == 'h4' and n.has_text for n in card.walk())
@@ -111,8 +122,8 @@ def check_plan_overview_sources(panel, report):
             report(card, 'Dinner comparison requires the existing course/booking status')
 
 
-def check_area_structure(panel, report):
-    check_plan_overview_sources(panel, report)
+def check_area_structure(panel, report, schedule_areas):
+    check_plan_overview_sources(panel, report, schedule_areas)
     text_phase = panel.attrs.get('data-content-phase') == 'text'
     scenes = (('div', 'scene-day'), ('div', 'scene-sunset'), ('div', 'scene-night'))
     if not expect_children(panel, scenes, report, 'Area requires day, sunset and night scenes in this order'):
@@ -363,6 +374,12 @@ def check(public_dir):
         if href.startswith('#') and href[1:] not in ids:
             report(node, f'Link refers to missing ID: {href}')
 
+    rules = (root / 'js/shared/checklist-rules.js').read_text(encoding='utf-8')
+    listed = re.search(r'CHECKLIST_AREAS\s*=\s*\[([^\]]*)\]', rules)
+    schedule_areas = set(re.findall(r"'([^']+)'", listed[1])) if listed else set()
+    label_rule = re.search(r'SCHEDULE_MAX_LABEL\s*=\s*(\d+)', (root / 'js/shared/schedule-rules.js').read_text(encoding='utf-8'))
+    if not label_rule or int(label_rule[1]) != SCHEDULE_MAX_LABEL:
+        report(Node(source='js/shared/schedule-rules.js'), 'Keep SCHEDULE_MAX_LABEL in step with scripts/check_site.py')
     for panel in panels:
         stages = Counter(n.attrs['data-stage'] for n in panel.walk() if 'data-stage' in n.attrs)
         if stages and stages != Counter({'skate': 1, 'cafe': 1, 'lights': 1}):
@@ -370,7 +387,7 @@ def check(public_dir):
         if panel.find('cafe-section') and not stages:
             report(panel, 'Populated area is missing data-stage markers')
         if stages or panel.find('cafe-section'):
-            check_area_structure(panel, report)
+            check_area_structure(panel, report, schedule_areas)
 
     for section in [n for n in nodes if n.has_class('cafe-section')]:
         if (not section.children or not matches(section.children[0], 'header', 'stop-header')

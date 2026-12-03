@@ -5,7 +5,8 @@
 .cafe-card,
 .skate-rating,
 .skate-layout,
-.gallery-layout {
+.gallery-layout,
+.plan-overview {
   --control-bg: #fffdf9;
   --control-ink: #542b39;
   --control-border: #9a7869;

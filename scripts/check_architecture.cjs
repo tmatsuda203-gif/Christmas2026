@@ -12,6 +12,11 @@ const { applyChecklistOperation, pickCharacter } = load(path.join(root, 'server/
 const { handleChecklistRequest } = load(path.join(root, 'server/checklist/checklist-http.js'));
 const { createKVChecklistRepository } = load(path.join(root, 'server/checklist/checklist-kv.js'));
 const { ChecklistStore } = load(path.join(root, 'server/checklist/checklist-object.js'));
+const { applyScheduleOperation } = load(path.join(root, 'server/schedule/schedule-domain.js'));
+const { handleScheduleRequest } = load(path.join(root, 'server/schedule/schedule-http.js'));
+const { createKVScheduleRepository } = load(path.join(root, 'server/schedule/schedule-kv.js'));
+const { createScheduleController } = load(path.join(root, 'public/js/schedule/schedule-controller.js'));
+const { createScheduleCache, createScheduleGateway } = load(path.join(root, 'public/js/schedule/schedule-adapters.js'));
 const { buildWalkMap } = load(path.join(root, 'public/js/walk-map/walk-map-layout.js'));
 const { WALK_MAPS } = load(path.join(root, 'public/js/walk-map/walk-maps.js'));
 const clone = value => value === undefined ? undefined : JSON.parse(JSON.stringify(value));
@@ -147,6 +152,9 @@ function checkMaps() {
     assert.match(layout.markup, /&lt;cafe &amp; name&gt;/);
     assert.doesNotMatch(layout.markup, /NaN|Infinity|\[object Object\]/);
     assert.equal(JSON.stringify(config), before);
+    for (const card of config.cards || []) {
+      assert.equal([card, ...card.rows].some(entry => 'time' in entry), false, `${area}: map cards do not repeat schedule times`);
+    }
   }
 }
 
@@ -216,13 +224,151 @@ async function checkAtomicStore() {
   assert.equal(forwarded, true);
 }
 
+const stop = (id, time, extra = {}) => ({ id, time, label: id, icon: 'clock', ...extra });
+
+function checkScheduleRules() {
+  const newId = () => 'roppongi-plan-new';
+  const seeded = applyScheduleOperation({}, { op: 'seed', area: 'roppongi', stops: [
+    stop('late', '18:00', { target: 'late' }), stop('early', '15:00'), stop('early', '16:00'), stop('Bad', '15:30'),
+    stop('night', '25:00'), { ...stop('long', '15:10'), label: 'x'.repeat(13) }, { ...stop('icon', '15:20'), icon: 'rocket' }
+  ] }, { newId });
+  assert.deepEqual(clone(seeded.areas.roppongi).map(entry => entry.id), ['early', 'late'], 'Seeds drop invalid stops and sort by time');
+  assert.equal(seeded.areas.roppongi[1].target, 'late');
+  const again = applyScheduleOperation(seeded.areas, { op: 'seed', area: 'roppongi', stops: [] }, { newId });
+  assert.equal(again.changed, false, 'A later seed never overwrites the shared schedule');
+  assert.equal(applyScheduleOperation({}, { op: 'add', area: 'roppongi', time: '15:00', label: 'a', icon: 'clock' }, { newId }).status, 409);
+  assert.equal(applyScheduleOperation({}, { op: 'seed', area: 'nowhere', stops: [] }, { newId }).status, 400);
+  assert.equal(applyScheduleOperation(null, null, { newId }).status, 400);
+  const before = JSON.stringify(seeded.areas);
+  const added = applyScheduleOperation(seeded.areas, { op: 'add', area: 'roppongi', time: '17:00', label: ' 夜景 ', icon: 'lights', target: 'late' }, { newId });
+  assert.deepEqual(clone(added.areas.roppongi).map(entry => entry.id), ['early', 'roppongi-plan-new', 'late']);
+  assert.deepEqual(clone(added.areas.roppongi[1]), { id: 'roppongi-plan-new', time: '17:00', label: '夜景', icon: 'lights' }, 'Added stops never link to a section');
+  assert.equal(JSON.stringify(seeded.areas), before, 'Rules do not mutate the saved snapshot');
+  const edited = applyScheduleOperation(added.areas, { op: 'edit', area: 'roppongi', id: 'late', time: '14:00', label: 'ディナー', icon: 'dinner', target: 'x' }, { newId });
+  assert.deepEqual(clone(edited.areas.roppongi[0]), { id: 'late', time: '14:00', label: 'ディナー', icon: 'dinner', target: 'late' }, 'Editing keeps the section link and re-sorts');
+  assert.equal(applyScheduleOperation(added.areas, { op: 'edit', area: 'roppongi', id: 'missing', time: '14:00', label: 'a', icon: 'clock' }, { newId }).status, 404);
+  assert.equal(applyScheduleOperation(added.areas, { op: 'edit', area: 'roppongi', id: 'late', time: '9:00', label: 'a', icon: 'clock' }, { newId }).status, 400);
+  assert.equal(applyScheduleOperation(added.areas, { op: 'delete', area: 'roppongi', id: 'missing' }, { newId }).changed, false);
+  assert.deepEqual(clone(applyScheduleOperation(added.areas, { op: 'delete', area: 'roppongi', id: 'early' }, { newId }).areas.roppongi).map(entry => entry.id), ['roppongi-plan-new', 'late']);
+  const full = { roppongi: Array.from({ length: 10 }, (_value, index) => stop(`s${index}`, '15:00')) };
+  assert.equal(applyScheduleOperation(full, { op: 'add', area: 'roppongi', time: '15:00', label: 'a', icon: 'clock' }, { newId }).status, 400);
+}
+
+async function checkScheduleHttpAndKV() {
+  let stored = null;
+  let puts = 0;
+  const repository = createKVScheduleRepository({
+    get: async key => { assert.equal(key, 'schedule'); return clone(stored); },
+    put: async (key, value) => { assert.equal(key, 'schedule'); puts++; stored = JSON.parse(value); }
+  });
+  const ids = [];
+  const scheduleServices = { newId: area => { ids.push(area); return `${area}-plan-test`; } };
+  assert.equal((await handleScheduleRequest({ method: 'PUT' }, repository, scheduleServices)).status, 405);
+  assert.equal((await handleScheduleRequest({ method: 'GET' }, null, scheduleServices)).status, 503);
+  const empty = await (await handleScheduleRequest({ method: 'GET' }, repository, scheduleServices)).json();
+  assert.deepEqual(clone(empty.areas), {}, 'An empty store reads as no saved areas');
+  assert.equal(empty.writeIntervalMs, 1100);
+  await handleScheduleRequest(request({ op: 'seed', area: 'roppongi', stops: [stop('a', '15:00')] }), repository, scheduleServices);
+  assert.equal(puts, 1);
+  await handleScheduleRequest(request({ op: 'seed', area: 'roppongi', stops: [] }), repository, scheduleServices);
+  assert.equal(puts, 1, 'An unchanged seed does not write');
+  const added = await handleScheduleRequest(request({ op: 'add', area: 'roppongi', time: '16:00', label: 'b', icon: 'cafe' }), repository, scheduleServices);
+  assert.equal(added.status, 200);
+  assert.deepEqual(ids, ['roppongi']);
+  assert.deepEqual(stored.areas.roppongi.map(entry => entry.id), ['a', 'roppongi-plan-test']);
+  const invalid = await handleScheduleRequest(request({ op: 'edit', area: 'roppongi', id: 'a', time: 'x', label: 'b', icon: 'cafe' }), repository, scheduleServices);
+  assert.equal(invalid.status, 400);
+  assert.equal((await invalid.json()).areas.roppongi.length, 2, 'Errors return the current schedule');
+  assert.equal((await handleScheduleRequest({ method: 'POST', json: async () => { throw new Error('json'); } }, repository, scheduleServices)).status, 400);
+  const failed = await handleScheduleRequest({ method: 'GET' }, { read: async () => { throw new Error('storage'); } }, scheduleServices);
+  assert.equal(failed.status, 503);
+  const { handleSchedule } = load(path.join(root, 'worker.js'));
+  const response = await handleSchedule({ method: 'GET' }, { CHECKS: { get: async () => ({ areas: { roppongi: [stop('a', '15:00')] } }) } });
+  assert.deepEqual(clone((await response.json()).areas.roppongi).map(entry => entry.id), ['a'], 'The schedule shares the existing KV binding');
+}
+
+async function checkScheduleController() {
+  const values = new Map();
+  const cache = createScheduleCache(() => ({ getItem: key => values.get(key) ?? null, setItem: (key, value) => values.set(key, value) }));
+  let server = {};
+  let offline = false;
+  const requests = [];
+  const replies = [];
+  const gateway = {
+    read: async () => { if (offline) throw new Error('offline'); return { ok: true, areas: clone(server) }; },
+    write: body => { requests.push(body); return new Promise(resolve => replies.push(() => {
+      const result = applyScheduleOperation(server, body, { newId: area => `${area}-plan-1` });
+      server = clone(result.areas);
+      resolve({ ok: result.status === 200, areas: clone(server) });
+    })); }
+  };
+  const controller = createScheduleController({ gateway, cache });
+  let changes = 0;
+  controller.subscribe(() => changes++);
+  controller.register('roppongi', [stop('meeting', '15:00', { target: 'meeting' })]);
+  assert.equal(requests.length, 0, 'Nothing is seeded before the server has been read');
+  assert.equal(controller.snapshot('roppongi').stops[0].id, 'meeting', 'The page markup shows before the server answers');
+  assert.equal(controller.snapshot('roppongi').editable, false);
+  await controller.pull();
+  assert.deepEqual(clone(requests), [{ op: 'seed', area: 'roppongi', stops: [stop('meeting', '15:00', { target: 'meeting' })] }]);
+  controller.register('roppongi', [stop('meeting', '15:00')]);
+  assert.equal(requests.length, 1, 'A seed in flight is not sent twice');
+  replies.shift()(); await settle();
+  assert.equal(controller.snapshot('roppongi').editable, true);
+  const edit = controller.edit({ op: 'edit', area: 'roppongi', id: 'meeting', time: '14:30', label: '集合', icon: 'meeting' });
+  const add = controller.edit({ op: 'add', area: 'roppongi', time: '14:00', label: 'お茶', icon: 'cafe' });
+  await settle();
+  assert.deepEqual(clone(controller.snapshot('roppongi').stops).map(entry => [entry.time, entry.label, Boolean(entry.pending)]),
+    [['14:00', 'お茶', true], ['14:30', '集合', false]], 'Unsent edits show at once, sorted by time');
+  assert.equal(controller.snapshot('roppongi').saving, true);
+  assert.equal(requests.length, 2, 'Writes are sent one at a time');
+  await controller.pull();
+  assert.equal(controller.snapshot('roppongi').stops.length, 2, 'A read during writes does not replace optimistic edits');
+  replies.shift()(); await edit; await settle();
+  replies.shift()(); await add;
+  assert.deepEqual(clone(server.roppongi).map(entry => entry.id), ['roppongi-plan-1', 'meeting']);
+  assert.deepEqual(clone(controller.snapshot('roppongi').stops).map(entry => entry.id), ['roppongi-plan-1', 'meeting']);
+  assert.equal(controller.snapshot('roppongi').saving, false);
+  const failed = controller.edit({ op: 'edit', area: 'roppongi', id: 'meeting', time: '14:30', label: '', icon: 'meeting' });
+  await settle(); replies.shift()(); await failed;
+  assert.match(controller.snapshot('roppongi').message, /保存できなかった/);
+  assert.equal(controller.snapshot('roppongi').stops[1].label, '集合', 'A rejected edit is undone');
+  assert.ok(changes > 0);
+
+  const reloaded = createScheduleController({ gateway, cache });
+  reloaded.register('roppongi', [stop('meeting', '15:00', { target: 'meeting' })]);
+  assert.equal(reloaded.snapshot('roppongi').stops[1].time, '14:30', 'A reload shows the last shared times before the network answers');
+  offline = true;
+  await reloaded.pull();
+  assert.equal(reloaded.snapshot('roppongi').editable, false, 'Editing is offered only while connected');
+  await reloaded.edit({ op: 'delete', area: 'roppongi', id: 'meeting' });
+  assert.equal(requests.length, 4, 'Offline edits are not queued');
+  values.set('christmas2026-schedule', '{"version":1,"areas":{"roppongi":[{"id":"x"}]}}');
+  assert.equal(cache.load(), null, 'An invalid cached schedule is ignored');
+}
+
+async function checkScheduleGateway() {
+  let clock = 0;
+  const timestamps = [];
+  const gateway = createScheduleGateway(async (url, options) => {
+    assert.equal(url, '/api/schedule');
+    if (options.method === 'POST') timestamps.push(clock);
+    return new Response(JSON.stringify({ areas: {}, writeIntervalMs: 1100 }), { status: 200 });
+  }, { now: () => clock, delay: async ms => { clock += ms; } });
+  await gateway.read();
+  await Promise.all([gateway.write({ op: 'seed' }), gateway.write({ op: 'seed' })]);
+  assert.deepEqual(timestamps, [0, 1100], 'Schedule writes respect the KV interval');
+  const broken = createScheduleGateway(async () => new Response('{"areas":[]}', { status: 200 }));
+  await assert.rejects(broken.read(), /Invalid schedule response/);
+}
+
 async function main() {
   for (const directory of ['public', 'server']) {
     for (const filename of moduleFiles(path.join(root, directory))) {
       new vm.Script(compileModule(fs.readFileSync(filename, 'utf8')), { filename });
     }
   }
-  for (const name of ['js/checklist/checklist-model.js', 'js/checklist/checklist-controller.js', 'js/shared/checklist-rules.js', 'js/areas/area-state.js', 'js/walk-map/walk-map-layout.js']) {
+  for (const name of ['js/checklist/checklist-model.js', 'js/checklist/checklist-controller.js', 'js/shared/checklist-rules.js', 'js/shared/schedule-rules.js', 'js/schedule/schedule-model.js', 'js/schedule/schedule-controller.js', 'js/areas/area-state.js', 'js/walk-map/walk-map-layout.js']) {
     assert.doesNotMatch(fs.readFileSync(path.join(root, 'public', name), 'utf8'), /\b(document|window|localStorage)\s*\.|\bfetch\s*\(/);
   }
   checkRules();
@@ -230,6 +376,8 @@ async function main() {
   await checkOfflineReload(); await checkWriteQueue(); await checkReadOrdering();
   await checkInitialSeedFailure();
   await checkGatewayPacing(); await checkHttpAndKV(); await checkAtomicStore();
-  console.log('PASS: domain boundaries, offline reload/replay, serialized checks/edits, stale reads, KV pacing, HTTP validation and atomic-store concurrency/import');
+  checkScheduleRules();
+  await checkScheduleHttpAndKV(); await checkScheduleController(); await checkScheduleGateway();
+  console.log('PASS: domain boundaries, offline reload/replay, serialized checks/edits, stale reads, KV pacing, HTTP validation, atomic-store concurrency/import, and shared schedule rules/seeding/edits/KV');
 }
 module.exports = main();
