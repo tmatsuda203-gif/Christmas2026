@@ -24,7 +24,8 @@ public/
 server/
   checklist/               確認事項のルール・操作・HTTP・保存先
   schedule/                一日の流れのルール・HTTP・保存先
-functions/                 Pages APIの入口
+  auth/                    共通パスワード・セッション・アクセス制御
+functions/                 Pagesの認証ミドルウェア・APIの入口
 scripts/                   検証・生成・ローカルプレビュー
 ```
 
@@ -146,3 +147,15 @@ node scripts/check_architecture.cjs
 構造チェックはHTMLとモジュールの参照・exportを確認する。操作チェックは模擬DOMで、初期化順・タブ・フォーカス・写真・演出の起動条件・チェック項目と、一日の流れの共有値の表示・本文時刻の上書き・編集・追加・削除・入力中の保護を確認する。設計チェックは、DOMを使わず未送信操作の復元・再送、古い応答、編集との順序、入力検証、KV互換性、原子的な保存アダプターと初回インポート、一日の流れの初期データ・並び順・入力検証・楽観的な変更・KV保存を検証する。
 
 模擬DOMは描画エンジンではない。CSSの合成・ちらつきやCloudflare実環境でのトランザクション動作を検証したものとは扱わない。
+
+## サイト全体の認証
+
+通常の環境変数`AUTH_ENABLED`が文字列`false`のときだけ認証をOFFにする。未設定・`true`・その他の値はON。切り替えは`access.js`内でリクエストごとに判定し、PagesとWorkersで共有する。OFFでもHTTPS・書き込みのOrigin検証・no-storeを維持し、ログイン画面へのアクセスはトップへ戻す。ONに戻したときは通常のSecret・セッション検証を再開する。
+
+`server/auth/access.js`がログイン・ログアウトとリクエスト全体の認証を担当し、`session.js`がパスワード比較と7日間のHMAC署名付きセッションを扱う。認証後だけ既存APIや静的ファイルの処理へ渡す。ブラウザーの表示状態やlocalStorageを認証の根拠にしない。
+
+Pagesは`functions/_middleware.js`と`public/_routes.json`で全パスを通す。Workersは`worker.js`と`assets.run_worker_first: true`で同じ処理を使う。ログイン画面のテンプレートは`env.ASSETS`から直接読み、認証を再帰呼び出ししない。ログインHTMLとCSS以外の未認証リクエストは、HTMLナビゲーションならログインへ移動、それ以外は401で止める。Secret未設定時は503で閉じる。Pagesでは配信側のFail closed設定も必要。
+
+パスワードと署名キーはCloudflareのSecretから渡す。CookieはHttpOnly・SameSite=Lax、HTTPSではSecure・__Host-。POST等はOrigin一致を必須とし、保護された応答にprivate/no-storeを付ける。新しいエンドポイントはこの認証境界の内側へ置く。補助的な失敗回数制限のMapは実行環境ローカルで、共有データの保存先とは分ける。
+
+`scripts/check_auth.cjs`で両配信経路と署名・期限・改変・CSRF・ログアウトを検証する。`scripts/preview-auth.cjs`は同じWorkerをローカルHTTPへ接続し、Secretと共有データはプロセス内だけに保持する。

@@ -2,13 +2,16 @@ import { createKVChecklistRepository } from './server/checklist/checklist-kv.js'
 import { handleChecklistRequest } from './server/checklist/checklist-http.js';
 import { createKVScheduleRepository } from './server/schedule/schedule-kv.js';
 import { handleScheduleRequest } from './server/schedule/schedule-http.js';
+import { handleSiteAccess } from './server/auth/access.js';
 
 export default {
   async fetch(request, env) {
-    const { pathname } = new URL(request.url);
-    if (pathname === '/api/checklist') return handleChecklist(request, env);
-    if (pathname === '/api/schedule') return handleSchedule(request, env);
-    return env.ASSETS.fetch(request);
+    return handleSiteAccess(request, env, () => {
+      const { pathname } = new URL(request.url);
+      if (pathname === '/api/checklist') return handleChecklist(request, env);
+      if (pathname === '/api/schedule') return handleSchedule(request, env);
+      return env.ASSETS.fetch(request);
+    });
   }
 };
 

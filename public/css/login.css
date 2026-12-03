@@ -1,0 +1,167 @@
+:root {
+  color-scheme: light;
+  --ink: #3f2a31;
+  --muted: #8a7479;
+  --berry: #7a2c40;
+  --berry-deep: #5e1f30;
+  --gold: #bf9a62;
+  --paper: #fffaf4;
+  --serif: "Yu Mincho", "YuMincho", "Hiragino Mincho ProN", serif;
+  font-family: "Yu Gothic", "YuGothic", "Hiragino Kaku Gothic ProN", Meiryo, sans-serif;
+  color: var(--ink);
+  background: #1d2539;
+}
+* { box-sizing: border-box; }
+body {
+  position: relative;
+  min-width: 280px;
+  min-height: 100vh;
+  min-height: 100svh;
+  margin: 0;
+  display: grid;
+  place-items: center;
+  overflow-x: hidden;
+  padding: max(2rem, env(safe-area-inset-top)) max(1.25rem, env(safe-area-inset-right)) max(2rem, env(safe-area-inset-bottom)) max(1.25rem, env(safe-area-inset-left));
+  background:
+    radial-gradient(ellipse 80% 45% at 50% 108%, #c98a7a55, transparent 70%),
+    radial-gradient(ellipse 60% 40% at 15% 0%, #3c4d7a66, transparent 70%),
+    linear-gradient(180deg, #172036 0%, #232a45 55%, #3d3048 100%);
+}
+/* Stars: two layers that twinkle out of step. */
+body::before,
+body::after {
+  content: "";
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 2px;
+  height: 2px;
+  border-radius: 50%;
+  pointer-events: none;
+  background: transparent;
+}
+body::before {
+  box-shadow:
+    8vw 12vh #fff6e0cc, 22vw 6vh #fff6e099, 37vw 18vh #fff6e077, 54vw 9vh #fff6e0bb,
+    71vw 15vh #fff6e088, 88vw 7vh #fff6e0cc, 93vw 28vh #fff6e066, 4vw 36vh #fff6e077,
+    15vw 58vh #fff6e055, 84vw 52vh #fff6e077, 96vw 74vh #fff6e055, 6vw 82vh #fff6e066;
+  animation: login-twinkle 5s ease-in-out infinite alternate;
+}
+body::after {
+  width: 1px;
+  height: 1px;
+  box-shadow:
+    13vw 24vh #fff, 29vw 31vh #fff, 46vw 4vh #fff, 63vw 26vh #fff, 79vw 34vh #fff,
+    90vw 18vh #fff, 3vw 64vh #fff, 11vw 92vh #fff, 89vw 88vh #fff, 75vw 64vh #fff;
+  opacity: .7;
+  animation: login-twinkle 7s 1.5s ease-in-out infinite alternate-reverse;
+}
+@keyframes login-twinkle { from { opacity: .35; } to { opacity: 1; } }
+
+.login-card {
+  position: relative;
+  z-index: 1;
+  width: min(100%, 22.5rem);
+  padding: 2.75rem 2rem 1.75rem;
+  text-align: center;
+  border-radius: 1.75rem;
+  background: var(--paper);
+  box-shadow:
+    0 1px 0 #ffffff inset,
+    0 2rem 4.5rem -1rem #070b1680,
+    0 0 0 1px #ffffff14;
+  animation: login-rise .7s cubic-bezier(.2, .7, .2, 1) both;
+}
+@keyframes login-rise { from { opacity: 0; transform: translateY(.75rem); } }
+
+.login-mark {
+  display: block;
+  width: 1.9rem;
+  height: 1.9rem;
+  margin: 0 auto 1.25rem;
+  fill: none;
+  stroke: var(--gold);
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.login-date {
+  margin: 0 0 .35rem;
+  color: var(--gold);
+  font: 500 .8125rem/1.4 var(--serif);
+  letter-spacing: .32em;
+  padding-left: .32em; /* balance the trailing letter-spacing */
+}
+h1 {
+  margin: 0 0 2.25rem;
+  font: 600 1.5rem/1.5 var(--serif);
+  letter-spacing: .12em;
+  padding-left: .12em;
+}
+
+form { text-align: left; }
+label {
+  display: block;
+  margin: 0 0 .5rem .25rem;
+  color: var(--muted);
+  font-size: .8125rem;
+  font-weight: 600;
+  letter-spacing: .08em;
+}
+input {
+  width: 100%;
+  min-height: 3.125rem;
+  padding: .75rem 1rem;
+  border: 1px solid #e6d9ca;
+  border-radius: .875rem;
+  font: inherit;
+  font-size: 1rem;
+  letter-spacing: .08em;
+  color: var(--ink);
+  background: #fffefb;
+  transition: border-color .2s, box-shadow .2s;
+}
+input:hover { border-color: #d6c3ae; }
+input:focus { outline: none; border-color: var(--berry); box-shadow: 0 0 0 4px #7a2c401f; }
+.login-message {
+  min-height: 1.5em;
+  margin: .5rem .25rem .875rem;
+  color: #a1283f;
+  font-size: .8125rem;
+  line-height: 1.6;
+}
+button {
+  display: block;
+  width: 100%;
+  min-height: 3.125rem;
+  padding: .8rem 1rem;
+  border: 0;
+  border-radius: .875rem;
+  background: linear-gradient(180deg, #86324a, var(--berry-deep));
+  box-shadow: 0 .5rem 1.25rem -.5rem #5e1f3099;
+  color: #fff8ef;
+  font: inherit;
+  font-size: .9375rem;
+  font-weight: 600;
+  letter-spacing: .3em;
+  text-indent: .3em; /* keep the label centred despite letter-spacing */
+  cursor: pointer;
+  transition: transform .15s, box-shadow .2s, filter .2s;
+}
+button:hover { filter: brightness(1.08); box-shadow: 0 .75rem 1.5rem -.5rem #5e1f30aa; }
+button:active { transform: translateY(1px); }
+button:focus-visible { outline: 3px solid var(--gold); outline-offset: 3px; }
+.login-note {
+  margin: 1.5rem 0 0;
+  color: var(--muted);
+  font-size: .75rem;
+  letter-spacing: .04em;
+}
+
+@media (max-width: 360px) {
+  .login-card { padding: 2.25rem 1.25rem 1.5rem; border-radius: 1.4rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+  body::before, body::after, .login-card { animation: none; }
+  input, button { transition: none; }
+}

@@ -4,13 +4,13 @@
 
 ファイルは機能ごとにまとめる。本文は `public/content/`、画像は `public/media/`、スタイルは `public/css/`、JavaScriptは `public/js/`。JavaScript内は `checklist/`（確認事項）・`schedule/`（一日の流れの編集・共有）・`areas/`（エリア）・`walk-map/`（地図）・`effects/`（演出）・`ui/`（表示・操作）・`shared/`（共通ルール）に分け、起動点は `public/js/app.js` に置く。サーバー側の確認事項は `server/checklist/`、一日の流れは `server/schedule/`、検証・生成・プレビューは `scripts/` に置く。全体の配置と依存方向は [ARCHITECTURE.md](ARCHITECTURE.md) を参照。
 
-確認事項はページ上で追加・編集・削除でき、チェックとあわせてサーバー側で共有する（URLを知る人は誰でも編集できる）。本番はCloudflare Pages（christmas-date-2026.pages.dev）で、`functions/api/checklist.js` が `/api/checklist` を受ける。`worker.js` は入口の振り分け、`server/` はHTTP・項目のルール・保存アダプターを担当する。変更は `add`・`edit`・`delete`・`check` の操作としてPOSTする。従来のCloudflare KV（バインディング名 `CHECKS`、キー `checklist`）を引き続き使え、`CHECKLIST_STORE` を接続した場合はDurable Objectsで更新を確定する。KVバインディングはPagesのダッシュボード（設定 → バインディング）で `CHECKS` として追加する。`wrangler.jsonc` はWorkersで公開する場合の設定で、Pagesは読まない。責務の分割・キャッシュ形式・保存先の移行手順は [ARCHITECTURE.md](ARCHITECTURE.md) を参照。
+確認事項はページ上で追加・編集・削除でき、チェックとあわせてサーバー側で共有する（共通パスワードでログインした人が編集できる）。本番はCloudflare Pages（christmas-date-2026.pages.dev）で、`functions/api/checklist.js` が `/api/checklist` を受ける。`worker.js` は入口の振り分け、`server/` はHTTP・項目のルール・保存アダプターを担当する。変更は `add`・`edit`・`delete`・`check` の操作としてPOSTする。従来のCloudflare KV（バインディング名 `CHECKS`、キー `checklist`）を引き続き使え、`CHECKLIST_STORE` を接続した場合はDurable Objectsで更新を確定する。KVバインディングはPagesのダッシュボード（設定 → バインディング）で `CHECKS` として追加する。`wrangler.jsonc` はWorkersで公開する場合の設定で、Pagesは読まない。責務の分割・キャッシュ形式・保存先の移行手順は [ARCHITECTURE.md](ARCHITECTURE.md) を参照。
 
 `index.html` に書いた確認事項は、サーバーに一覧がまだないときの初期データ（初回に `seed` として送る）と、読み込み中の表示にだけ使う。一覧ができた後にHTMLを書き換えても本番には反映されないので、項目の変更はページの「編集」から行う。初期データの各 `li` には `data-check-area`（エリアパネルのid、全エリア共通は `all`）、checkboxに `data-check-id`、`span.check-face` に `data-character` を付ける。画面から追加した項目のキャラクター（snowman・reindeer・gingerbread・elf・polarbear・tree）は自動で割り当てる。追加先で直前に並ぶ項目（一覧の最後と、そのエリアのタブで最後に表示される項目）と同じキャラは選ばず、残りから使われている数が少ないものを選ぶ（同数ならランダム）。絵の原本は `public/media/characters/` の「名前-thinking.svg」（未確認）と「名前-happy.svg」（確認済み）。表示には両方を左右に並べた「名前.svg」を使い、チェック時は同じ画像の表示位置だけを切り替える。表情を変更・追加したら `py -3 scripts/build_check_faces.py` で表示用SVGを再生成する（通常の公開時にビルドは不要）。キャラクターを足すときは原本2枚を作り、再生成したうえで `public/css/updates.css` に同じ形の1行と `public/js/shared/checklist-rules.js` の `CHECKLIST_CHARACTERS` への追加を行う。
 
 確認事項の欄はエリアタブの下にあり、選択中のエリアの項目と全エリア共通の項目だけを表示する。全エリア共通の項目を常に先頭へまとめ、それぞれのグループ内では元の順序を保つ。追加・エリア変更・共有データの再取得時にも同じ表示順を適用し、サーバーとキャッシュの保存順は変更しない。サーバーに届かないとき（ローカルの静的プレビュー等）は、最後に読み込んだ一覧をブラウザーの保存から表示し、チェックだけ端末に保存してつながったときに送り直す。この間は編集ボタンを出さない。
 
-一日の流れ（各エリア冒頭のタイムライン）もページ上の「編集」から時刻・名前・アイコンの変更と予定の追加・削除ができ、サーバー側で共有する（URLを知る人は誰でも編集できる）。`functions/api/schedule.js` が `/api/schedule` を受け、確認事項と同じKVバインディング `CHECKS` のキー `schedule` に全エリア分を保存する。Cloudflareの設定追加は不要。変更は `seed`・`add`・`edit`・`delete` の操作としてPOSTする。各エリアの初回表示時に本文の時刻付き見出しから作った予定を `seed` として送り、以後はサーバーの予定が正本になる。一覧ができた後に本文の時刻を書き換えても本番のタイムラインには反映されないので、時刻の変更はページの「編集」から行う。サーバーに届かないときは最後に読み込んだ予定（なければ本文の予定）を表示し、編集ボタンを出さない。
+一日の流れ（各エリア冒頭のタイムライン）もページ上の「編集」から時刻・名前・アイコンの変更と予定の追加・削除ができ、サーバー側で共有する（共通パスワードでログインした人が編集できる）。`functions/api/schedule.js` が `/api/schedule` を受け、確認事項と同じKVバインディング `CHECKS` のキー `schedule` に全エリア分を保存する。Cloudflareの設定追加は不要。変更は `seed`・`add`・`edit`・`delete` の操作としてPOSTする。各エリアの初回表示時に本文の時刻付き見出しから作った予定を `seed` として送り、以後はサーバーの予定が正本になる。一覧ができた後に本文の時刻を書き換えても本番のタイムラインには反映されないので、時刻の変更はページの「編集」から行う。サーバーに届かないときは最後に読み込んだ予定（なければ本文の予定）を表示し、編集ボタンを出さない。
 
 初回取得や共有データの更新では、項目IDを基準に既存の行とイラストを再利用し、変わった内容だけを更新する。チェックの保存は1件ずつ送り、連打中も最新の選択を表示・端末保存する。保存中の再取得と古い取得応答の反映を避け、遅い応答で表情が戻らないようにする。チェック操作ではイラストが跳ね、解除時は揺れる。進捗のアニメーションも維持し、OSやブラウザーで動きを減らす設定が有効な場合は演出を止める。
 
@@ -278,11 +278,67 @@ Node.jsがある環境では、タブ・URLハッシュ・キーボード、写�
 ```sh
 node scripts/check_interactions.cjs
 node scripts/check_architecture.cjs
+node scripts/check_auth.cjs
 ```
 
-Node.js 20以降では `npm test` でも上記2つを実行できる（パッケージのインストール不要）。未送信チェックの再読み込み後の復元・再送、通信と編集の順序、入力検証、保存アダプターの同時更新も確認する。Cloudflare実環境への接続・データ移行は行わない。
+Node.js 20以降では `npm test` でも上記3つを実行できる（パッケージのインストール不要）。未送信チェックの再読み込み後の復元・再送、通信と編集の順序、入力検証、保存アダプターの同時更新も確認する。Cloudflare実環境への接続・データ移行は行わない。
 
-## 二人だけのURLにする
+## 共通パスワードでログインする
+
+認証のON/OFFは、Cloudflareの通常の環境変数（Text）`AUTH_ENABLED`で切り替える。
+
+| `AUTH_ENABLED` | 動作 |
+| --- | --- |
+| `true` または未設定 | ON。ログインが必要 |
+| `false` | OFF。ログインなしで本文・写真・APIを利用できる。パスワード等のSecretも不要 |
+| その他の値 | ONとして扱う |
+
+値は小文字の文字列`true`・`false`を使う。Cloudflareの対象プロジェクト → Settings → Variables and Secretsで追加・変更する。PagesではProductionとPreviewを個別に設定し、変更後に対象環境を再デプロイする。Workersは変更をDeployして反映する。OFFにするとURLを知る人が予定・確認事項も編集できる。ONへ戻す前に、下記2つのSecretを設定する。HTTPS・同一Originの書き込み検証・no-storeはOFFでも維持する。
+
+以下は認証ONの場合の設定と動作。
+
+メールアドレスは不要。共通パスワードをLINE等で共有し、最初にパスワードを入力する。画面は `public/login.html`・`public/css/login.css`、認証は `server/auth/`。ログインは7日間有効で、ページ操作の「ログアウト」から終了できる。写真・エリア本文・JavaScript・確認事項と予定のAPIにも認証を適用する。公開するのはログイン画面とそのCSSだけ。
+
+Cloudflareの対象プロジェクトに、次の2つを暗号化されたSecretとして登録する。パスワードや署名キーをHTML・JavaScript・Gitへ書かない。
+
+| Secret | 値 |
+| --- | --- |
+| `SITE_PASSWORD` | このサイト専用の12〜256文字のパスワード。推測されにくいランダムな文字列を推奨 |
+| `SESSION_SECRET` | セッション署名用の32文字以上のランダムな文字列。パスワードとは別の値 |
+
+どちらかが未設定・条件外なら503で止め、本文を配信しない。どちらかを変更すると既存のログインも無効になる。CookieはHttpOnly・SameSite=Lax、本番HTTPSではSecureと`__Host-`接頭辞を付ける。保護された応答はブラウザーや共有キャッシュへ保存させない。現在の端末に既に保存済みの予定・確認事項のキャッシュを消す処理は行わない。
+
+**現在の本番（Cloudflare Pages）**
+
+1. Workers & Pages → 対象Pages → Settings → Variables and Secretsで、Productionに上の2つをSecretとして登録する。Previewにも公開するなら別途設定する。
+2. Settings → Runtime → **Fail open / closedをFail closed**にする。Functionsの上限到達時に認証を飛ばして静的ファイルを配信させない。
+3. `functions/_middleware.js` と `public/_routes.json` を含めてデプロイする。`include: ["/*"]`・`exclude: []` を維持する。Pagesはルートの`wrangler.jsonc`を使用しない。
+4. 未ログインで本文・写真・`/api/checklist`・`/api/schedule`が取得できないことと、ログイン後の表示・編集・ログアウトを確認する。別の公開URLや旧デプロイも個別に閉じる。
+
+**Workersで配信する場合**
+
+同じ2つのSecretをWorkers側に登録する。`worker.js`が同じ認証を使う。`wrangler.jsonc` の `assets.run_worker_first: true` は静的ファイルの認証に必要なので維持する。`workers_dev` と `preview_urls` は既存どおりfalseのまま。公開先URLの有効化・デプロイは別途行う。
+
+ログイン失敗は、同じ実行環境内でIPごとに5分間8回までに抑える。この制限はメモリー上の補助で、実行環境をまたぐ分散レート制限ではない。
+
+**ログイン動作のローカルプレビュー（Node.js 20以上）**
+
+```sh
+node scripts/preview-auth.cjs
+```
+
+`http://127.0.0.1:8001/` とプレビュー専用パスワードが表示される。本番Secretや本番KVへ接続せず、パスワード・署名キー・編集した共有データは終了時に破棄する。別ポートは `node scripts/preview-auth.cjs 8002`。既存の `scripts/preview.py` は見た目だけの静的プレビューで、認証を実行しない。
+
+`scripts/check_auth.cjs` は実際のWorker・PagesミドルウェアにRequestを渡し、ログイン成功・失敗、画像/APIの保護、署名改変・期限切れ・Secret変更、Cookie・CSRF・キャッシュ・ログアウトを検証する。
+
+- [Pagesの認証ミドルウェア](https://developers.cloudflare.com/pages/functions/middleware/)
+- [PagesのFail open / closed](https://developers.cloudflare.com/pages/functions/routing/#fail-open--closed)
+- [Workersで静的ファイルより先に認証する](https://developers.cloudflare.com/workers/static-assets/routing/worker-script/)
+
+### 参考：メールアドレスを限定するCloudflare Accessも併用する場合
+
+以下は双方のメールアドレスが分かり、Cloudflare Accessも併用する場合の追加設定。共通パスワードのSecret設定は引き続き必要。今回のLINEで共有する運用では設定不要。
+
 
 1. 自分のCloudflareアカウントでWorkersとZero Trustを利用できる状態にします。
 2. リポジトリの直下で、Wranglerを使ってアップロードします。

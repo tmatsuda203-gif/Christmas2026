@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="theme-color" content="#1d2539">
+  <title>クリスマスのしおり</title>
+  <link rel="stylesheet" href="/css/login.css">
+</head>
+<body>
+  <main class="login-card" aria-labelledby="login-title">
+    <svg class="login-mark" viewBox="0 0 32 32" aria-hidden="true" focusable="false">
+      <defs>
+        <path id="login-arm" d="M16 16V4M12.6 6.4 16 9.8l3.4-3.4"/>
+      </defs>
+      <use href="#login-arm"/>
+      <use href="#login-arm" transform="rotate(60 16 16)"/>
+      <use href="#login-arm" transform="rotate(120 16 16)"/>
+      <use href="#login-arm" transform="rotate(180 16 16)"/>
+      <use href="#login-arm" transform="rotate(240 16 16)"/>
+      <use href="#login-arm" transform="rotate(300 16 16)"/>
+    </svg>
+    <p class="login-date"><time datetime="2026-12-23">12.23</time></p>
+    <h1 id="login-title">クリスマスのしおり</h1>
+    <form action="/login" method="post">
+      <label for="login-password">パスワード</label>
+      <input id="login-password" name="password" type="password" autocomplete="current-password" required maxlength="256" aria-describedby="login-message" autofocus>
+      <p class="login-message" id="login-message" role="status" aria-live="polite"><!-- login-message --></p>
+      <button type="submit">ひらく</button>
+    </form>
+    <p class="login-note">ログインは7日間有効です</p>
+  </main>
+</body>
+</html>

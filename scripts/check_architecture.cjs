@@ -4,7 +4,7 @@ const path = require('node:path');
 const vm = require('node:vm');
 const { createModuleLoader, compileModule, moduleFiles } = require('./module_harness.cjs');
 const root = path.join(__dirname, '..');
-const load = createModuleLoader(vm.createContext({ Response, URL, crypto: { randomUUID: () => '12345678-test' }, setTimeout, clearTimeout }));
+const load = createModuleLoader(vm.createContext({ Response, URL, TextEncoder, crypto: { randomUUID: () => '12345678-test' }, setTimeout, clearTimeout }));
 const { createChecklistController } = load(path.join(root, 'public/js/checklist/checklist-controller.js'));
 const { createChecklistCache, createChecklistGateway } = load(path.join(root, 'public/js/checklist/checklist-adapters.js'));
 const { orderChecklistItems } = load(path.join(root, 'public/js/checklist/checklist-model.js'));
