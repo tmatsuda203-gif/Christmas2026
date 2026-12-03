@@ -39,6 +39,13 @@ async function main() {
   assert.match(fs.readFileSync(path.join(root, 'wrangler.jsonc'), 'utf8'), /"run_worker_first":\s*true/);
   const template = fs.readFileSync(path.join(root, 'public/login.html'), 'utf8');
   assert.match(template, /type="password"/); assert.match(template, /autocomplete="current-password"/);
+  assert.match(template, /minlength="4"/);
+  const itinerary = fs.readFileSync(path.join(root, 'public/index.html'), 'utf8');
+  const loginSnow = template.match(/class="login-snow sky-snow"[^>]*>([\s\S]*?)<\/div>/)[1];
+  const itinerarySnow = itinerary.match(/class="sky-snow"[^>]*>([\s\S]*?)<\/div>/)[1];
+  assert.equal(loginSnow.match(/<span>/g).length, 48);
+  assert.equal(loginSnow.replace(/\s+/g, ''), itinerarySnow.replace(/\s+/g, ''), 'Login uses the same snow count and structure');
+  for (const html of [template, itinerary]) assert.match(html, /href="\/?css\/sky-weather\.css"/);
   assert.doesNotMatch(template, /<script\b|localStorage|test-only-password/);
 
   for (const pathname of ['/', '/index.html', '/content/tatsumi-odaiba.html', '/media/galleria.webp', '/js/app.js', '/api/checklist', '/api/schedule']) {
@@ -81,13 +88,24 @@ async function main() {
     const response = await worker.fetch(request(pathname), env);
     assert.equal(response.status, 200); assert.match(await response.text(), /クリスマスのしおり/);
     assert.match(response.headers.get('Content-Security-Policy'), /form-action 'self'/);
+    assert.match(response.headers.get('Content-Security-Policy'), /img-src data:/, 'Shared SVG snow crystals must be allowed by the login policy');
   }
   assert.equal((await worker.fetch(request('/css/login.css'), { ASSETS: env.ASSETS })).status, 200);
-  for (const broken of [{}, { ...env, SITE_PASSWORD: '' }, { ...env, SESSION_SECRET: 'short' }]) {
+  assert.equal((await worker.fetch(request('/css/sky-weather.css'), { ASSETS: env.ASSETS })).status, 200);
+  for (const broken of [{}, { ...env, SITE_PASSWORD: '' }, { ...env, SITE_PASSWORD: 'abc' },
+    { ...env, SITE_PASSWORD: 'x'.repeat(257) }, { ...env, SESSION_SECRET: 'short' }]) {
     const response = await worker.fetch(request('/', { headers: { Accept: 'text/html' } }), { ASSETS: env.ASSETS, ...broken });
     assert.equal(response.status, 503, 'Missing Secrets must never publish the trip');
     assert.doesNotMatch(await response.text(), /private asset/);
   }
+  const fourCharacterEnv = { ...env, SITE_PASSWORD: 'abcd' };
+  const fourCharacterLogin = await worker.fetch(login('abcd'), fourCharacterEnv);
+  assert.equal(fourCharacterLogin.status, 303, 'Four characters meet the password minimum');
+  const fourCharacterCookie = fourCharacterLogin.headers.get('Set-Cookie').split(';')[0];
+  assert.equal((await worker.fetch(request('/media/galleria.webp', { headers: { Cookie: fourCharacterCookie } }), fourCharacterEnv)).status, 200,
+    'A four-character password creates a usable authenticated session');
+  assert.equal((await worker.fetch(login(password), fourCharacterEnv)).status, 401,
+    'Only the password supplied in the runtime environment is accepted');
   const wrong = await worker.fetch(login('incorrect'), env);
   assert.equal(wrong.status, 401); assert.equal(wrong.headers.get('Set-Cookie'), null);
   const errorHtml = await wrong.text();

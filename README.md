@@ -301,9 +301,13 @@ Node.js 20以降では `npm test` でも上記3つを実行できる（パッケ
 
 Cloudflareの対象プロジェクトに、次の2つを暗号化されたSecretとして登録する。パスワードや署名キーをHTML・JavaScript・Gitへ書かない。
 
+本番ではCloudflareから渡される`env.AUTH_ENABLED`・`env.SITE_PASSWORD`・`env.SESSION_SECRET`を参照する。Pagesは`context.env`、Workersは`fetch(request, env)`から認証処理へ渡す。`check_auth.cjs`の固定値はテスト専用、`preview-auth.cjs`の生成値はローカルプレビュー専用で、本番では使わない。
+
+ログイン画面の雪は、ログイン後と同じ六方向の結晶48個・大きさ・降る間隔・速度・回転を使う。`public/css/sky-weather.css`を両画面で共用し、ログイン画面の流れ星は10秒おきに流す。雪と流れ星は操作を遮らず、端末の「動きを減らす」設定では止める。パスワードの下限は画面・サーバーの両方で4文字。
+
 | Secret | 値 |
 | --- | --- |
-| `SITE_PASSWORD` | このサイト専用の12〜256文字のパスワード。推測されにくいランダムな文字列を推奨 |
+| `SITE_PASSWORD` | このサイト専用の4〜256文字のパスワード |
 | `SESSION_SECRET` | セッション署名用の32文字以上のランダムな文字列。パスワードとは別の値 |
 
 どちらかが未設定・条件外なら503で止め、本文を配信しない。どちらかを変更すると既存のログインも無効になる。CookieはHttpOnly・SameSite=Lax、本番HTTPSではSecureと`__Host-`接頭辞を付ける。保護された応答はブラウザーや共有キャッシュへ保存させない。現在の端末に既に保存済みの予定・確認事項のキャッシュを消す処理は行わない。

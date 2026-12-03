@@ -115,39 +115,6 @@ body:not(.sky-motion) .scene-night {
 }
 body.night .sky-night::after { animation: star-glimmer 6.75s ease-in-out infinite alternate; }
 @keyframes star-glimmer { from { opacity: .46; } to { opacity: 1; } }
-.shooting-star {
-  --meteor-travel: clamp(10rem, 48vw, 25rem);
-  position: absolute;
-  top: var(--meteor-y, 12%);
-  left: var(--meteor-x, 70%);
-  width: clamp(4rem, 18vw, 10rem);
-  height: 2px;
-  border-radius: 50%;
-  opacity: 0;
-  background: linear-gradient(90deg, #fff6df, #d6e8ff80 18%, transparent);
-  transform: rotate(-34deg);
-}
-.shooting-star::before {
-  content: "";
-  position: absolute;
-  top: -1px;
-  left: 0;
-  width: 4px;
-  height: 4px;
-  border-radius: 50%;
-  background: #fff8e7;
-  box-shadow: 0 0 8px 2px #dcecff80;
-}
-.shooting-star.is-shooting { animation: shooting-star 1.5s linear both; }
-@keyframes shooting-star {
-  0% { opacity: 0; transform: translate3d(0, 0, 0) rotate(-34deg); }
-  12% { opacity: .95; }
-  70% { opacity: .8; }
-  100% {
-    opacity: 0;
-    transform: translate3d(calc(-1 * var(--meteor-travel)), calc(var(--meteor-travel) * .67), 0) rotate(-34deg);
-  }
-}
 .santa-sleigh {
   position: absolute;
   z-index: 1;
@@ -185,39 +152,9 @@ body.night .sky-night::after { animation: star-glimmer 6.75s ease-in-out infinit
 }
 .sky-snow { position: absolute; inset: 0; opacity: 0; }
 body.snowing .sky-snow { opacity: calc(var(--night-opacity, 0) * .75); }
-.sky-snow span {
-  position: absolute;
-  top: -1rem;
-  left: calc(var(--snow-x) + var(--snow-offset, 0%));
-  width: var(--snow-size, 6px);
-  height: var(--snow-size, 6px);
-  /* A six-armed snow crystal: one branched arm, repeated every 60 degrees. */
-  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='-10 -10 20 20'%3E%3Cg fill='none' stroke='%23fffaf1' stroke-width='1.7' stroke-linecap='round'%3E%3Cg id='a'%3E%3Cpath d='M0 0V-9M0-5l-2.6-2.6M0-5l2.6-2.6'/%3E%3C/g%3E%3Cuse href='%23a' transform='rotate(60)'/%3E%3Cuse href='%23a' transform='rotate(120)'/%3E%3Cuse href='%23a' transform='rotate(180)'/%3E%3Cuse href='%23a' transform='rotate(240)'/%3E%3Cuse href='%23a' transform='rotate(300)'/%3E%3C/g%3E%3C/svg%3E") center / contain no-repeat;
-  animation: snow-drift calc(var(--snow-duration, 34s) + var(--snow-slowdown, 0s)) calc(var(--snow-delay, -8s) + var(--snow-phase, 0s)) linear infinite;
-  animation-play-state: paused;
-}
-/* Six depths of small crystals, with staggered positions, slow spins and continuous snowfall. */
-.sky-snow span:nth-child(8n + 1) { --snow-x: 1%; --snow-drift: .45rem; --snow-duration: 34s; --snow-delay: -12s; }
-.sky-snow span:nth-child(8n + 2) { --snow-x: 13%; --snow-drift: -.35rem; --snow-duration: 39s; --snow-delay: -31s; }
-.sky-snow span:nth-child(8n + 3) { --snow-x: 26%; --snow-drift: .6rem; --snow-duration: 36s; --snow-delay: -5s; }
-.sky-snow span:nth-child(8n + 4) { --snow-x: 38%; --snow-drift: -.5rem; --snow-duration: 42s; --snow-delay: -23s; }
-.sky-snow span:nth-child(8n + 5) { --snow-x: 51%; --snow-drift: .3rem; --snow-duration: 38s; --snow-delay: -16s; }
-.sky-snow span:nth-child(8n + 6) { --snow-x: 63%; --snow-drift: -.6rem; --snow-duration: 35s; --snow-delay: -29s; }
-.sky-snow span:nth-child(8n + 7) { --snow-x: 76%; --snow-drift: .5rem; --snow-duration: 41s; --snow-delay: -8s; }
-.sky-snow span:nth-child(8n + 8) { --snow-x: 88%; --snow-drift: -.4rem; --snow-duration: 37s; --snow-delay: -21s; }
-.sky-snow span:nth-child(n + 9) { --snow-offset: 2%; --snow-slowdown: 7s; --snow-phase: -7s; --snow-size: 5px; --snow-opacity: .45; --snow-spin: -160deg; }
-.sky-snow span:nth-child(n + 17) { --snow-offset: 4%; --snow-slowdown: 14s; --snow-phase: -19s; --snow-size: 6.5px; --snow-opacity: .65; --snow-spin: 220deg; }
-.sky-snow span:nth-child(n + 25) { --snow-offset: 6%; --snow-slowdown: 3s; --snow-phase: -11s; --snow-size: 9.5px; --snow-opacity: .85; --snow-spin: -260deg; }
-.sky-snow span:nth-child(n + 33) { --snow-offset: 8%; --snow-slowdown: 9s; --snow-phase: -30s; --snow-size: 6.5px; --snow-opacity: .6; --snow-spin: 140deg; }
-.sky-snow span:nth-child(n + 41) { --snow-offset: 10%; --snow-slowdown: 4s; --snow-phase: -17s; --snow-size: 8px; --snow-opacity: .75; --snow-spin: -200deg; }
 body.snowing .sky-snow span { animation-play-state: running; }
 body.sky-paused .sky-night::after,
 body.sky-paused .sky-snow span { animation-play-state: paused; }
-@keyframes snow-drift {
-  0% { opacity: 0; transform: translate3d(0, 0, 0) rotate(0); }
-  5%, 95% { opacity: var(--snow-opacity, .7); }
-  100% { opacity: 0; transform: translate3d(var(--snow-drift), calc(100vh + 2rem), 0) rotate(var(--snow-spin, 180deg)); }
-}
 .sky-motion > .sky { display: block; }
 .scene { position: relative; display: flow-root; isolation: isolate; }
 .scene-inner { max-width: 39rem; margin: auto; padding-inline: 1.1rem; }

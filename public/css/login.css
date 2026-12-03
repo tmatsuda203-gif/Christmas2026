@@ -9,7 +9,7 @@
   --serif: "Yu Mincho", "YuMincho", "Hiragino Mincho ProN", serif;
   font-family: "Yu Gothic", "YuGothic", "Hiragino Kaku Gothic ProN", Meiryo, sans-serif;
   color: var(--ink);
-  background: #1d2539;
+  background: #0b1428;
 }
 * { box-sizing: border-box; }
 body {
@@ -23,9 +23,9 @@ body {
   overflow-x: hidden;
   padding: max(2rem, env(safe-area-inset-top)) max(1.25rem, env(safe-area-inset-right)) max(2rem, env(safe-area-inset-bottom)) max(1.25rem, env(safe-area-inset-left));
   background:
-    radial-gradient(ellipse 80% 45% at 50% 108%, #c98a7a55, transparent 70%),
-    radial-gradient(ellipse 60% 40% at 15% 0%, #3c4d7a66, transparent 70%),
-    linear-gradient(180deg, #172036 0%, #232a45 55%, #3d3048 100%);
+    radial-gradient(ellipse 80% 50% at 65% 100%, #35446f55, transparent 75%),
+    radial-gradient(ellipse 60% 40% at 15% 0%, #3c4d7a55, transparent 70%),
+    linear-gradient(180deg, #081322 0%, #111d35 58%, #20223d 100%);
 }
 /* Stars: two layers that twinkle out of step. */
 body::before,
@@ -57,6 +57,35 @@ body::after {
   animation: login-twinkle 7s 1.5s ease-in-out infinite alternate-reverse;
 }
 @keyframes login-twinkle { from { opacity: .35; } to { opacity: 1; } }
+
+.login-snow {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  opacity: .75;
+  pointer-events: none;
+}
+.login-snow.sky-snow span { animation-play-state: running; }
+.login-meteors {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.login-meteors .shooting-star {
+  animation: login-shooting-star 10s 10s linear infinite;
+}
+@keyframes login-shooting-star {
+  0% { opacity: 0; transform: translate3d(0, 0, 0) rotate(-34deg); }
+  1.8% { opacity: .95; }
+  10.5% { opacity: .8; }
+  15%, 100% {
+    opacity: 0;
+    transform: translate3d(calc(-1 * var(--meteor-travel)), calc(var(--meteor-travel) * .67), 0) rotate(-34deg);
+  }
+}
 
 .login-card {
   position: relative;
@@ -162,6 +191,7 @@ button:focus-visible { outline: 3px solid var(--gold); outline-offset: 3px; }
   .login-card { padding: 2.25rem 1.25rem 1.5rem; border-radius: 1.4rem; }
 }
 @media (prefers-reduced-motion: reduce) {
+  .login-snow, .login-meteors { display: none; }
   body::before, body::after, .login-card { animation: none; }
   input, button { transition: none; }
 }

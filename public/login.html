@@ -4,11 +4,27 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex, nofollow">
-  <meta name="theme-color" content="#1d2539">
+  <meta name="theme-color" content="#0b1428">
   <title>クリスマスのしおり</title>
+  <link rel="stylesheet" href="/css/sky-weather.css">
   <link rel="stylesheet" href="/css/login.css">
 </head>
 <body>
+  <div class="login-meteors" aria-hidden="true"><span class="shooting-star"></span></div>
+  <div class="login-snow sky-snow" aria-hidden="true">
+    <span></span><span></span><span></span><span></span>
+    <span></span><span></span><span></span><span></span>
+    <span></span><span></span><span></span><span></span>
+    <span></span><span></span><span></span><span></span>
+    <span></span><span></span><span></span><span></span>
+    <span></span><span></span><span></span><span></span>
+    <span></span><span></span><span></span><span></span>
+    <span></span><span></span><span></span><span></span>
+    <span></span><span></span><span></span><span></span>
+    <span></span><span></span><span></span><span></span>
+    <span></span><span></span><span></span><span></span>
+    <span></span><span></span><span></span><span></span>
+  </div>
   <main class="login-card" aria-labelledby="login-title">
     <svg class="login-mark" viewBox="0 0 32 32" aria-hidden="true" focusable="false">
       <defs>
@@ -25,7 +41,7 @@
     <h1 id="login-title">クリスマスのしおり</h1>
     <form action="/login" method="post">
       <label for="login-password">パスワード</label>
-      <input id="login-password" name="password" type="password" autocomplete="current-password" required maxlength="256" aria-describedby="login-message" autofocus>
+      <input id="login-password" name="password" type="password" autocomplete="current-password" required minlength="4" maxlength="256" aria-describedby="login-message" autofocus>
       <p class="login-message" id="login-message" role="status" aria-live="polite"><!-- login-message --></p>
       <button type="submit">ひらく</button>
     </form>

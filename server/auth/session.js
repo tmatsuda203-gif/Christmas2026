@@ -2,7 +2,8 @@ const encoder = new TextEncoder();
 export const SESSION_SECONDS = 7 * 24 * 60 * 60;
 
 export function authConfigured(env) {
-  return typeof env.SITE_PASSWORD === 'string' && env.SITE_PASSWORD.length >= 12 && env.SITE_PASSWORD.length <= 256
+  // Both Secrets come from Cloudflare runtime bindings; there are no fallback values.
+  return typeof env.SITE_PASSWORD === 'string' && env.SITE_PASSWORD.length >= 4 && env.SITE_PASSWORD.length <= 256
     && typeof env.SESSION_SECRET === 'string' && env.SESSION_SECRET.length >= 32;
 }
 

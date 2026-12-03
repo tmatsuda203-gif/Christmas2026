@@ -29,7 +29,7 @@ async function loginPage(request, env, message = '', status = 200, extraHeaders 
   const html = (await template.text()).replace('<!-- login-message -->', message);
   return new Response(html, { status, headers: {
     'Content-Type': 'text/html; charset=utf-8',
-    'Content-Security-Policy': "default-src 'none'; style-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'",
+    'Content-Security-Policy': "default-src 'none'; style-src 'self'; img-src data:; form-action 'self'; frame-ancestors 'none'; base-uri 'none'",
     ...extraHeaders
   } });
 }
@@ -72,10 +72,11 @@ export async function handleSiteAccess(request, env, next) {
   const url = new URL(request.url);
   const finish = response => privateResponse(response, request);
   const read = request.method === 'GET' || request.method === 'HEAD';
-  // Only the explicit text value "false" disables authentication.
+  // env contains Cloudflare's runtime bindings (Pages context.env / Workers fetch env).
+  // Read AUTH_ENABLED from the dashboard setting; "false" is only its comparison value.
   const enabled = env.AUTH_ENABLED !== 'false';
   // These are the only public assets; all trip content and APIs stay behind the gate.
-  if (read && url.pathname === '/css/login.css') return finish(await next());
+  if (read && ['/css/login.css', '/css/sky-weather.css'].includes(url.pathname)) return finish(await next());
   if (url.protocol !== 'https:' && !['localhost', '127.0.0.1', '[::1]'].includes(url.hostname)) {
     return finish(new Response('HTTPSでアクセスしてください。', { status: 403 }));
   }
