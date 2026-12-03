@@ -37,12 +37,14 @@ const updateSky = initializeSky(activePanel);
 schedule.subscribe(updateSky);
 const galleries = new Map();
 let updatePageTools = () => {};
+// A reload starts at the top of the page; links and the timeline still jump to sections.
+const reloaded = globalThis.performance?.getEntriesByType?.('navigation')?.[0]?.type === 'reload';
 const selectArea = initializeAreaTabs(area => {
   areas.set(area);
   updateSky();
   galleries.get(area)?.();
   updatePageTools();
-});
+}, { reloaded });
 updatePageTools = initializePageTools(selectArea, activePanel);
 
 // One slow or failed area does not delay the tabs, tools, or another area's content.

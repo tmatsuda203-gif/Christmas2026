@@ -1,5 +1,5 @@
 import {
-  SCHEDULE_AREAS, SCHEDULE_ICONS, SCHEDULE_MAX_LABEL, SCHEDULE_MAX_STOPS, validScheduleTime
+  SCHEDULE_AREAS, SCHEDULE_ICONS, SCHEDULE_MAX_LABEL, SCHEDULE_MAX_STOPS, travelIcon, validScheduleTime
 } from '../shared/schedule-rules.js';
 
 // The page markup seeds the editable day schedule; restaurant cards stay the comparison's source.
@@ -44,13 +44,6 @@ function phaseOf(heading) {
   if (heading.closest('.scene-night')) return 'night';
   if (heading.closest('.scene-sunset')) return 'sunset';
   return 'day';
-}
-
-// A transfer heading names its means of travel; anything else is shown as walking.
-function travelIcon(text) {
-  if (/電車|地下鉄|メトロ|ゆりかもめ|モノレール|線/.test(text)) return 'train';
-  if (/タクシー|車/.test(text)) return 'car';
-  return 'walk';
 }
 
 // The page markup supplies the first schedule and the sections the stops link to.

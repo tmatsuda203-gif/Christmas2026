@@ -66,6 +66,8 @@
 
 JavaScriptは `public/js/app.js` を唯一の `type="module"` エントリーとして読み込む。各機能はimport/exportで依存を明示し、`public/js/app.js` で接続先を組み合わせる。エリア変更は `public/js/areas/area-state.js` の通知で連携し、タブや写真レイアウトの変更時に背景の再計算を依頼する。各機能の状態やタイマーは、その機能のファイル内で管理する。
 
+ページを再読み込みしたときは、URLのハッシュから選択中のエリアだけを復元し、ページの先頭から表示する。ブラウザーのスクロール位置の復元と、見出しのハッシュ（例：`#tatsumi-odaiba-cafe-title`）への移動は行わず、URLはエリアのID（例：`#tatsumi-odaiba`）に戻す。リンク・タイムライン・ハッシュの変更による見出しへの移動、リンク先のサイトから戻ったときの位置の復元は従来どおり（`public/js/areas/area-tabs.js`）。
+
 ## エリア本文の共通構造
 
 六本木・二子玉川・神宮外苑・丸の内は、昼・夕方・夜を `.scene.scene-day`・`.scene.scene-sunset`・`.scene.scene-night` に分け、その内側を `.scene-inner` で囲む。新しいエリアもこの順序で作る。スケートの評価・写真操作は既存の `.skate-gallery`、ディナーは `.restaurants` と `.restaurant` を使う。

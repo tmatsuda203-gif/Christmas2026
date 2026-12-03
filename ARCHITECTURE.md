@@ -99,7 +99,7 @@ KVでは複数端末のread-modify-writeを原子的に確定できない。ブ�
 
 ### 一日の流れ
 
-`/api/schedule` は `worker.js` の `handleSchedule` → `server/schedule/schedule-http.js` → `schedule-domain.js`（共有 `schedule-rules.js`）→ `schedule-kv.js` の順に処理する。確認事項と同じ `CHECKS` のKVに、キー `schedule` で `{areas: {エリアID: 予定[]}}` を保存するため、Cloudflareの設定追加は不要。応答は `{areas, writeIntervalMs}`。追加する予定のIDはHTTP層でtransformの前に1回だけ作る。
+`/api/schedule` は `worker.js` の `handleSchedule` → `server/schedule/schedule-http.js` → `schedule-domain.js`（共有 `schedule-rules.js`）→ `schedule-kv.js` の順に処理する。確認事項と同じ `CHECKS` のKVに、キー `schedule` で `{areas: {エリアID: 予定[]}}` を保存するため、Cloudflareの設定追加は不要。応答は `{areas, writeIntervalMs}`。徒歩・電車・車を分ける前に保存された予定のアイコン `transfer` は、KVの読み込みとブラウザーの応答・端末保存の読み込みで `upgradeScheduleAreas`（`schedule-rules.js`）が予定名から徒歩・電車・車に読み替え、次の書き込みで新しい値を保存する。ブラウザーは不正な予定を含む応答をまとめて捨てて「未接続」扱いにするため、アイコンなどの値を減らすときは同じように読み替えを用意する。追加する予定のIDはHTTP層でtransformの前に1回だけ作る。
 
 KVを使うため、上記と同じく2台の端末がほぼ同時に保存すると片方の変更が失われることがある。`CHECKLIST_STORE` を接続しても一日の流れはKVのまま。原子的な更新が必要になったら、`repository.update(transform)` の契約を保ったまま保存アダプターを追加する。
 

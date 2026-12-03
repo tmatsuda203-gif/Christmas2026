@@ -1,9 +1,11 @@
+import { upgradeScheduleAreas } from '../../public/js/shared/schedule-rules.js';
+
 // Reuses the checklist KV namespace (binding CHECKS) under its own key.
 // KV cannot make read-modify-write atomic across clients; see ARCHITECTURE.md.
 export function createKVScheduleRepository(kv) {
   async function read() {
     const stored = await kv.get('schedule', 'json');
-    return stored?.areas && typeof stored.areas === 'object' && !Array.isArray(stored.areas) ? stored.areas : {};
+    return stored?.areas && typeof stored.areas === 'object' && !Array.isArray(stored.areas) ? upgradeScheduleAreas(stored.areas) : {};
   }
   return {
     writeIntervalMs: 1100,

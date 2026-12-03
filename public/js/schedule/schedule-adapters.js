@@ -1,3 +1,4 @@
+import { upgradeScheduleAreas } from '../shared/schedule-rules.js';
 import { validScheduleAreas } from './schedule-model.js';
 
 // Keeps the last server copy so a reload shows the shared times before the network answers.
@@ -7,7 +8,8 @@ export function createScheduleCache(storage) {
     load() {
       try {
         const value = JSON.parse(storage()?.getItem(key) ?? 'null');
-        return value?.version === 1 && validScheduleAreas(value.areas) ? value.areas : null;
+        const areas = upgradeScheduleAreas(value?.areas);
+        return value?.version === 1 && validScheduleAreas(areas) ? areas : null;
       } catch { return null; }
     },
     save(areas) {
@@ -30,7 +32,8 @@ export function createScheduleGateway(fetcher, {
       : { cache: 'no-store' });
     const data = await response.json().catch(() => ({}));
     if (Number.isFinite(data.writeIntervalMs)) interval = Math.max(0, data.writeIntervalMs);
-    const areas = validScheduleAreas(data.areas) ? data.areas : null;
+    const upgraded = upgradeScheduleAreas(data.areas);
+    const areas = validScheduleAreas(upgraded) ? upgraded : null;
     if (response.ok && !areas) throw new Error('Invalid schedule response');
     return { ok: response.ok, status: response.status, areas };
   }

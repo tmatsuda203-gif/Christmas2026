@@ -282,6 +282,16 @@ async function checkScheduleHttpAndKV() {
   assert.equal((await handleScheduleRequest({ method: 'POST', json: async () => { throw new Error('json'); } }, repository, scheduleServices)).status, 400);
   const failed = await handleScheduleRequest({ method: 'GET' }, { read: async () => { throw new Error('storage'); } }, scheduleServices);
   assert.equal(failed.status, 503);
+  // Production was seeded once with the old single 'transfer' arrow.
+  const legacy = { areas: {
+    jingugaien: [{ id: 'jingugaien-transfer-title', time: '16:15', label: '表参道へ', icon: 'transfer', target: 'jingugaien-transfer-title' }],
+    'tatsumi-odaiba': [{ id: 'tatsumi-odaiba-transfer-title', time: '15:45', label: 'タクシー', icon: 'transfer', target: 'tatsumi-odaiba-transfer-title' }]
+  } };
+  const legacyRepository = createKVScheduleRepository({ get: async () => clone(legacy), put: async (_key, value) => { legacy.saved = JSON.parse(value); } });
+  const upgraded = clone(await legacyRepository.read());
+  assert.deepEqual([upgraded.jingugaien[0].icon, upgraded['tatsumi-odaiba'][0].icon], ['walk', 'car'], 'Old transfer stops read as the matching vehicle');
+  await handleScheduleRequest(request({ op: 'edit', area: 'tatsumi-odaiba', id: 'tatsumi-odaiba-transfer-title', time: '15:50', label: 'タクシー', icon: 'car' }), legacyRepository, scheduleServices);
+  assert.equal(legacy.saved.areas.jingugaien[0].icon, 'walk', 'The next write stores upgraded icons');
   const { handleSchedule } = load(path.join(root, 'worker.js'));
   const response = await handleSchedule({ method: 'GET' }, { CHECKS: { get: async () => ({ areas: { roppongi: [stop('a', '15:00')] } }) } });
   assert.deepEqual(clone((await response.json()).areas.roppongi).map(entry => entry.id), ['a'], 'The schedule shares the existing KV binding');
@@ -358,6 +368,11 @@ async function checkScheduleGateway() {
   await gateway.read();
   await Promise.all([gateway.write({ op: 'seed' }), gateway.write({ op: 'seed' })]);
   assert.deepEqual(timestamps, [0, 1100], 'Schedule writes respect the KV interval');
+  const old = createScheduleGateway(async () => new Response(JSON.stringify({ areas: { jingugaien: [stop('jingugaien-transfer-title', '16:15', { label: '電車で表参道', icon: 'transfer' })] } }), { status: 200 }));
+  assert.equal((await old.read()).areas.jingugaien[0].icon, 'train', 'An old server response is upgraded instead of rejected');
+  const values = new Map([['christmas2026-schedule', JSON.stringify({ version: 1, areas: { roppongi: [stop('a', '15:00', { icon: 'transfer' })] } })]]);
+  const cache = createScheduleCache(() => ({ getItem: key => values.get(key) ?? null, setItem() {} }));
+  assert.equal(cache.load().roppongi[0].icon, 'walk', 'An old browser cache is upgraded');
   const broken = createScheduleGateway(async () => new Response('{"areas":[]}', { status: 200 }));
   await assert.rejects(broken.read(), /Invalid schedule response/);
 }

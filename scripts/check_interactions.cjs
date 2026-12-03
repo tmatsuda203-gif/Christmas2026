@@ -256,6 +256,35 @@ function checkTabsAndGalleries() {
   assert.equal(env.document.documentElement.classList.contains('keyboard-navigation'), false);
 }
 
+function checkReloadStartsAtTop() {
+  const env = environment();
+  const tablist = element('div', 'area-tabs');
+  env.document.body.append(tablist, new Element('span', { 'data-active-area': '' }));
+  const panels = ['first', 'second'].map(id => {
+    const panel = new Element('section', { class: 'area-panel', id }); env.document.body.append(panel);
+    tablist.append(new Element('button', { role: 'tab', 'aria-controls': id }, id));
+    return panel;
+  });
+  env.window.location.hash = '#second-cafe';
+  env.window.history.scrollRestoration = 'auto';
+  const tops = [];
+  env.window.scrollTo = (x, y) => tops.push([x, y]);
+  env.load(['js/areas/area-tabs.js']);
+  const select = env.context.initializeAreaTabs(() => {}, { reloaded: true });
+  assert.equal(env.window.history.scrollRestoration, 'manual', 'A reload does not restore the old scroll position');
+  env.flush();
+  assert.deepEqual(tops, [[0, 0], [0, 0]], 'A reload starts at the top, also after a late fragment scroll');
+  const heading = new Element('h2', { id: 'second-cafe' }); panels[1].append(heading);
+  select.syncHash(panels[1]); env.flush();
+  assert.deepEqual(panels.map(panel => panel.hidden), [true, false], 'A reload keeps the selected area');
+  assert.equal(heading.scrolledIntoView, undefined, 'A reload does not jump to a section reached earlier');
+  assert.equal(env.window.location.hash, '#second', 'The address points at the area after a reload');
+  env.window.emit('pagehide');
+  assert.equal(env.window.history.scrollRestoration, 'auto', 'Back navigation from a linked site still restores its position');
+  env.window.location.hash = '#second-cafe'; env.window.emit('hashchange'); env.flush();
+  assert.equal(heading.scrolledIntoView, true, 'Links still jump to sections after a reload');
+}
+
 function checkEffects() {
   const env = environment(); const sky = addSky(env);
   env.load(['js/effects/sky-effects.js']);
@@ -1151,11 +1180,12 @@ for (const filename of moduleFiles(publicDir)) {
 }
 checkRatings();
 checkTabsAndGalleries();
+checkReloadStartsAtTop();
 checkEffects();
 checkSky();
 checkInitialization();
 checkPublication();
 checkUpdatesProgress();
 checkPlanOverview();
-Promise.all([checkScheduleEditing(), checkPageTools(), checkStorePhotos(), checkStorePhotoPreloading(), checkChecklistOrdering(), checkChecklistOrdering(false), checkAreaLoading()]).then(() => console.log('PASS: JS syntax, plan overview/shared schedule editing/dinner comparison, ratings, tabs/hash/keyboard, galleries, store photo viewer/adaptive bounded preloading, sky/effects, route navigation, publication dates, checklist ordering/cold start and independent area loading'))
+Promise.all([checkScheduleEditing(), checkPageTools(), checkStorePhotos(), checkStorePhotoPreloading(), checkChecklistOrdering(), checkChecklistOrdering(false), checkAreaLoading()]).then(() => console.log('PASS: JS syntax, plan overview/shared schedule editing/dinner comparison, ratings, tabs/hash/keyboard/reload at top, galleries, store photo viewer/adaptive bounded preloading, sky/effects, route navigation, publication dates, checklist ordering/cold start and independent area loading'))
   .catch(error => { console.error(error); throw error; });

@@ -31,6 +31,22 @@ export function cleanScheduleStop(raw) {
   return stop;
 }
 
+// A transfer names its means of travel; anything else is shown as walking.
+export function travelIcon(text) {
+  if (/電車|地下鉄|メトロ|ゆりかもめ|モノレール|線/.test(text)) return 'train';
+  if (/タクシー|車/.test(text)) return 'car';
+  return 'walk';
+}
+
+// Schedules saved before walk/train/car existed used one 'transfer' arrow. Read them as the
+// matching vehicle so old saved data and caches stay valid; the next write stores the new icon.
+export function upgradeScheduleAreas(areas) {
+  if (!areas || typeof areas !== 'object' || Array.isArray(areas)) return areas;
+  return Object.fromEntries(Object.entries(areas).map(([area, stops]) => [area, Array.isArray(stops)
+    ? stops.map(stop => stop?.icon === 'transfer' ? { ...stop, icon: travelIcon(String(stop.label ?? '')) } : stop)
+    : stops]));
+}
+
 // Stops are shown by start time. Equal times keep their saved order.
 export function orderScheduleStops(stops) {
   return stops.map((stop, index) => ({ stop, index }))

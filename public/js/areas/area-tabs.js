@@ -1,4 +1,4 @@
-export function initializeAreaTabs(onChange = () => {}) {
+export function initializeAreaTabs(onChange = () => {}, { reloaded = false } = {}) {
   const areaTablist = document.querySelector('.area-tabs');
   if (!areaTablist) return;
   const areaTabs = [...areaTablist.querySelectorAll('[role="tab"]')];
@@ -19,11 +19,16 @@ export function initializeAreaTabs(onChange = () => {}) {
     onChange(panelId);
   }
 
-  function selectAreaFromHash() {
+  // A reload keeps the selected area but starts from the top, not at a section reached earlier.
+  function selectAreaFromHash(reveal = true) {
     const target = document.getElementById(window.location.hash.slice(1));
     const panel = target?.closest('.area-panel');
     const tab = areaTabs.find(button => button.getAttribute('aria-controls') === panel?.id);
-    if (tab) {
+    if (tab && !reveal) {
+      selectArea(tab);
+      if (target !== panel) window.history.replaceState(null, '', `#${panel.id}`);
+    }
+    else if (tab) {
       let disclosure = target.closest('details');
       while (disclosure) {
         disclosure.open = true;
@@ -49,8 +54,19 @@ export function initializeAreaTabs(onChange = () => {}) {
       selectArea(areaTabs[nextIndex], true);
     });
   });
-  window.addEventListener('hashchange', selectAreaFromHash);
-  selectAreaFromHash();
+  window.addEventListener('hashchange', () => selectAreaFromHash());
+  selectAreaFromHash(!reloaded);
+  if (reloaded) {
+    // The browser would otherwise restore the old scroll position on reload. Back navigation
+    // from a linked site keeps its restored position, so the setting is returned on leaving.
+    if ('scrollRestoration' in window.history) {
+      window.history.scrollRestoration = 'manual';
+      window.addEventListener('pagehide', () => { window.history.scrollRestoration = 'auto'; });
+    }
+    window.scrollTo(0, 0);
+    // A fragment scroll by the browser can land after this script runs.
+    window.requestAnimationFrame(() => window.scrollTo(0, 0));
+  }
   areaTablist.hidden = false;
   const select = panelId => {
     const tab = areaTabs.find(button => button.getAttribute('aria-controls') === panelId);
@@ -61,7 +77,7 @@ export function initializeAreaTabs(onChange = () => {}) {
   select.syncHash = loadedPanel => {
     const target = document.getElementById(window.location.hash.slice(1));
     if (loadedPanel && target?.closest('.area-panel') !== loadedPanel) return;
-    selectAreaFromHash();
+    selectAreaFromHash(!reloaded);
   };
   return select;
 }
