@@ -1,5 +1,5 @@
 // Prototype: hang an area on the tree's star and cafe / dinner ornaments on its hooks,
-// then confirm to see both people's choices on two horizontal time axes.
+// then confirm to see both people's choices side by side on one time line running down the page.
 // Reads the published area fragments; it never writes to them or to the shared schedule.
 import { WALK_MAPS } from '../js/walk-map/walk-maps.js';
 
@@ -147,6 +147,9 @@ function parseArea(doc, meta) {
     const galleries = [...lights.querySelectorAll('section.light-gallery')];
     area.times.lights = timeOf(lights.querySelector(':scope > header time'));
     area.photo = photoOf(galleries[0]?.querySelector('.gallery-track img'));
+    area.lightPhotos = galleries.flatMap(gallery => [...gallery.querySelectorAll('.gallery-track img')].map(img => ({
+      src: photoOf(img), alt: img.getAttribute('alt') ?? '', event: text(gallery.querySelector('h3'))
+    })));
     add('lights', {
       id: heading?.id || `${area.id}-lights`, name: text(heading), label: area.name,
       place: galleries.map(gallery => text(gallery.querySelector('.light-location')).split('｜')[0]).join('・'),
@@ -270,7 +273,9 @@ function buildTree() {
     slot.addEventListener('click', () => onSlotClick(slot));
     slots.set(scene, slot);
   });
-  $('[data-star]').addEventListener('click', () => {
+  const star = $('[data-star]');
+  star.addEventListener('pointerdown', event => onStarDown(event));
+  star.addEventListener('click', () => {
     if (performance.now() < state.suppressClickUntil) return;
     setStep('area');
   });
@@ -744,6 +749,13 @@ function onBubbleDown(event, bubble) {
   state.pending = { kind: 'bubble', bubble, id: event.pointerId, x: event.clientX, y: event.clientY, touch: event.pointerType !== 'mouse' };
 }
 
+// A filled star can be dragged off like an ornament: the area goes back among the candidates.
+function onStarDown(event) {
+  if (event.button > 0 || !state.area) return;
+  clearTimeout(state.advanceTimer);
+  state.pending = { kind: 'star', id: event.pointerId, x: event.clientX, y: event.clientY, touch: event.pointerType !== 'mouse' };
+}
+
 function onSlotDown(event, slot) {
   if (event.button > 0 || !slot.classList.contains('is-filled') || AUTO_SCENES.includes(slot.dataset.slot)) return;
   clearTimeout(state.advanceTimer);
@@ -765,6 +777,14 @@ function beginDrag(pending, event) {
     state.picks[scene] = null;
     renderTree();
     bubble = addItemBubble(item, { at: { x: event.clientX, y: event.clientY }, scale: 1 });
+  } else if (pending.kind === 'star') {
+    const area = state.areaById.get(state.area);
+    // Switch first: the area step's ornaments are spawned while this area is still on the star.
+    if (state.step !== 'area') switchStep('area');
+    state.area = null;
+    renderTree();
+    bubble = addAreaBubble(area, { at: { x: event.clientX, y: event.clientY }, scale: 1 });
+    announce(`星から${area.name}を外しました`);
   }
   state.drag = { bubble, id: pending.id, offsetY: pending.touch ? -46 : 0 };
   bubble.dragging = true;
@@ -900,6 +920,10 @@ function chooseArea(areaId, bubble) {
   const finish = () => {
     if (bubble) removeBubble(bubble);
     state.area = areaId;
+    // Cafes and dinners belong to an area: another area's ones come off the tree.
+    for (const scene of ['cafe', 'dinner']) {
+      if (state.picks[scene] && state.items.get(state.picks[scene])?.area !== areaId) state.picks[scene] = null;
+    }
     renderTree();
     const center = targetCenter(star);
     pop(center.x, center.y, area.color);
@@ -1285,10 +1309,22 @@ function openAreaSheet(areaId) {
   if (!area) return;
   const dialog = $('#sheet');
   dialog.style.setProperty('--area', area.color);
+  // The illuminations to see there, one photo after another (swipe sideways).
+  const photos = area.lightPhotos ?? [];
   const photo = $('[data-sheet-photo]', dialog);
-  photo.hidden = !area.photo;
-  photo.referrerPolicy = 'no-referrer';
-  photo.src = area.photo;
+  photo.hidden = Boolean(photos.length) || !area.photo;
+  if (photo.hidden) photo.removeAttribute('src'); else photo.src = area.photo;
+  const gallery = $('[data-sheet-gallery]', dialog);
+  gallery.hidden = !photos.length;
+  gallery.replaceChildren(...photos.map(entry => {
+    const figure = node('figure');
+    const img = image(entry.src);
+    img.alt = entry.alt;
+    img.loading = 'lazy';
+    figure.append(img, node('figcaption', '', [entry.alt, entry.event].filter(Boolean).join(' · ')));
+    return figure;
+  }));
+  gallery.scrollLeft = 0;
   const skate = state.skateOf.get(area.id);
   const lights = state.lightsOf.get(area.id);
   $('[data-sheet-meta]', dialog).textContent = 'エリア';
@@ -1297,8 +1333,7 @@ function openAreaSheet(areaId) {
     ? `集合：${area.meeting.name}${area.meeting.time != null ? ` ${clock(area.meeting.time)}` : ''}` : '';
   $('[data-sheet-line]', dialog).textContent = [skate && `スケート：${skate.name}`, lights && `イルミ：${lights.name}`].filter(Boolean).join('／');
   $('[data-sheet-quote]', dialog).hidden = true;
-  const facts = SCENES.filter(scene => area.times[scene.key] != null).map(scene => `${scene.label} ${clock(area.times[scene.key])}ごろ`);
-  $('[data-sheet-facts]', dialog).replaceChildren(...facts.map(fact => node('li', '', fact)));
+  $('[data-sheet-facts]', dialog).replaceChildren(...(photos.length ? [node('li', '', '写真の出典は元のページに載っています')] : []));
 
   const buttons = [];
   if (area.id !== state.area) {
@@ -1318,6 +1353,7 @@ function openAreaSheet(areaId) {
 
 function openSheet(item) {
   const dialog = $('#sheet');
+  $('[data-sheet-gallery]', dialog).hidden = true;
   const area = state.areaById.get(item.area);
   dialog.style.setProperty('--area', area.color);
   const photo = $('[data-sheet-photo]', dialog);
@@ -1397,10 +1433,10 @@ async function fetchPlans() {
   }
 }
 
-async function savePlan(entry) {
+async function savePlan(entry, role = state.role) {
   try {
     const response = await fetch(new URL('api/day-plans', BASE), {
-      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ role: state.role, ...entry })
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ role, ...entry })
     });
     const data = await response.json();
     if (!data?.ok) throw new Error(data?.error ?? 'save failed');
@@ -1410,10 +1446,20 @@ async function savePlan(entry) {
   } catch {
     state.online = false;
     const local = loadJSON(LOCAL_PLANS_KEY, {});
-    local[state.role] = entry;
+    local[role] = entry;
     saveJSON(LOCAL_PLANS_KEY, local);
-    state.plans = { ...state.plans, [state.role]: entry };
+    state.plans = { ...state.plans, [role]: entry };
   }
+}
+
+// Clear this person's own confirmed day (the name stays); the other person's axis is theirs.
+async function clearMyPlan() {
+  if (!state.role || !state.plans[state.role]?.plan) return;
+  if (!confirm('あなたの軸をクリアします。よろしいですか？')) return;
+  await savePlan({ name: state.plans[state.role].name ?? '', plan: null });
+  renderAxes();
+  renderTree();
+  announce('あなたの軸をクリアしました');
 }
 
 function chooseRole() {
@@ -1473,9 +1519,9 @@ function closeAxes() {
   renderTree();
 }
 
-const PX_PER_MIN = 2.2;
-const MIN_GAP = 92;
-const LABEL_WIDTH = 92;
+// The time scale runs down the page: minutes to pixels, and the least room between two stops.
+const PX_PER_MIN = 1.5;
+const MIN_GAP = 66;
 
 function renderAxes() {
   const roles = state.role ? [state.role, otherRole(state.role)] : ROLE_KEYS;
@@ -1491,96 +1537,90 @@ function renderAxes() {
   });
   const times = rows.flatMap(row => row.stops.map(stop => stop.start));
   const from = Math.floor(((times.length ? Math.min(...times) : 14 * 60) - 20) / 60) * 60;
-  const to = Math.ceil(((times.length ? Math.max(...times) : 20 * 60) + 90) / 60) * 60;
-  const span = (to - from) * PX_PER_MIN;
-  const x = minutes => (minutes - from) * PX_PER_MIN;
+  const to = Math.ceil(((times.length ? Math.max(...times) : 20 * 60) + 60) / 60) * 60;
+  // A little room above the first hour, so its ball is not cut off under the names.
+  const y = minutes => 28 + (minutes - from) * PX_PER_MIN;
 
   const track = $('[data-axes-track]');
   track.replaceChildren();
-  track.style.width = `${LABEL_WIDTH + span}px`;
-  track.style.setProperty('--label', `${LABEL_WIDTH}px`);
-  const ticks = node('div', 'axes-ticks');
-  ticks.style.setProperty('--rows', `${rows.length * 9.6}rem`);
-  for (let minutes = from; minutes <= to; minutes += 60) {
-    const tick = node('span', 'tick', clock(minutes));
-    tick.style.left = `${x(minutes)}px`;
-    ticks.append(tick);
-  }
-  track.append(ticks);
+  track.style.setProperty('--cols', String(rows.length));
 
-  // Same store, same scene, on both axes: mark it on both.
-  const ids = rows.map(row => new Map(row.stops.filter(stop => stop.scene !== 'meeting').map(stop => [stop.scene, stop.item.id])));
-  const matches = new Set(SCENE_KEYS.filter(scene => ids[0].get(scene) && ids[0].get(scene) === ids[1]?.get(scene)));
-  const positions = [];
-
-  rows.forEach((row, rowIndex) => {
-    const element = node('div', 'axis-row');
-    element.style.setProperty('--row', ROLES[row.role].color);
+  // Who is in each column: held at the top while the day scrolls.
+  const head = node('div', 'axes-head');
+  head.append(node('span', 'axes-corner'));
+  rows.forEach(row => {
     const label = node('div', 'axis-label');
     const face = node('span', 'axis-avatar');
     face.append(image(new URL(ROLES[row.role].image, BASE).href));
+    const meta = node('span', 'axis-meta');
     const who = node('span', 'axis-who', row.entry?.name || ROLES[row.role].label);
     if (row.role === state.role) who.append(node('small', '', 'あなた'));
-    label.append(face, who);
+    meta.append(who);
     if (row.area) {
       const chip = node('span', 'axis-area', row.area.name);
       chip.style.setProperty('--area', row.area.color);
-      label.append(chip);
+      meta.append(chip);
     }
+    label.append(face, meta);
+    head.append(label);
+  });
+  track.append(head);
+
+  const body = node('div', 'axes-body');
+  for (let minutes = from; minutes <= to; minutes += 60) {
+    const tick = node('div', 'tick');
+    tick.style.top = `${y(minutes)}px`;
+    tick.append(node('span', '', clock(minutes)));
+    body.append(tick);
+  }
+
+  // Same store, same scene, in both columns: mark it in both.
+  const ids = rows.map(row => new Map(row.stops.filter(stop => stop.scene !== 'meeting').map(stop => [stop.scene, stop.item.id])));
+  const matches = new Set(SCENE_KEYS.filter(scene => ids[0].get(scene) && ids[0].get(scene) === ids[1]?.get(scene)));
+  let bottom = y(to);
+
+  rows.forEach((row, index) => {
     const lane = node('div', 'axis-lane');
-    lane.style.width = `${span}px`;
+    lane.style.gridColumn = String(index + 2);
+    lane.style.setProperty('--row', ROLES[row.role].color);
     if (!row.stops.length) {
       lane.append(node('p', 'axis-empty', state.online || row.role === state.role
         ? 'まだツリーを飾っていないよ' : 'まだ届いていないよ（相手の選択はサーバーにつながると見られます）'));
     }
-    let lastX = -Infinity;
-    const placed = new Map();
+    let lastY = -Infinity;
     row.stops.forEach(stop => {
-      // Keep the time scale, but never let two ornaments overlap.
-      const left = Math.max(x(stop.start), lastX + MIN_GAP);
+      // Keep the time scale, but never let two stops overlap; a move between them needs room for its label.
+      const top = Math.max(y(stop.start), lastY + (stop.travel > 0 ? MIN_GAP + 46 : MIN_GAP));
       if (stop.travel > 0) {
-        const move = node('span', `axis-move${stop.late > LATE_MARGIN ? ' is-late' : ''}`, stop.late > LATE_MARGIN ? `約${stop.late}分遅れ` : `移動 約${stop.travel}分`);
-        move.style.left = `${(lastX + left) / 2}px`;
+        const late = stop.late > LATE_MARGIN;
+        const move = node('span', `axis-move${late ? ' is-late' : ''}`, late ? `約${stop.late}分遅れ` : `移動 約${stop.travel}分`);
+        move.style.top = `${(lastY + top) / 2}px`;
         lane.append(move);
       }
-      lastX = left;
+      lastY = top;
       const item = node('div', `axis-stop${matches.has(stop.scene) ? ' is-match' : ''}`);
-      item.style.left = `${left}px`;
+      item.style.top = `${top}px`;
       item.style.setProperty('--area', stop.area.color);
       const ball = node('span', 'axis-ball');
       if (stop.scene === 'meeting' || !stop.item.photo) ball.innerHTML = svgIcon(stop.scene === 'meeting' ? 'area' : stop.scene);
       else ball.append(image(stop.item.photo));
-      item.append(node('span', 'axis-time', clock(stop.start)), ball, node('span', 'axis-name', stop.item.name),
+      const text = node('span', 'axis-text');
+      text.append(node('span', 'axis-time', clock(stop.start)), node('span', 'axis-name', stop.item.name),
         node('span', 'axis-kind', stop.scene === 'meeting' ? '集合' : sceneOf(stop.scene).label));
+      item.append(ball, text);
       lane.append(item);
-      placed.set(stop.scene, left);
     });
-    positions[rowIndex] = placed;
-    element.append(label, lane);
-    track.append(element);
+    bottom = Math.max(bottom, lastY + 48);
+    body.append(lane);
   });
+  body.style.height = `${bottom}px`;
+  track.append(body);
 
-  // A dotted thread between the two ornaments of each matching store.
-  if (matches.size && rows.length === 2) {
-    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-    svg.classList.add('axis-links');
-    const rowElements = track.querySelectorAll('.axis-row');
-    const top = rowElements[0].offsetTop + 70;
-    const bottom = rowElements[1].offsetTop + 30;
-    matches.forEach(scene => {
-      const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
-      const a = LABEL_WIDTH + positions[0].get(scene);
-      const b = LABEL_WIDTH + positions[1].get(scene);
-      path.setAttribute('d', `M${a} ${top}C${a} ${(top + bottom) / 2} ${b} ${(top + bottom) / 2} ${b} ${bottom}`);
-      svg.append(path);
-    });
-    track.append(svg);
-  }
-
+  $('[data-axes-clear]').hidden = !(state.role && state.plans[state.role]?.plan);
   const both = rows.every(row => row.stops.length);
   $('[data-axes-note]').innerHTML = both
     ? (matches.size ? `おそろいが<strong>${matches.size}つ</strong>。♥の玉がふたりとも選んだもの` : 'ふたりの選んだ一日を見くらべてみて')
-    : '相手が確定すると、もう一本の軸に並びます';
+    : '相手が確定すると、となりの列に並びます';
 }
 
 function resetAll() {
@@ -1618,6 +1658,7 @@ async function start() {
   $('[data-open-axes]').addEventListener('click', () => fetchPlans().then(openAxes));
   $('[data-axes-back]').addEventListener('click', closeAxes);
   $('[data-axes-refresh]').addEventListener('click', () => fetchPlans().then(renderAxes));
+  $('[data-axes-clear]').addEventListener('click', clearMyPlan);
   document.addEventListener('keydown', event => {
     if (event.key === 'Escape' && !$('[data-axes]').hidden && !document.querySelector('dialog[open]')) closeAxes();
   });

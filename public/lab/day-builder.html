@@ -78,13 +78,14 @@
       <h2 id="axes-title">ふたりの12/23</h2>
       <p class="axes-note" data-axes-note></p>
     </header>
-    <div class="axes-scroll" role="region" aria-label="ふたりの予定。横にスクロールできます" tabindex="0">
+    <div class="axes-scroll" role="region" aria-label="ふたりの予定（上から時間の順）">
       <div class="axes-track" data-axes-track></div>
     </div>
     <p class="axes-foot">移動時間は直線距離からの目安です</p>
     <div class="axes-actions">
       <button class="primary" type="button" data-axes-back>ツリーに戻る</button>
       <button class="secondary" type="button" data-axes-refresh>相手の選択を更新</button>
+      <button class="secondary" type="button" data-axes-clear hidden>自分の軸をクリア</button>
     </div>
   </section>
   <dialog class="sheet" id="sheet" aria-labelledby="sheet-title">
@@ -92,6 +93,7 @@
       <button class="sheet-close" type="submit" aria-label="閉じる">×</button>
     </form>
     <img class="sheet-photo" alt="" data-sheet-photo>
+    <div class="sheet-gallery" aria-label="イルミネーションの写真（横にスワイプ）" data-sheet-gallery hidden></div>
     <div class="sheet-body">
       <p class="sheet-meta" data-sheet-meta></p>
       <h2 id="sheet-title" data-sheet-title></h2>
