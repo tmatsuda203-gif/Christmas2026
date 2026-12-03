@@ -23,24 +23,82 @@ body {
     linear-gradient(156deg, #0c1529, #1b1a33 55%, #30202e);
   -webkit-tap-highlight-color: transparent;
 }
-.stars {
-  position: fixed;
-  inset: 0;
-  pointer-events: none;
+/* The night, as on the login page: two layers of cream stars twinkling slowly, the shared snow
+   crystals (css/sky-weather.css) and a shooting star every ten seconds. All behind the page. */
+.night-stars, .night-meteors, .night-snow, .ground { position: fixed; pointer-events: none; }
+.night-stars, .night-meteors, .night-snow { inset: 0; overflow: hidden; }
+.night-stars::before, .night-stars::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 2px;
+  height: 2px;
+  border-radius: 50%;
+}
+.night-stars::before {
+  box-shadow:
+    8vw 12vh #fff6e0cc, 22vw 6vh #fff6e099, 37vw 18vh #fff6e077, 54vw 9vh #fff6e0bb,
+    71vw 15vh #fff6e088, 88vw 7vh #fff6e0cc, 93vw 28vh #fff6e066, 4vw 36vh #fff6e077,
+    15vw 58vh #fff6e055, 84vw 52vh #fff6e077, 96vw 74vh #fff6e055, 6vw 82vh #fff6e066;
+  animation: night-twinkle 5s ease-in-out infinite alternate;
+}
+.night-stars::after {
+  width: 1px;
+  height: 1px;
+  box-shadow:
+    13vw 24vh #fff, 29vw 31vh #fff, 46vw 4vh #fff, 63vw 26vh #fff, 79vw 34vh #fff,
+    90vw 18vh #fff, 3vw 64vh #fff, 11vw 92vh #fff, 89vw 88vh #fff, 75vw 64vh #fff;
+  animation: night-twinkle 7s 1.5s ease-in-out infinite alternate-reverse;
+}
+@keyframes night-twinkle { from { opacity: .3; } to { opacity: .95; } }
+.night-snow { opacity: .7; }
+.night-snow.sky-snow span { animation-play-state: running; }
+.night-meteors .shooting-star { animation: night-shooting-star 10s 10s linear infinite; }
+@keyframes night-shooting-star {
+  0% { opacity: 0; transform: translate3d(0, 0, 0) rotate(-34deg); }
+  1.8% { opacity: .95; }
+  10.5% { opacity: .8; }
+  15%, 100% { opacity: 0; transform: translate3d(calc(-1 * var(--meteor-travel)), calc(var(--meteor-travel) * .67), 0) rotate(-34deg); }
+}
+/* The view behind the tree (day-skyline.js): Santa Claus Village, or the area on the star, fading between them.
+   Its windows blink slowly, the landmarks glow, the river shimmers and a train crosses now and then. */
+.skyline { position: fixed; inset: auto 0 0; height: 62vh; pointer-events: none; }
+.skyline-scene { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; opacity: 0; transition: opacity 1.4s ease; }
+.skyline-scene.is-shown { opacity: 1; }
+.skyline .blink { animation: window-blink 6s ease-in-out infinite; }
+.skyline .b1 { animation-duration: 5s; }
+.skyline .b2 { animation-duration: 7.5s; animation-delay: -2s; }
+.skyline .b3 { animation-duration: 9s; animation-delay: -4.5s; }
+@keyframes window-blink { 0%, 100% { opacity: .9; } 50% { opacity: .12; } }
+.skyline .glow-warm { filter: drop-shadow(0 0 3px rgba(255, 170, 90, .55)); }
+.skyline .glow-cool { filter: drop-shadow(0 0 3px rgba(170, 195, 255, .6)); }
+.skyline .shimmer { animation: shimmer 3.5s ease-in-out infinite alternate; }
+.skyline .s2 { animation-duration: 4.5s; animation-delay: -1.5s; }
+.skyline .s3 { animation-duration: 5.5s; animation-delay: -3s; }
+@keyframes shimmer { from { opacity: .08; transform: translateX(-3px); } to { opacity: .5; transform: translateX(3px); } }
+.skyline .train { animation: train 24s linear infinite; }
+@keyframes train { 0% { transform: translateX(-260px); } 45%, 100% { transform: translateX(760px); } }
+/* Santa Claus Village: waving northern lights, chimney smoke, flickering cabin windows. */
+.skyline .aurora { filter: blur(2px); animation: aurora-wave 18s ease-in-out infinite alternate; }
+@keyframes aurora-wave { from { transform: translateX(-18px) skewX(-4deg); } to { transform: translateX(18px) skewX(4deg); } }
+.skyline .ray { animation: aurora-ray 5s ease-in-out infinite alternate; }
+.skyline .r2 { animation-duration: 7s; animation-delay: -2.5s; }
+.skyline .r3 { animation-duration: 9s; animation-delay: -5s; }
+@keyframes aurora-ray { from { opacity: .1; } to { opacity: .6; } }
+.skyline .smoke { opacity: 0; animation: smoke 6s ease-out infinite; transform-box: fill-box; transform-origin: 50% 50%; }
+.skyline .m2 { animation-delay: -2s; }
+.skyline .m3 { animation-delay: -4s; }
+@keyframes smoke { 0% { opacity: 0; transform: translate(0, 0) scale(.6); } 20% { opacity: .35; } 100% { opacity: 0; transform: translate(6px, -22px) scale(1.6); } }
+.skyline .cabin-window { animation: cabin-flicker 4s ease-in-out infinite alternate; }
+@keyframes cabin-flicker { from { opacity: .95; } 60% { opacity: .75; } to { opacity: .9; } }
+/* A faint snowy glow where the tree stands. */
+.ground {
+  inset: auto 0 0;
+  height: 30vh;
   background:
-    radial-gradient(circle at 9% 13%, #fff1ce 0 1.3px, transparent 2.2px),
-    radial-gradient(circle at 27% 7%, #d9e8ff 0 1px, transparent 1.8px),
-    radial-gradient(circle at 49% 4%, #e7ddfb 0 1.1px, transparent 2px),
-    radial-gradient(circle at 74% 6%, #fff0ca 0 1.5px, transparent 2.4px),
-    radial-gradient(circle at 92% 19%, #deddf5 0 1.1px, transparent 1.9px),
-    radial-gradient(circle at 4% 48%, #fae5d7 0 1.2px, transparent 2.1px),
-    radial-gradient(circle at 96% 42%, #e1eaff 0 1px, transparent 1.9px),
-    radial-gradient(circle at 15% 72%, #f4d9ba 0 1.2px, transparent 2.2px),
-    radial-gradient(circle at 85% 66%, #fff0cf 0 1.1px, transparent 2.1px),
-    radial-gradient(circle at 6% 92%, #cbdfff 0 1.1px, transparent 2.1px),
-    radial-gradient(circle at 95% 88%, #eddeff 0 1.2px, transparent 2.2px),
-    radial-gradient(circle at 58% 94%, #e6ecff 0 .9px, transparent 1.7px),
-    radial-gradient(circle at 38% 80%, #fff0ce 0 .9px, transparent 1.7px);
+    radial-gradient(ellipse 75% 55% at 50% 100%, rgba(232, 238, 255, .2), rgba(232, 238, 255, .06) 55%, transparent 76%),
+    radial-gradient(ellipse 30% 22% at 50% 92%, rgba(255, 231, 179, .1), transparent 70%);
 }
 .sr-only {
   position: absolute;

@@ -2,6 +2,7 @@
 // then confirm to see both people's choices side by side on one time line running down the page.
 // Reads the published area fragments; it never writes to them or to the shared schedule.
 import { WALK_MAPS } from '../js/walk-map/walk-maps.js';
+import { buildSkylines, showSkyline } from './day-skyline.js';
 
 const BASE = new URL('../', location.href);
 const CUSTOM_KEY = 'christmas2026-day-builder-custom-v1';
@@ -19,9 +20,9 @@ const SCENES = [
 const SCENE_KEYS = SCENES.map(scene => scene.key);
 // What each person chooses. Skate and lights follow from the area.
 const STEPS = [
-  { key: 'area', label: 'エリア', hint: 'てっぺんの<strong>星</strong>に、過ごしたいエリアを飾ろう' },
-  { key: 'cafe', label: 'カフェ', hint: '<strong>カフェ</strong>のオーナメントをツリーにかけて！' },
-  { key: 'dinner', label: 'ディナー', hint: '最後に<strong>ディナー</strong>をかけて！' }
+  { key: 'area', label: 'エリア', hint: 'てっぺんの<strong>星</strong>に、過ごしたいエリアを飾ってね' },
+  { key: 'cafe', label: 'カフェ', hint: '<strong>カフェ</strong>のオーナメントをツリーにかけてね' },
+  { key: 'dinner', label: 'ディナー', hint: '最後に<strong>ディナー</strong>をかけてね' }
 ];
 const AUTO_SCENES = ['skate', 'lights'];
 const ROLES = {
@@ -302,6 +303,8 @@ function renderTree() {
 
   const star = $('[data-star]');
   star.classList.toggle('is-filled', Boolean(chosen));
+  // The town behind the tree follows the star: the chosen area's, or Tokyo.
+  showSkyline($('[data-skyline]'), state.area);
   star.classList.toggle('is-active', state.step === 'area');
   star.style.setProperty('--area', chosen?.color ?? '#fff');
   $('[data-star-label]').textContent = chosen ? chosen.name : 'エリア';
@@ -1634,6 +1637,7 @@ function resetAll() {
 // ---- Start ---------------------------------------------------------------------------------------
 
 async function start() {
+  buildSkylines($('[data-skyline]'));
   try {
     await loadAreas();
   } catch (error) {

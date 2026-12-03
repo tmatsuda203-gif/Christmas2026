@@ -6,18 +6,36 @@
   <meta name="robots" content="noindex, nofollow">
   <meta name="theme-color" content="#0c1529">
   <meta name="referrer" content="no-referrer">
-  <title>12/23をつくる（試作）</title>
+  <title>12/23をつくる</title>
+  <link rel="stylesheet" href="../css/sky-weather.css">
   <link rel="stylesheet" href="day-builder.css">
   <script type="module" src="day-builder.js"></script>
 </head>
 <body>
-  <div class="stars" aria-hidden="true"></div>
+  <div class="night-stars" aria-hidden="true"></div>
+  <div class="night-meteors" aria-hidden="true"><span class="shooting-star"></span></div>
+  <div class="skyline" aria-hidden="true" data-skyline></div>
+  <div class="night-snow sky-snow" aria-hidden="true">
+    <span></span><span></span><span></span><span></span>
+    <span></span><span></span><span></span><span></span>
+    <span></span><span></span><span></span><span></span>
+    <span></span><span></span><span></span><span></span>
+    <span></span><span></span><span></span><span></span>
+    <span></span><span></span><span></span><span></span>
+    <span></span><span></span><span></span><span></span>
+    <span></span><span></span><span></span><span></span>
+    <span></span><span></span><span></span><span></span>
+    <span></span><span></span><span></span><span></span>
+    <span></span><span></span><span></span><span></span>
+    <span></span><span></span><span></span><span></span>
+  </div>
+  <div class="ground" aria-hidden="true"></div>
   <main class="stage" aria-labelledby="builder-title">
     <header class="top">
       <div class="title-row">
         <h1 class="sr-only" id="builder-title">12/23 をつくる</h1>
         <div class="top-actions">
-          <a class="pill" href="../index.html">リスト</a>
+          <a class="pill" href="../?list">リスト</a>
           <button class="pill" type="button" data-open-axes hidden>ふたりの軸</button>
           <button class="pill" type="button" data-reset>やり直す</button>
         </div>
