@@ -1,19 +1,16 @@
+/* Login: no card, a string of lights over the date on the night sky. */
 :root {
-  color-scheme: light;
-  --ink: #3f2a31;
-  --muted: #8a7479;
-  --berry: #7a2c40;
-  --berry-deep: #5e1f30;
-  --gold: #bf9a62;
-  --paper: #fffaf4;
+  color-scheme: dark;
+  --ink: #fff4e6;
+  --muted: #c9b8c4;
+  --champagne: #f3d9a8;
   --serif: "Yu Mincho", "YuMincho", "Hiragino Mincho ProN", serif;
   font-family: "Yu Gothic", "YuGothic", "Hiragino Kaku Gothic ProN", Meiryo, sans-serif;
   color: var(--ink);
-  background: #0b1428;
+  background: #15132b;
 }
 * { box-sizing: border-box; }
 body {
-  position: relative;
   min-width: 280px;
   min-height: 100vh;
   min-height: 100svh;
@@ -21,13 +18,12 @@ body {
   display: grid;
   place-items: center;
   overflow-x: hidden;
-  padding: max(2rem, env(safe-area-inset-top)) max(1.25rem, env(safe-area-inset-right)) max(2rem, env(safe-area-inset-bottom)) max(1.25rem, env(safe-area-inset-left));
+  padding: max(2rem, env(safe-area-inset-top)) max(1.5rem, env(safe-area-inset-right)) max(2rem, env(safe-area-inset-bottom)) max(1.5rem, env(safe-area-inset-left));
   background:
-    radial-gradient(ellipse 80% 50% at 65% 100%, #35446f55, transparent 75%),
-    radial-gradient(ellipse 60% 40% at 15% 0%, #3c4d7a55, transparent 70%),
-    linear-gradient(180deg, #081322 0%, #111d35 58%, #20223d 100%);
+    radial-gradient(ellipse 70% 40% at 50% 32%, #ffcf8a14, transparent 70%),
+    radial-gradient(ellipse 100% 45% at 50% 108%, #c76a7a55, transparent 70%),
+    linear-gradient(180deg, #100f26 0%, #1d1834 55%, #36203a 100%);
 }
-/* Stars: two layers that twinkle out of step. */
 body::before,
 body::after {
   content: "";
@@ -38,7 +34,6 @@ body::after {
   height: 2px;
   border-radius: 50%;
   pointer-events: none;
-  background: transparent;
 }
 body::before {
   box-shadow:
@@ -53,145 +48,110 @@ body::after {
   box-shadow:
     13vw 24vh #fff, 29vw 31vh #fff, 46vw 4vh #fff, 63vw 26vh #fff, 79vw 34vh #fff,
     90vw 18vh #fff, 3vw 64vh #fff, 11vw 92vh #fff, 89vw 88vh #fff, 75vw 64vh #fff;
-  opacity: .7;
   animation: login-twinkle 7s 1.5s ease-in-out infinite alternate-reverse;
 }
-@keyframes login-twinkle { from { opacity: .35; } to { opacity: 1; } }
+@keyframes login-twinkle { from { opacity: .3; } to { opacity: .95; } }
 
-.login-snow {
-  position: fixed;
-  inset: 0;
-  z-index: 0;
-  overflow: hidden;
-  opacity: .75;
-  pointer-events: none;
-}
+.login-snow,
+.login-meteors { position: fixed; inset: 0; overflow: hidden; pointer-events: none; }
+.login-snow { opacity: .7; }
 .login-snow.sky-snow span { animation-play-state: running; }
-.login-meteors {
-  position: fixed;
-  inset: 0;
-  z-index: 0;
-  overflow: hidden;
-  pointer-events: none;
-}
-.login-meteors .shooting-star {
-  animation: login-shooting-star 10s 10s linear infinite;
-}
+.login-meteors .shooting-star { animation: login-shooting-star 10s 10s linear infinite; }
 @keyframes login-shooting-star {
   0% { opacity: 0; transform: translate3d(0, 0, 0) rotate(-34deg); }
   1.8% { opacity: .95; }
   10.5% { opacity: .8; }
-  15%, 100% {
-    opacity: 0;
-    transform: translate3d(calc(-1 * var(--meteor-travel)), calc(var(--meteor-travel) * .67), 0) rotate(-34deg);
-  }
+  15%, 100% { opacity: 0; transform: translate3d(calc(-1 * var(--meteor-travel)), calc(var(--meteor-travel) * .67), 0) rotate(-34deg); }
 }
 
 .login-card {
   position: relative;
   z-index: 1;
-  width: min(100%, 22.5rem);
-  padding: 2.75rem 2rem 1.75rem;
+  width: min(100%, 19rem);
   text-align: center;
-  border-radius: 1.75rem;
-  background: var(--paper);
-  box-shadow:
-    0 1px 0 #ffffff inset,
-    0 2rem 4.5rem -1rem #070b1680,
-    0 0 0 1px #ffffff14;
-  animation: login-rise .7s cubic-bezier(.2, .7, .2, 1) both;
+  animation: login-rise .9s cubic-bezier(.2, .7, .2, 1) both;
 }
 @keyframes login-rise { from { opacity: 0; transform: translateY(.75rem); } }
 
-.login-mark {
+.login-garland {
   display: block;
-  width: 1.9rem;
-  height: 1.9rem;
-  margin: 0 auto 1.25rem;
-  fill: none;
-  stroke: var(--gold);
-  stroke-width: 1.5;
-  stroke-linecap: round;
-  stroke-linejoin: round;
+  width: calc(100% + 3rem);
+  height: auto;
+  margin: 0 -1.5rem 1.5rem;
+  overflow: visible;
 }
+.login-wire { fill: none; stroke: #6b5a68; stroke-width: 1.2; stroke-linecap: round; }
+.login-bulb rect { fill: #8d7f8b; }
+.login-bulb ellipse { fill: #ff7a7a; animation: login-bulb 2.4s ease-in-out infinite alternate; }
+.login-bulb:nth-of-type(4n + 2) ellipse { fill: #ffd37a; animation-delay: -.6s; }
+.login-bulb:nth-of-type(4n + 3) ellipse { fill: #86d9ae; animation-delay: -1.2s; }
+.login-bulb:nth-of-type(4n + 4) ellipse { fill: #fff2d8; animation-delay: -1.8s; }
+.login-bulb:nth-of-type(3n) ellipse { animation-duration: 3.1s; }
+@keyframes login-bulb { from { opacity: .55; } to { opacity: 1; } }
+
 .login-date {
-  margin: 0 0 .35rem;
-  color: var(--gold);
-  font: 500 .8125rem/1.4 var(--serif);
-  letter-spacing: .32em;
-  padding-left: .32em; /* balance the trailing letter-spacing */
+  margin: 0;
+  color: var(--champagne);
+  font: 300 3.25rem/1.1 var(--serif);
+  letter-spacing: .06em;
+  padding-left: .06em;
+  text-shadow: 0 0 1.5rem #f3d9a84d;
 }
 h1 {
-  margin: 0 0 2.25rem;
-  font: 600 1.5rem/1.5 var(--serif);
-  letter-spacing: .12em;
-  padding-left: .12em;
+  margin: .6rem 0 2.25rem;
+  font: 500 1.0625rem/1.6 var(--serif);
+  letter-spacing: .32em;
+  padding-left: .32em;
 }
-
-form { text-align: left; }
+form { text-align: center; }
 label {
   display: block;
-  margin: 0 0 .5rem .25rem;
+  margin: 0 0 .5rem;
   color: var(--muted);
-  font-size: .8125rem;
-  font-weight: 600;
-  letter-spacing: .08em;
+  font-size: .75rem;
+  letter-spacing: .18em;
 }
 input {
   width: 100%;
   min-height: 3.125rem;
-  padding: .75rem 1rem;
-  border: 1px solid #e6d9ca;
-  border-radius: .875rem;
+  padding: .75rem 1.25rem;
+  border: 1px solid #ffffff3d;
+  border-radius: 999px;
   font: inherit;
   font-size: 1rem;
-  letter-spacing: .08em;
+  letter-spacing: .14em;
+  text-align: center;
   color: var(--ink);
-  background: #fffefb;
-  transition: border-color .2s, box-shadow .2s;
+  background: #ffffff0f;
+  transition: border-color .2s, box-shadow .2s, background-color .2s;
 }
-input:hover { border-color: #d6c3ae; }
-input:focus { outline: none; border-color: var(--berry); box-shadow: 0 0 0 4px #7a2c401f; }
-.login-message {
-  min-height: 1.5em;
-  margin: .5rem .25rem .875rem;
-  color: #a1283f;
-  font-size: .8125rem;
-  line-height: 1.6;
-}
+input:hover { border-color: #ffffff66; }
+input:focus { outline: none; border-color: var(--champagne); background: #ffffff17; box-shadow: 0 0 0 4px #f3d9a826; }
+.login-message { min-height: 1.5em; margin: .5rem 0 .875rem; color: #ffb3bd; font-size: .8125rem; line-height: 1.6; }
 button {
   display: block;
   width: 100%;
   min-height: 3.125rem;
-  padding: .8rem 1rem;
   border: 0;
-  border-radius: .875rem;
-  background: linear-gradient(180deg, #86324a, var(--berry-deep));
-  box-shadow: 0 .5rem 1.25rem -.5rem #5e1f3099;
-  color: #fff8ef;
+  border-radius: 999px;
+  background: #fff1dc;
+  box-shadow: 0 0 1.75rem -.25rem #ffd8a14d;
+  color: #3a1f33;
   font: inherit;
   font-size: .9375rem;
-  font-weight: 600;
+  font-weight: 700;
   letter-spacing: .3em;
-  text-indent: .3em; /* keep the label centred despite letter-spacing */
+  text-indent: .3em;
   cursor: pointer;
-  transition: transform .15s, box-shadow .2s, filter .2s;
+  transition: transform .15s, box-shadow .2s, background-color .2s;
 }
-button:hover { filter: brightness(1.08); box-shadow: 0 .75rem 1.5rem -.5rem #5e1f30aa; }
+button:hover { background: #fff8ec; box-shadow: 0 0 2.25rem 0 #ffd8a166; }
 button:active { transform: translateY(1px); }
-button:focus-visible { outline: 3px solid var(--gold); outline-offset: 3px; }
-.login-note {
-  margin: 1.5rem 0 0;
-  color: var(--muted);
-  font-size: .75rem;
-  letter-spacing: .04em;
-}
+button:focus-visible { outline: 3px solid var(--champagne); outline-offset: 3px; }
+.login-note { margin: 1.5rem 0 0; color: var(--muted); font-size: .75rem; letter-spacing: .06em; }
 
-@media (max-width: 360px) {
-  .login-card { padding: 2.25rem 1.25rem 1.5rem; border-radius: 1.4rem; }
-}
 @media (prefers-reduced-motion: reduce) {
   .login-snow, .login-meteors { display: none; }
-  body::before, body::after, .login-card { animation: none; }
+  body::before, body::after, .login-card, .login-bulb ellipse { animation: none; }
   input, button { transition: none; }
 }
