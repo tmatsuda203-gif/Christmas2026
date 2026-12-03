@@ -8,6 +8,9 @@ const BASE = new URL('../', location.href);
 const CUSTOM_KEY = 'christmas2026-day-builder-custom-v1';
 // The most ornaments one step shows; a Tabelog link past it is refused.
 const MAX_ORNAMENTS = 10;
+// The field for making an ornament from a Tabelog link. Off for now: the stores listed on the area
+// pages (day-stores.json) are the candidates. Set to true to bring the field back.
+const LINK_FIELD = false;
 const ROLE_KEY = 'christmas2026-day-builder-role';
 const LOCAL_PLANS_KEY = 'christmas2026-day-builder-plans';
 // Ornaments, top to bottom = time order.
@@ -357,7 +360,9 @@ function renderTree() {
   }
   // A step with nothing to choose yet asks for a Tabelog link first.
   const empty = (state.step === 'cafe' || state.step === 'dinner') && !state.picks[state.step] && !sceneItems(state.step).length;
-  const hint = empty ? `食べログのURLを貼って<strong>${stepOf(state.step).label}</strong>をつくろう` : stepOf(state.step).hint;
+  const hint = !empty ? stepOf(state.step).hint
+    : LINK_FIELD ? `食べログのURLを貼って<strong>${stepOf(state.step).label}</strong>をつくろう`
+    : `このエリアの<strong>${stepOf(state.step).label}</strong>候補はまだないよ`;
   $('[data-hint]').innerHTML = done ? 'ぜんぶ飾れた！ <strong>確定</strong>すると、ふたりの軸が見られるよ' : hint;
   const finish = $('[data-finish]');
   const mine = state.role ? state.plans[state.role]?.plan : null;
@@ -1691,11 +1696,15 @@ async function start() {
     input.blur();
     if (!form.classList.contains('is-busy')) createFromLink(link.url, link);
   };
-  input.addEventListener('paste', onPaste);
-  document.addEventListener('paste', event => {
-    if (event.target.closest?.('input, textarea')) return;
-    onPaste(event);
-  });
+  // The field is switched off for now (LINK_FIELD): hidden, and a pasted link makes nothing.
+  form.hidden = !LINK_FIELD;
+  if (LINK_FIELD) {
+    input.addEventListener('paste', onPaste);
+    document.addEventListener('paste', event => {
+      if (event.target.closest?.('input, textarea')) return;
+      onPaste(event);
+    });
+  }
   window.addEventListener('resize', () => requestAnimationFrame(() => {
     measureObstacles();
     if (!$('[data-axes]').hidden) renderAxes();
