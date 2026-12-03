@@ -33,7 +33,7 @@ export function failureReason(error) {
 
 // One request per pasted store; a redirect away from tabelog.com is refused.
 export async function fetchTabelogPage(url, fetcher = fetch) {
-  const response = await fetcher(url, { headers: { 'User-Agent': 'Mozilla/5.0', 'Accept-Language': 'ja' } });
+  const response = await fetcher(url, { headers: { 'User-Agent': 'Mozilla/5.0', Accept: 'text/html', 'Accept-Language': 'ja' } });
   if (!response.ok) throw Object.assign(new Error(`Tabelog answered ${response.status}`), { status: response.status });
   if (response.url && new URL(response.url).hostname !== 'tabelog.com') throw new Error('Unexpected redirect');
   if (Number(response.headers.get('Content-Length') || 0) > TABELOG_MAX_BYTES) throw new Error('Store page is too large');

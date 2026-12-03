@@ -11,7 +11,7 @@ from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
 STORE_URL = re.compile(r'^https://(?:s\.)?tabelog\.com/([a-z]+)/(A\d{4})/(A\d{6})/(\d{6,10})(?:/[^\s]*)?$')
-HEADERS = {'User-Agent': 'Mozilla/5.0'}
+HEADERS = {'User-Agent': 'Mozilla/5.0', 'Accept': 'text/html', 'Accept-Language': 'ja'}
 MAX_BYTES = 3_000_000
 MAX_COMMENT = 160
 _cache = {}

@@ -310,14 +310,13 @@ function renderTree() {
     slot.classList.toggle('is-shifted', Boolean(row && row.start !== row.planned));
     slot.classList.toggle('is-late', Boolean(row && row.late > LATE_MARGIN));
     slot.classList.toggle('is-active', state.step === scene && Boolean(state.area));
-    const current = ball.querySelector('img');
-    if (item && current?.dataset.id !== item.id) {
-      const img = image(item.photo);
-      img.hidden = !item.photo;
-      img.dataset.id = item.id;
-      ball.replaceChildren(img);
-    } else if (!item && !ball.querySelector('svg')) {
+    const shown = ball.dataset.item ?? '';
+    if (item && shown !== item.id) {
+      if (item.photo) ball.replaceChildren(image(item.photo)); else ball.innerHTML = svgIcon(scene);
+      ball.dataset.item = item.id;
+    } else if (!item && shown) {
       ball.innerHTML = svgIcon(scene);
+      ball.dataset.item = '';
     }
     const time = row ? row.start : area?.times[scene];
     slot.querySelector('.ornament-time').textContent = time != null ? clock(time) : '';
@@ -354,6 +353,7 @@ function renderTree() {
   const mine = state.role ? state.plans[state.role]?.plan : null;
   finish.hidden = !done;
   $('.stage').classList.toggle('has-finish', done);
+  $('[data-link-form]').hidden = state.step === 'area';
   finish.textContent = mine && JSON.stringify(mine) !== JSON.stringify(planSnapshot()) ? '確定し直す' : '確定';
   $('[data-open-axes]').hidden = !ROLE_KEYS.some(role => state.plans[role]?.plan);
   requestAnimationFrame(measureObstacles);
@@ -613,6 +613,7 @@ function createBubble({ kind, item = null, area, photo, label, ariaLabel, badge,
   const orb = node('span', 'bubble-orb');
   orb.append(node('span', 'bubble-hook'));
   if (photo) orb.append(image(photo));
+  else if (item) orb.insertAdjacentHTML('beforeend', svgIcon(item.scene));
   element.append(orb);
   if (badge) element.append(node('span', 'bubble-count', badge));
   if (label) element.append(node('span', 'bubble-name', label));
@@ -1049,7 +1050,7 @@ async function readStore(link) {
   if (!link.name || !link.address) throw new Error(`${reason}。食べログの「コピー」で店名・住所ごと貼ってみてね`);
   const place = await geocode(link.address).catch(() => null);
   if (!place) throw new Error(`${reason}。住所から場所もわかりませんでした`);
-  return { url: link.url, name: link.name, address: link.address, photo: '', rating: null, cuisine: '', comment: '', ...place };
+  return { url: link.url, name: link.name, address: link.address, photo: '', rating: null, cuisine: '', comment: '', ...place, unread: reason };
 }
 
 function customItem(entry) {
@@ -1114,12 +1115,12 @@ async function shareLocalStores() {
   localStorage.removeItem(CUSTOM_KEY);
 }
 
-function linkStatus(message, isError = false) {
+function linkStatus(message, isError = false, duration = isError ? 8000 : 4200) {
   const status = $('[data-link-status]');
   status.textContent = message;
   status.classList.toggle('is-error', isError);
   clearTimeout(linkStatus.timer);
-  if (message) linkStatus.timer = setTimeout(() => { status.textContent = ''; }, isError ? 8000 : 4200);
+  if (message) linkStatus.timer = setTimeout(() => { status.textContent = ''; }, duration);
 }
 
 // The spot just above the link bar, at the right edge.
@@ -1178,9 +1179,13 @@ async function createFromLink(raw, pasted = null) {
     pop(at.x, at.y, '#ffffff', 8);
     const bubble = state.bubbles.find(b => !b.leaving && b.item === item) ?? addItemBubble(item, { at, scale: .5 });
     Object.assign(bubble, { x: at.x, y: at.y, wait: 0, scale: Math.max(bubble.scale, .5) });
-    $('[data-link-input]').value = '';
+    const input = $('[data-link-input]');
+    input.value = '';
+    // Done: the keyboard goes away so the new ornament can be seen.
+    input.blur();
     const area = state.areaById.get(item.area);
-    linkStatus(`${item.name}が生まれたよ（${area.name}・${sceneOf(item.scene).label}）`);
+    linkStatus(`${item.name}が生まれたよ（${area.name}・${sceneOf(item.scene).label}）`
+      + (store.unread ? `。食べログを読めなかったので、店名と住所だけで作りました：${store.unread}` : ''), false, store.unread ? 9000 : 4200);
     announce(`${item.name}のオーナメントを${area.name}の${sceneOf(item.scene).label}候補に追加しました`);
   } catch (error) {
     const rect = forming.getBoundingClientRect();
