@@ -3735,5 +3735,409 @@
       "food": "料理写真  : レストラン リューズ （Restaurant Ryuzu） - 六本木/フレンチ | 食べログ",
       "interior": "内観写真  : レストラン リューズ （Restaurant Ryuzu） - 六本木/フレンチ | 食べログ"
     }
+  },
+  "tatsumi-odaiba-cafe-1": {
+    "name": "The Lobby Cafe",
+    "area": "tatsumi-odaiba",
+    "page": "https://tabelog.com/tokyo/A1313/A131306/13231667/",
+    "photos": [
+      {
+        "src": "media/stores/tatsumi-odaiba-cafe-1/food-01.webp",
+        "category": "food",
+        "source": "https://tabelog.com/tokyo/A1313/A131306/13231667/dtlphotolst/1/smp2/",
+        "original": "https://tblg.k-img.com/restaurant/images/Rvw/396320/640x640_rect_858bb7f236c9912e77da4a6013a02f3b.jpg",
+        "author": "（by お店）",
+        "width": 640,
+        "height": 427
+      },
+      {
+        "src": "media/stores/tatsumi-odaiba-cafe-1/food-02.webp",
+        "category": "food",
+        "source": "https://tabelog.com/tokyo/A1313/A131306/13231667/dtlphotolst/1/smp2/",
+        "original": "https://tblg.k-img.com/restaurant/images/Rvw/391658/640x640_rect_db58213596877182276ad5b73cca3ae6.jpg",
+        "author": "（by お店）",
+        "width": 640,
+        "height": 427
+      },
+      {
+        "src": "media/stores/tatsumi-odaiba-cafe-1/food-03.webp",
+        "category": "food",
+        "source": "https://tabelog.com/tokyo/A1313/A131306/13231667/dtlphotolst/1/smp2/",
+        "original": "https://tblg.k-img.com/restaurant/images/Rvw/391654/640x640_rect_7e7c326a1e33fe06ac1b8ec845460bd3.jpg",
+        "author": "（by お店）",
+        "width": 640,
+        "height": 427
+      },
+      {
+        "src": "media/stores/tatsumi-odaiba-cafe-1/food-04.webp",
+        "category": "food",
+        "source": "https://tabelog.com/tokyo/A1313/A131306/13231667/dtlphotolst/1/smp2/",
+        "original": "https://tblg.k-img.com/restaurant/images/Rvw/372264/640x640_rect_47f1f08d24131a572570ca2da7d07772.jpg",
+        "author": "（by お店）",
+        "width": 640,
+        "height": 427
+      },
+      {
+        "src": "media/stores/tatsumi-odaiba-cafe-1/food-05.webp",
+        "category": "food",
+        "source": "https://tabelog.com/tokyo/A1313/A131306/13231667/dtlphotolst/1/smp2/",
+        "original": "https://tblg.k-img.com/restaurant/images/Rvw/353208/640x640_rect_6804ff0f2958f800e7f5284339b1feec.jpg",
+        "author": "（by お店）",
+        "width": 640,
+        "height": 427
+      },
+      {
+        "src": "media/stores/tatsumi-odaiba-cafe-1/interior-01.webp",
+        "category": "interior",
+        "source": "https://tabelog.com/tokyo/A1313/A131306/13231667/dtlphotolst/3/smp2/",
+        "original": "https://tblg.k-img.com/restaurant/images/Rvw/391649/640x640_rect_69ae7ea8d3e734d17742ec650f5dbc03.jpg",
+        "author": "（by お店）",
+        "width": 640,
+        "height": 426
+      },
+      {
+        "src": "media/stores/tatsumi-odaiba-cafe-1/interior-02.webp",
+        "category": "interior",
+        "source": "https://tabelog.com/tokyo/A1313/A131306/13231667/dtlphotolst/3/smp2/",
+        "original": "https://tblg.k-img.com/restaurant/images/Rvw/105883/640x640_rect_105883944.jpg",
+        "author": "（by お店）",
+        "width": 640,
+        "height": 426
+      },
+      {
+        "src": "media/stores/tatsumi-odaiba-cafe-1/interior-03.webp",
+        "category": "interior",
+        "source": "https://tabelog.com/tokyo/A1313/A131306/13231667/dtlphotolst/3/smp2/",
+        "original": "https://tblg.k-img.com/restaurant/images/Rvw/105883/640x640_rect_105883917.jpg",
+        "author": "（by お店）",
+        "width": 640,
+        "height": 426
+      },
+      {
+        "src": "media/stores/tatsumi-odaiba-cafe-1/interior-04.webp",
+        "category": "interior",
+        "source": "https://tabelog.com/tokyo/A1313/A131306/13231667/dtlphotolst/3/smp2/",
+        "original": "https://tblg.k-img.com/restaurant/images/Rvw/106694/640x640_rect_106694507.jpg",
+        "author": "（by テツゴロウ63）",
+        "width": 640,
+        "height": 480
+      },
+      {
+        "src": "media/stores/tatsumi-odaiba-cafe-1/interior-05.webp",
+        "category": "interior",
+        "source": "https://tabelog.com/tokyo/A1313/A131306/13231667/dtlphotolst/3/smp2/",
+        "original": "https://tblg.k-img.com/restaurant/images/Rvw/106694/640x640_rect_106694701.jpg",
+        "author": "（by テツゴロウ63）",
+        "width": 640,
+        "height": 480
+      }
+    ],
+    "verifiedTitles": {
+      "food": "料理写真  : The Lobby Cafe - 台場/カフェ | 食べログ",
+      "interior": "内観写真  : The Lobby Cafe - 台場/カフェ | 食べログ"
+    }
+  },
+  "tatsumi-odaiba-cafe-2": {
+    "name": "bills お台場",
+    "area": "tatsumi-odaiba",
+    "page": "https://tabelog.com/tokyo/A1313/A131306/13128948/",
+    "photos": [
+      {
+        "src": "media/stores/tatsumi-odaiba-cafe-2/food-01.webp",
+        "category": "food",
+        "source": "https://tabelog.com/tokyo/A1313/A131306/13128948/dtlphotolst/1/smp2/",
+        "original": "https://tblg.k-img.com/restaurant/images/Rvw/392354/640x640_rect_92dfb6530f1ba00b2ef61301f4426953.jpg",
+        "author": "（by お店）",
+        "width": 512,
+        "height": 640
+      },
+      {
+        "src": "media/stores/tatsumi-odaiba-cafe-2/food-02.webp",
+        "category": "food",
+        "source": "https://tabelog.com/tokyo/A1313/A131306/13128948/dtlphotolst/1/smp2/",
+        "original": "https://tblg.k-img.com/restaurant/images/Rvw/392354/640x640_rect_179fcb72e856623fcbaa0781fd60a177.jpg",
+        "author": "（by お店）",
+        "width": 480,
+        "height": 640
+      },
+      {
+        "src": "media/stores/tatsumi-odaiba-cafe-2/food-03.webp",
+        "category": "food",
+        "source": "https://tabelog.com/tokyo/A1313/A131306/13128948/dtlphotolst/1/smp2/",
+        "original": "https://tblg.k-img.com/restaurant/images/Rvw/392353/640x640_rect_e1089fe6e12fdda8cb61f8a20121456a.jpg",
+        "author": "（by お店）",
+        "width": 511,
+        "height": 640
+      },
+      {
+        "src": "media/stores/tatsumi-odaiba-cafe-2/food-04.webp",
+        "category": "food",
+        "source": "https://tabelog.com/tokyo/A1313/A131306/13128948/dtlphotolst/1/smp2/",
+        "original": "https://tblg.k-img.com/restaurant/images/Rvw/392353/640x640_rect_418855aa496f639aaa055431b3ae6a63.jpg",
+        "author": "（by お店）",
+        "width": 427,
+        "height": 640
+      },
+      {
+        "src": "media/stores/tatsumi-odaiba-cafe-2/food-05.webp",
+        "category": "food",
+        "source": "https://tabelog.com/tokyo/A1313/A131306/13128948/dtlphotolst/1/smp2/",
+        "original": "https://tblg.k-img.com/restaurant/images/Rvw/392353/640x640_rect_c514207531a3522324a4e620449a137b.jpg",
+        "author": "（by お店）",
+        "width": 512,
+        "height": 640
+      },
+      {
+        "src": "media/stores/tatsumi-odaiba-cafe-2/interior-01.webp",
+        "category": "interior",
+        "source": "https://tabelog.com/tokyo/A1313/A131306/13128948/dtlphotolst/3/smp2/",
+        "original": "https://tblg.k-img.com/restaurant/images/Rvw/221823/640x640_rect_d65d8a0b9bb0b2c677e53816fd2d3303.jpg",
+        "author": "（by お店）",
+        "width": 640,
+        "height": 427
+      },
+      {
+        "src": "media/stores/tatsumi-odaiba-cafe-2/interior-02.webp",
+        "category": "interior",
+        "source": "https://tabelog.com/tokyo/A1313/A131306/13128948/dtlphotolst/3/smp2/",
+        "original": "https://tblg.k-img.com/restaurant/images/Rvw/221822/640x640_rect_8e763a445127b6d33c0f0f6c35af582f.jpg",
+        "author": "（by お店）",
+        "width": 640,
+        "height": 548
+      },
+      {
+        "src": "media/stores/tatsumi-odaiba-cafe-2/interior-03.webp",
+        "category": "interior",
+        "source": "https://tabelog.com/tokyo/A1313/A131306/13128948/dtlphotolst/3/smp2/",
+        "original": "https://tblg.k-img.com/restaurant/images/Rvw/88237/640x640_rect_88237943.jpg",
+        "author": "（by お店）",
+        "width": 640,
+        "height": 426
+      },
+      {
+        "src": "media/stores/tatsumi-odaiba-cafe-2/interior-04.webp",
+        "category": "interior",
+        "source": "https://tabelog.com/tokyo/A1313/A131306/13128948/dtlphotolst/3/smp2/",
+        "original": "https://tblg.k-img.com/restaurant/images/Rvw/101544/640x640_rect_a2716666fb6aa504dc71795b4a67fd90.jpg",
+        "author": "（by karin☆）",
+        "width": 640,
+        "height": 426
+      },
+      {
+        "src": "media/stores/tatsumi-odaiba-cafe-2/interior-05.webp",
+        "category": "interior",
+        "source": "https://tabelog.com/tokyo/A1313/A131306/13128948/dtlphotolst/3/smp2/",
+        "original": "https://tblg.k-img.com/restaurant/images/Rvw/374566/640x640_rect_b8487be7d8f5bdb7885b7b641ec1b21a.jpg",
+        "author": "（by マダム・チェチーリア）",
+        "width": 640,
+        "height": 427
+      }
+    ],
+    "verifiedTitles": {
+      "food": "料理写真  : bills お台場 （ビルズ） - お台場海浜公園/カフェ | 食べログ",
+      "interior": "内観写真  : bills お台場 （ビルズ） - お台場海浜公園/カフェ | 食べログ"
+    }
+  },
+  "tatsumi-odaiba-dinner-1": {
+    "name": "The Grill on 30th",
+    "area": "tatsumi-odaiba",
+    "page": "https://tabelog.com/tokyo/A1313/A131306/13210498/",
+    "photos": [
+      {
+        "src": "media/stores/tatsumi-odaiba-dinner-1/food-01.webp",
+        "category": "food",
+        "source": "https://tabelog.com/tokyo/A1313/A131306/13210498/dtlphotolst/1/smp2/",
+        "original": "https://tblg.k-img.com/restaurant/images/Rvw/376177/640x640_rect_b487fa5acd1cef76499750e6dc4e64a2.jpg",
+        "author": "（by お店）",
+        "width": 640,
+        "height": 427
+      },
+      {
+        "src": "media/stores/tatsumi-odaiba-dinner-1/food-02.webp",
+        "category": "food",
+        "source": "https://tabelog.com/tokyo/A1313/A131306/13210498/dtlphotolst/1/smp2/",
+        "original": "https://tblg.k-img.com/restaurant/images/Rvw/376177/640x640_rect_03029507f4cda1306b7dd04f4a583c33.jpg",
+        "author": "（by お店）",
+        "width": 640,
+        "height": 427
+      },
+      {
+        "src": "media/stores/tatsumi-odaiba-dinner-1/food-03.webp",
+        "category": "food",
+        "source": "https://tabelog.com/tokyo/A1313/A131306/13210498/dtlphotolst/1/smp2/",
+        "original": "https://tblg.k-img.com/restaurant/images/Rvw/362518/640x640_rect_59a099bc54678bc4d6eec13e445e209e.jpg",
+        "author": "（by お店）",
+        "width": 640,
+        "height": 427
+      },
+      {
+        "src": "media/stores/tatsumi-odaiba-dinner-1/food-04.webp",
+        "category": "food",
+        "source": "https://tabelog.com/tokyo/A1313/A131306/13210498/dtlphotolst/1/smp2/",
+        "original": "https://tblg.k-img.com/restaurant/images/Rvw/336356/640x640_rect_16f015ce91117225695520ba27328b7d.jpg",
+        "author": "（by お店）",
+        "width": 640,
+        "height": 427
+      },
+      {
+        "src": "media/stores/tatsumi-odaiba-dinner-1/food-05.webp",
+        "category": "food",
+        "source": "https://tabelog.com/tokyo/A1313/A131306/13210498/dtlphotolst/1/smp2/",
+        "original": "https://tblg.k-img.com/restaurant/images/Rvw/336355/640x640_rect_1a88762a035ca01d6dbdff720e222868.jpg",
+        "author": "（by お店）",
+        "width": 640,
+        "height": 427
+      },
+      {
+        "src": "media/stores/tatsumi-odaiba-dinner-1/interior-01.webp",
+        "category": "interior",
+        "source": "https://tabelog.com/tokyo/A1313/A131306/13210498/dtlphotolst/3/smp2/",
+        "original": "https://tblg.k-img.com/restaurant/images/Rvw/128102/640x640_rect_128102647.jpg",
+        "author": "（by お店）",
+        "width": 640,
+        "height": 640
+      },
+      {
+        "src": "media/stores/tatsumi-odaiba-dinner-1/interior-02.webp",
+        "category": "interior",
+        "source": "https://tabelog.com/tokyo/A1313/A131306/13210498/dtlphotolst/3/smp2/",
+        "original": "https://tblg.k-img.com/restaurant/images/Rvw/127830/640x640_rect_127830312.jpg",
+        "author": "（by お店）",
+        "width": 640,
+        "height": 426
+      },
+      {
+        "src": "media/stores/tatsumi-odaiba-dinner-1/interior-03.webp",
+        "category": "interior",
+        "source": "https://tabelog.com/tokyo/A1313/A131306/13210498/dtlphotolst/3/smp2/",
+        "original": "https://tblg.k-img.com/restaurant/images/Rvw/127830/640x640_rect_127830236.jpg",
+        "author": "（by お店）",
+        "width": 640,
+        "height": 427
+      },
+      {
+        "src": "media/stores/tatsumi-odaiba-dinner-1/interior-04.webp",
+        "category": "interior",
+        "source": "https://tabelog.com/tokyo/A1313/A131306/13210498/dtlphotolst/3/smp2/",
+        "original": "https://tblg.k-img.com/restaurant/images/Rvw/83658/640x640_rect_83658335.jpg",
+        "author": "（by お店）",
+        "width": 640,
+        "height": 427
+      },
+      {
+        "src": "media/stores/tatsumi-odaiba-dinner-1/interior-05.webp",
+        "category": "interior",
+        "source": "https://tabelog.com/tokyo/A1313/A131306/13210498/dtlphotolst/3/smp2/",
+        "original": "https://tblg.k-img.com/restaurant/images/Rvw/83658/640x640_rect_83658213.jpg",
+        "author": "（by お店）",
+        "width": 640,
+        "height": 427
+      }
+    ],
+    "verifiedTitles": {
+      "food": "料理写真  : The Grill on 30th - 台場/フレンチ | 食べログ",
+      "interior": "内観写真  : The Grill on 30th - 台場/フレンチ | 食べログ"
+    }
+  },
+  "tatsumi-odaiba-dinner-2": {
+    "name": "bills お台場",
+    "area": "tatsumi-odaiba",
+    "page": "https://tabelog.com/tokyo/A1313/A131306/13128948/",
+    "photos": [
+      {
+        "src": "media/stores/tatsumi-odaiba-dinner-2/food-01.webp",
+        "category": "food",
+        "source": "https://tabelog.com/tokyo/A1313/A131306/13128948/dtlphotolst/1/smp2/",
+        "original": "https://tblg.k-img.com/restaurant/images/Rvw/392354/640x640_rect_2d10f68aa33c30b6e96d0224af1da264.jpg",
+        "author": "（by お店）",
+        "width": 512,
+        "height": 640
+      },
+      {
+        "src": "media/stores/tatsumi-odaiba-dinner-2/food-02.webp",
+        "category": "food",
+        "source": "https://tabelog.com/tokyo/A1313/A131306/13128948/dtlphotolst/1/smp2/",
+        "original": "https://tblg.k-img.com/restaurant/images/Rvw/392354/640x640_rect_bac859771fbf828ddf349da237ed6d1b.jpg",
+        "author": "（by お店）",
+        "width": 511,
+        "height": 640
+      },
+      {
+        "src": "media/stores/tatsumi-odaiba-dinner-2/food-03.webp",
+        "category": "food",
+        "source": "https://tabelog.com/tokyo/A1313/A131306/13128948/dtlphotolst/1/smp2/",
+        "original": "https://tblg.k-img.com/restaurant/images/Rvw/392353/640x640_rect_0af649fa6533eae921d1a8528b653cd8.jpg",
+        "author": "（by お店）",
+        "width": 640,
+        "height": 425
+      },
+      {
+        "src": "media/stores/tatsumi-odaiba-dinner-2/food-04.webp",
+        "category": "food",
+        "source": "https://tabelog.com/tokyo/A1313/A131306/13128948/dtlphotolst/1/smp2/",
+        "original": "https://tblg.k-img.com/restaurant/images/Rvw/392353/640x640_rect_87c0a1753a5ac4bc82a05f4b35ae49c3.jpg",
+        "author": "（by お店）",
+        "width": 511,
+        "height": 640
+      },
+      {
+        "src": "media/stores/tatsumi-odaiba-dinner-2/food-05.webp",
+        "category": "food",
+        "source": "https://tabelog.com/tokyo/A1313/A131306/13128948/dtlphotolst/1/smp2/",
+        "original": "https://tblg.k-img.com/restaurant/images/Rvw/392353/640x640_rect_68ff76431a134b5b53e71fb031211d4b.jpg",
+        "author": "（by お店）",
+        "width": 511,
+        "height": 640
+      },
+      {
+        "src": "media/stores/tatsumi-odaiba-dinner-2/interior-01.webp",
+        "category": "interior",
+        "source": "https://tabelog.com/tokyo/A1313/A131306/13128948/dtlphotolst/3/smp2/",
+        "original": "https://tblg.k-img.com/restaurant/images/Rvw/305916/640x640_rect_abb9866b99fcd2d6bb119cc8684fa5e6.jpg",
+        "author": "（by お店）",
+        "width": 640,
+        "height": 457
+      },
+      {
+        "src": "media/stores/tatsumi-odaiba-dinner-2/interior-02.webp",
+        "category": "interior",
+        "source": "https://tabelog.com/tokyo/A1313/A131306/13128948/dtlphotolst/3/smp2/",
+        "original": "https://tblg.k-img.com/restaurant/images/Rvw/305916/640x640_rect_da5b51fd9853ad5aac46cb8b1cd3bb4b.jpg",
+        "author": "（by お店）",
+        "width": 640,
+        "height": 457
+      },
+      {
+        "src": "media/stores/tatsumi-odaiba-dinner-2/interior-03.webp",
+        "category": "interior",
+        "source": "https://tabelog.com/tokyo/A1313/A131306/13128948/dtlphotolst/3/smp2/",
+        "original": "https://tblg.k-img.com/restaurant/images/Rvw/221823/640x640_rect_4efbaba42261a270e349fd6d6e062905.jpg",
+        "author": "（by お店）",
+        "width": 640,
+        "height": 640
+      },
+      {
+        "src": "media/stores/tatsumi-odaiba-dinner-2/interior-04.webp",
+        "category": "interior",
+        "source": "https://tabelog.com/tokyo/A1313/A131306/13128948/dtlphotolst/3/smp2/",
+        "original": "https://tblg.k-img.com/restaurant/images/Rvw/101544/640x640_rect_48679f0c09d88009e6640e9f6e000fbd.jpg",
+        "author": "（by karin☆）",
+        "width": 640,
+        "height": 426
+      },
+      {
+        "src": "media/stores/tatsumi-odaiba-dinner-2/interior-05.webp",
+        "category": "interior",
+        "source": "https://tabelog.com/tokyo/A1313/A131306/13128948/dtlphotolst/3/smp2/",
+        "original": "https://tblg.k-img.com/restaurant/images/Rvw/18333/640x640_rect_18333400.jpg",
+        "author": "（by haruna*）",
+        "width": 640,
+        "height": 429
+      }
+    ],
+    "verifiedTitles": {
+      "food": "料理写真  : bills お台場 （ビルズ） - お台場海浜公園/カフェ | 食べログ",
+      "interior": "内観写真  : bills お台場 （ビルズ） - お台場海浜公園/カフェ | 食べログ"
+    }
   }
 }

@@ -31,7 +31,7 @@
 | 二子玉川の予定・リンク評価・お店・写真の出典 | `public/content/futakotamagawa.html` |
 | 神宮外苑・表参道の予定・リンク評価・お店・写真の出典 | `public/content/jingugaien.html` |
 | 丸の内・日比谷の予定・リンク評価・お店・イベント写真の出典 | `public/content/marunouchi.html` |
-| 辰巳・台場の本文（検討中） | `public/content/tatsumi-odaiba.html` |
+| 辰巳・台場の予定・タクシー移動・散歩マップ・スケート／店舗写真・出典 | `public/content/tatsumi-odaiba.html` |
 | 色・文字・余白・レイアウト | `public/css/style.css` |
 | 最新情報・確認事項・表情と進捗の演出 | `public/css/updates.css` |
 | 全エリア共通のカフェカード・写真のレイアウト | `public/css/cafes.css` |
@@ -84,6 +84,14 @@ HTMLのインデントは2スペース。カフェ写真は `figure`・`a`・`im
 
 共通構造を変更する場合は、全エリア・このREADME・`scripts/check_site.py` を同時に見直す。チェックを通すために店舗別クラスや空の要素を足さず、情報の有無による任意要素だけを許容する。
 
+### 本文を先に追加する段階
+
+地図・写真を後で追加する場合は、`index.html` の対象 `.area-panel` に `data-content-phase="text"` を付ける。辰巳・台場がこの段階。昼・夕方・夜、集合、評価、カフェ、イルミ、ディナー、出典のタグ・クラス・順序は共通構造を使い、一日の流れとディナー比較も通常どおり生成する。既存の完成済みエリアは変更しない。
+
+この段階に限り、独立した `section.walk-map`、集合写真のimg、スケートの写真操作一式、カフェの `div.cafe-gallery`、ディナーの `a.restaurant-photo`、イベントの写真操作一式と写真出典を省略できる。空の地図・写真枠・操作ボタンや仮画像は置かない。スケートは評価の後に `header.stop-header`（time・h2）、`p.stop-note`、`nav.actions` を置き、イベントは `header.light-gallery-header`、`p.stop-note`、`nav.actions` の順にする。写真のない店舗でも本文・4つの店舗リンク・ディナーのお酒メーターは維持する。比較欄は写真がない店のサムネイル枠を表示しない。
+
+写真を追加した箇所は通常の共通構造で検証する。店舗の追加写真JSONへの登録は、本文に写真を載せるときから必須とする。地図と全写真を揃えたら `data-content-phase` を外して通常の検証を通す。時刻・利用枠・予約条件が未確定なら、その旨を本文に明記し、評価の根拠を確認できない項目の点数を推測で埋めない。
+
 ### 一日の流れとディナー候補の比較
 
 `public/js/ui/plan-overview.js` が本文取得後、予定のある全エリアに共通の案内を生成する。本文・既存ID・カードの並び順は維持し、表示内容を別データへ複製しない。検討中のエリアには生成しない。
@@ -115,6 +123,8 @@ HTMLのインデントは2スペース。カフェ写真は `figure`・`a`・`im
 夕方に行くイベントはイルミ欄、食後に行くイベントは「もう少し歩く？」の `details.extra` に掲載する。同じギャラリーを両方に重複掲載しない。六本木ヒルズのマーケット・けやき坂等の6枚は食後の欄に集約している。
 
 ### 散歩コースと店舗リンク
+
+辰巳・台場は辰巳駅2番出口前に集合し、スケート後に辰巳駅から東京テレポート駅へタクシーで移動する。生成する図は台場到着後の徒歩範囲に絞り、店舗カード4件から店の印を読み取る。スケート写真3枚、店舗カードと共通写真ビューアーを掲載済み。イルミ写真は未登録のため、`data-content-phase="text"` は維持する。
 
 散歩コースは全エリアで独立した `section.walk-map` とし、集合案内の後、リンク評価を含むスケート欄の直前に1つ置く。中は `details.walk-map-disclosure` で囲み、`open` を付けず初期状態では閉じる。`summary > h2` → `div.route-overview > figure`（空）→ 会場間の徒歩ルート → `details.route-destinations`（カフェ・ディナー別の店舗への徒歩ルート）の順にする。実線を基本の移動、点線を寄り道や別候補に使う。
 
@@ -212,7 +222,7 @@ HTMLのインデントは2スペース。カフェ写真は `figure`・`a`・`im
 
 写真は枚数にかかわらず `.cafe-photos` を使い、各figureの内側を `a > img` とする。列数は画面幅と枚数から自動調整され、店舗別・枚数別の専用クラスは不要。写真の下には必ず `.cafe-photo-source`、本文には `.cafe-recommendation` と `dl.cafe-facts` を置く。新規IDは `marunouchi-cafe-title` のように「エリア名-役割」とし、別エリアと重複させない。カフェ見出しも `roppongi-cafe-title`・`futakotamagawa-cafe-title` の命名に揃えている。ディナーのデザート補足は `aside.cafe-card` として同じ内側の構造を使う。
 
-リンク評価の点数は、各 `.skate-rating-row` の `data-score="4"` のような1〜5の値だけを編集する。`data-rating` と説明側の `data-rating-note` を同じキーにする。星の欄の `dd` と説明見出しの `dt` は空にし、`public/js/ui/ratings.js` が同じ点数から生成する。説明本文で点数を出す場合は `<span data-rating-score></span>` を使う。スケート写真の列数も `public/js/ui/galleries.js` がサムネイル数から設定するため、`--gallery-count` の手入力は不要。
+リンク評価は、各 `.skate-rating-row` の `data-score="4"` のように1〜5の点数を指定する。判断材料がない項目は省略せず、`data-score="unrated"` とし、灰色の「—」と読み上げ用の「未評価」を表示する。既存の点数は変えない。`data-rating` と説明側の `data-rating-note` を同じキーにする。星の欄の `dd` と説明見出しの `dt` は空にし、`public/js/ui/ratings.js` が同じ値から生成する。説明本文で点数を出す場合は `<span data-rating-score></span>` を使う。スケート写真の列数は `public/js/ui/galleries.js` がサムネイル数から設定するため、`--gallery-count` の手入力は不要。
 
 夜の演出はページ表示ごとに抽選する。雪は1/3、その雪が選ばれた場合にサンタのそりをさらに1/10で抽選（全体では1/30）。流れ星は夜空が画面全体を覆ってから10秒おきに流れる。そりは雪が降る夜の背景で15秒後に7秒かけて横切り、一度だけ表示する。昼の背景や非表示タブへ移ると待機・表示を中止し、夜へ戻ってから待ち直す（そりは未表示の場合のみ）。
 

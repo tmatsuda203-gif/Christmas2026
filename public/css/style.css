@@ -313,6 +313,10 @@ h2 {
 }
 .label p { margin: .33rem 0 0; font-size: .88rem; }
 .meeting img { object-position: 50% 54%; }
+/* Keep a text-first meeting compact until its real photo is added. */
+.meeting:not(:has(img)) { aspect-ratio: auto; padding: 1rem; }
+.meeting:not(:has(img))::after { display: none; }
+.meeting:not(:has(img)) > .label { position: relative; inset: auto; }
 .skate { aspect-ratio: 1.54; }
 .skate img { object-position: 50% 57%; }
 .lights { aspect-ratio: 1.12; }
@@ -420,6 +424,7 @@ footer { padding: 1rem .2rem 0; }
   white-space: nowrap;
 }
 .skate-rating-empty { color: #9c8771; }
+.skate-rating-unrated { color: #796d63; }
 .skate-rating-notes {
   margin-top: .9rem;
   padding-top: .65rem;

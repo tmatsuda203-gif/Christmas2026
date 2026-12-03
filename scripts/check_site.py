@@ -113,6 +113,7 @@ def check_plan_overview_sources(panel, report):
 
 def check_area_structure(panel, report):
     check_plan_overview_sources(panel, report)
+    text_phase = panel.attrs.get('data-content-phase') == 'text'
     scenes = (('div', 'scene-day'), ('div', 'scene-sunset'), ('div', 'scene-night'))
     if not expect_children(panel, scenes, report, 'Area requires day, sunset and night scenes in this order'):
         return
@@ -126,7 +127,7 @@ def check_area_structure(panel, report):
         inners.append(scene.children[0])
     day, sunset, night = inners
     maps = [n for n in day.walk() if matches(n, 'section', 'walk-map')]
-    if len(maps) != 1 or len(day.children) < 3 or day.children[1] is not maps[0]:
+    if not (text_phase and not maps) and (len(maps) != 1 or len(day.children) < 3 or day.children[1] is not maps[0]):
         report(day, 'Day scene requires one independent walk-map between meeting and skate')
     for route in maps:
         if expect_children(route, (('details', 'walk-map-disclosure'),), report,
@@ -152,6 +153,8 @@ def check_area_structure(panel, report):
             required = [n for n in gallery.children if not n.has_class('stop-note')]
             expected = (('section', 'skate-rating'), ('details', 'skate-layout'),
                         ('div', 'gallery-stage'), ('div', 'gallery-thumbnails'), ('nav', 'actions'))
+            if text_phase and not gallery.find('skate-track'):
+                expected = (('section', 'skate-rating'), ('header', 'stop-header'), ('nav', 'actions'))
             if len(required) != len(expected) or any(not matches(n, *s) for n, s in zip(required, expected)):
                 report(gallery, 'Skate requires rating, layout, stage, thumbnails and actions in this order')
         for transfer in transfers:
@@ -287,6 +290,13 @@ def check(public_dir):
         panel.children = fragment.children
 
     nodes = list(page.walk())
+    text_phase_nodes = set()
+    for panel in panels:
+        phase = panel.attrs.get('data-content-phase')
+        if phase is not None and phase != 'text':
+            report(panel, 'Unknown data-content-phase; only text is supported')
+        if phase == 'text':
+            text_phase_nodes.update(panel.walk())
     stores = {n.attrs['id']: n for n in nodes
               if 'id' in n.attrs and (n.has_class('cafe-card') or n.has_class('restaurant'))}
     manifest_node = Node(source='content/store-photos.json')
@@ -298,7 +308,9 @@ def check(public_dir):
         collections = data
     except (OSError, ValueError) as error:
         report(manifest_node, f'Invalid store photo manifest: {error}')
-    if collections.keys() != stores.keys():
+    required_stores = {key for key, card in stores.items()
+                       if card not in text_phase_nodes or any(n.tag == 'img' for n in card.walk())}
+    if not required_stores <= collections.keys() <= stores.keys():
         report(manifest_node, 'Store photo manifest must cover every store card ID exactly once')
     photo_paths = set()
     original_urls = set()
@@ -372,10 +384,13 @@ def check(public_dir):
             report(section, 'Cafe section requires shared cafe-card articles or supplementary asides')
         for card in [n for n in section.children if n.tag == 'article' and n.has_class('cafe-card')]:
             expected = ('cafe-card-header', 'cafe-gallery', 'cafe-card-body')
-            if len(card.children) != 3 or not all(n.has_class(c) for n, c in zip(card.children, expected)):
+            if card in text_phase_nodes and not card.find('cafe-gallery'):
+                expected = ('cafe-card-header', 'cafe-card-body')
+            if len(card.children) != len(expected) or not all(n.has_class(c) for n, c in zip(card.children, expected)):
                 report(card, 'Cafe requires header, gallery and body in this order')
                 continue
-            header, gallery, body = card.children
+            header, body = card.children[0], card.children[-1]
+            gallery = card.find('cafe-gallery')
             expect_children(header, (('p', 'cafe-location'), ('h3',)), report,
                             'Cafe header requires location then h3')
             expect_children(body, (('p', 'cafe-recommendation'), ('dl', 'cafe-facts'), ('nav', 'actions')),
@@ -387,14 +402,14 @@ def check(public_dir):
                 if not header.find(name):
                     report(card, f'Cafe missing {name}')
             for name in ('cafe-photos', 'cafe-photo-source'):
-                if not gallery.find(name):
+                if gallery and not gallery.find(name):
                     report(card, f'Cafe missing {name}')
             for name in ('cafe-recommendation', 'cafe-facts', 'actions'):
                 if not body.find(name):
                     report(card, f'Cafe missing {name}')
             if not body.find('store-actions'):
                 report(card, 'Store requires shared store-actions')
-            photos = gallery.find('cafe-photos')
+            photos = gallery.find('cafe-photos') if gallery else None
             if photos:
                 if not photos.children:
                     report(photos, 'Cafe gallery has no photos')
@@ -405,10 +420,13 @@ def check(public_dir):
                         report(figure, 'Each cafe photo must use figure > a > img')
 
     for card in [n for n in nodes if n.has_class('restaurant')]:
-        if not expect_children(card, (('a', 'restaurant-photo'), ('div', 'restaurant-copy')), report,
+        expected = (('a', 'restaurant-photo'), ('div', 'restaurant-copy'))
+        if card in text_phase_nodes and not card.find('restaurant-photo'):
+            expected = (('div', 'restaurant-copy'),)
+        if not expect_children(card, expected, report,
                                'Restaurant requires photo link then restaurant-copy'):
             continue
-        copy = card.children[1]
+        copy = card.children[-1]
         if not copy.find('store-actions'):
             report(card, 'Store requires shared store-actions')
         meters = [n for n in copy.children if matches(n, 'div', 'drink-meter')]
@@ -459,6 +477,15 @@ def check(public_dir):
         track = gallery.find('gallery-track' if illumination else 'skate-track')
         thumbnails = gallery.find('gallery-thumbnails')
         layout = gallery.find('gallery-layout' if illumination else 'skate-layout')
+        if gallery in text_phase_nodes and not any((track, thumbnails, layout)):
+            if illumination:
+                expect_children(gallery, (('header', 'light-gallery-header'), ('p', 'stop-note'), ('nav', 'actions')),
+                                report, 'Text light event requires header, note and actions')
+                header = gallery.children[0] if gallery.children else gallery
+                heading = next((n for n in header.children if n.tag == 'h3'), None)
+                if heading is None or gallery.attrs.get('aria-labelledby') != heading.attrs.get('id'):
+                    report(gallery, 'Light event aria-labelledby must point to its own h3')
+            continue
         if not track or not thumbnails or not layout:
             report(gallery, 'Gallery requires track, thumbnails and layout control')
             continue
@@ -528,8 +555,8 @@ def check(public_dir):
         if Counter(keys) != Counter(n.attrs['data-rating-note'] for n in notes):
             report(rating, 'Each rating needs exactly one matching explanation')
         for row in rows:
-            if not re.fullmatch('[1-5]', row.attrs.get('data-score', '')):
-                report(row, 'data-score must be an integer from 1 to 5')
+            if not re.fullmatch('[1-5]|unrated', row.attrs.get('data-score', '')):
+                report(row, 'data-score must be an integer from 1 to 5 or unrated')
             if [n.tag for n in row.children] != ['dt', 'dd']:
                 report(row, 'Rating row requires dt and dd')
             elif row.children[1].children:

@@ -174,14 +174,16 @@ function checkRatings() {
   note.append(element('dt'), reason);
   rating.append(row, note); env.document.body.append(rating);
   env.load(['js/ui/ratings.js']);
-  for (const score of [4, 2, 5]) {
+  for (const score of [4, 'unrated', 2, 5, 'unrated']) {
     row.dataset.score = String(score);
     env.context.initializeRatings();
     const stars = row.querySelector('.skate-rating-stars');
-    assert.equal(stars.getAttribute('aria-label'), `5点満点中${score}点`);
-    assert.equal(stars.textContent, '★'.repeat(score) + '☆'.repeat(5 - score));
-    assert.equal(note.querySelector('dt').textContent, `レンタル充実度 · ${score}点`);
-    assert.equal(value.textContent, `★${score}つ`);
+    const unrated = score === 'unrated';
+    assert.equal(stars.getAttribute('aria-label'), unrated ? '未評価' : `5点満点中${score}点`);
+    assert.equal(stars.textContent, unrated ? '—' : '★'.repeat(score) + '☆'.repeat(5 - score));
+    assert.equal(stars.classList.contains('skate-rating-unrated'), unrated);
+    assert.equal(note.querySelector('dt').textContent, `レンタル充実度 · ${unrated ? '未評価' : `${score}点`}`);
+    assert.equal(value.textContent, unrated ? '—' : `★${score}つ`);
     assert.equal(row.querySelector('dd').children.length, 1);
   }
 }

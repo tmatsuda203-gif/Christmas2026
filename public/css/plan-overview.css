@@ -146,6 +146,9 @@
 }
 .comparison-thumb { width: 3.5rem; height: 3.5rem; overflow: hidden; border-radius: .6rem; background: #493936; }
 .comparison-thumb img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.comparison-faces:empty,
+.comparison-thumb:empty { display: none; }
+.comparison-link:has(> .comparison-thumb:empty) { grid-template-columns: minmax(0, 1fr) auto; }
 .comparison-name { display: flex; flex-wrap: wrap; align-items: center; gap: .15rem .4rem; min-width: 0; }
 .comparison-name strong {
   font: 700 1rem/1.35 var(--serif);

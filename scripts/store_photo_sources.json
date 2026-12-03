@@ -474,5 +474,111 @@
         10
       ]
     }
+  },
+  {
+    "id": "tatsumi-odaiba-cafe-1",
+    "name": "The Lobby Cafe",
+    "area": "tatsumi-odaiba",
+    "page": "https://tabelog.com/tokyo/A1313/A131306/13231667/",
+    "selection": {
+      "food": [
+        0,
+        1,
+        3,
+        8,
+        13
+      ],
+      "interior": [
+        1,
+        2,
+        3,
+        7,
+        10
+      ]
+    },
+    "verifiedTitles": {
+      "food": "料理写真  : The Lobby Cafe - 台場/カフェ | 食べログ",
+      "interior": "内観写真  : The Lobby Cafe - 台場/カフェ | 食べログ"
+    }
+  },
+  {
+    "id": "tatsumi-odaiba-cafe-2",
+    "name": "bills お台場",
+    "area": "tatsumi-odaiba",
+    "page": "https://tabelog.com/tokyo/A1313/A131306/13128948/",
+    "selection": {
+      "food": [
+        0,
+        1,
+        6,
+        14,
+        17
+      ],
+      "interior": [
+        3,
+        5,
+        7,
+        9,
+        19,
+        24
+      ]
+    },
+    "verifiedTitles": {
+      "food": "料理写真  : bills お台場 （ビルズ） - お台場海浜公園/カフェ | 食べログ",
+      "interior": "内観写真  : bills お台場 （ビルズ） - お台場海浜公園/カフェ | 食べログ"
+    }
+  },
+  {
+    "id": "tatsumi-odaiba-dinner-1",
+    "name": "The Grill on 30th",
+    "area": "tatsumi-odaiba",
+    "page": "https://tabelog.com/tokyo/A1313/A131306/13210498/",
+    "selection": {
+      "food": [
+        2,
+        3,
+        5,
+        14,
+        15
+      ],
+      "interior": [
+        1,
+        4,
+        7,
+        9,
+        13
+      ]
+    },
+    "verifiedTitles": {
+      "food": "料理写真  : The Grill on 30th - 台場/フレンチ | 食べログ",
+      "interior": "内観写真  : The Grill on 30th - 台場/フレンチ | 食べログ"
+    }
+  },
+  {
+    "id": "tatsumi-odaiba-dinner-2",
+    "name": "bills お台場",
+    "area": "tatsumi-odaiba",
+    "page": "https://tabelog.com/tokyo/A1313/A131306/13128948/",
+    "selection": {
+      "food": [
+        2,
+        3,
+        5,
+        8,
+        9
+      ],
+      "interior": [
+        1,
+        2,
+        4,
+        8,
+        13,
+        26
+      ]
+    },
+    "verifiedTitles": {
+      "food": "料理写真  : bills お台場 （ビルズ） - お台場海浜公園/カフェ | 食べログ",
+      "interior": "内観写真  : bills お台場 （ビルズ） - お台場海浜公園/カフェ | 食べログ"
+    }
   }
 ]

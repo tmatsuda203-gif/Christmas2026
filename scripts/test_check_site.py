@@ -253,6 +253,44 @@ class SiteValidationTests(unittest.TestCase):
         self.rejects('index.html', lambda s: re.sub(r'data-site-updated datetime="\d{4}-\d{2}-\d{2}"', 'data-site-updated datetime="2026-02-30"', s),
                      'valid data-site-updated date')
 
+    def test_text_phase_requires_explicit_marker(self):
+        self.rejects('index.html', lambda s: s.replace(' data-content-phase="text"', '', 1),
+                     'Gallery requires track, thumbnails and layout control')
+
+    def test_unknown_content_phase(self):
+        self.rejects('index.html', lambda s: s.replace('data-content-phase="text"', 'data-content-phase="unknown"', 1),
+                     'Unknown data-content-phase')
+
+    def test_text_phase_still_checks_scene_order(self):
+        self.rejects('content/tatsumi-odaiba.html', lambda s: s.replace('scene scene-day', 'scene scene-night', 1),
+                     'requires day, sunset and night scenes')
+
+    def test_text_phase_still_checks_cafe_body(self):
+        self.rejects('content/tatsumi-odaiba.html', lambda s: s.replace('class="cafe-card-body"', 'class="body-typo"', 1),
+                     'Cafe requires header, gallery and body')
+
+    def test_text_phase_still_checks_drink_meter(self):
+        self.rejects('content/tatsumi-odaiba.html', lambda s: re.sub(r'\s*<div class="drink-meter"[^\n]*</div>', '', s, count=1),
+                     'Restaurant requires exactly one drink meter')
+
+    def test_text_phase_still_checks_event(self):
+        self.rejects('content/tatsumi-odaiba.html', lambda s: s.replace('class="light-gallery-header"', 'class="header-typo"', 1),
+                     'Text light event requires header, note and actions')
+
+    def test_text_phase_rejects_partial_gallery(self):
+        self.rejects('content/tatsumi-odaiba.html', lambda s: s.replace(
+            '<header class="light-gallery-header">', '<details class="gallery-layout"></details><header class="light-gallery-header">', 1),
+            'Gallery requires track, thumbnails and layout control')
+
+    def test_text_phase_photo_requires_store_collection(self):
+        self.rejects('content/store-photos.json', lambda s: json.dumps(
+            {key: value for key, value in json.loads(s).items() if key != 'tatsumi-odaiba-cafe-1'}),
+            'Store photo manifest must cover every store card ID exactly once')
+
+    def test_unrated_score_must_be_explicit(self):
+        self.rejects('content/tatsumi-odaiba.html', lambda s: s.replace('data-score="unrated"', 'data-score=""', 1),
+                     'data-score must be an integer from 1 to 5 or unrated')
+
 
 if __name__ == '__main__':
     unittest.main()
