@@ -351,7 +351,6 @@ a.pill { color: inherit; text-decoration: none; }
   line-height: 1.35rem;
   box-shadow: 0 0 .6rem #f4d394aa;
 }
-.bubble.is-custom .bubble-orb { outline: 1.5px dashed #ffffffaa; outline-offset: 3px; }
 .bubble.is-area .bubble-name { font-size: .72rem; font-weight: 600; padding: .1rem .55rem; }
 .bubble.is-hinted .bubble-orb { box-shadow: 0 0 0 2px #fff, 0 0 0 4px var(--area), 0 0 1.6rem var(--area); }
 .bubble.is-dragging { z-index: 20; cursor: grabbing; }

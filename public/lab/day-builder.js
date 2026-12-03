@@ -53,7 +53,9 @@ const state = {
   role: ROLE_KEYS.includes(localStorage.getItem(ROLE_KEY)) ? localStorage.getItem(ROLE_KEY) : null,
   plans: { reindeer: null, snowman: null }, online: false,
   step: 'area', bubbles: [], pending: null, drag: null, suppressClickUntil: 0, advanceTimer: 0,
-  obstacles: [], blockers: [], layout: ''
+  obstacles: [], blockers: [], layout: '',
+  // Ids of the area pages' listed stores the server has already received (see seedListedStores).
+  seeded: []
 };
 
 function node(tag, className, text) {
@@ -644,8 +646,7 @@ function addItemBubble(item, options = {}) {
   return createBubble({
     kind: 'item', item, area: item.area,
     photo: item.photo, label: item.label, badge: item.custom && item.rating ? item.rating.toFixed(2) : '',
-    classes: item.custom ? 'is-custom' : '',
-    ariaLabel: `${item.name}（${area.name}・${sceneOf(item.scene).label}${item.custom ? '・食べログから追加' : ''}）`,
+    ariaLabel: `${item.name}（${area.name}・${sceneOf(item.scene).label}）`,
     ...options
   });
 }
@@ -657,10 +658,14 @@ function addAreaBubble(area, options = {}) {
   });
 }
 
-// Candidates for a step: the stores added from Tabelog links, whichever area they are in.
+// Candidates for a step: the chosen area's shared stores (listed on its page or added from a link).
 function sceneItems(scene) {
-  return [...state.items.values()].filter(item => item.custom && item.scene === scene && state.picks[scene] !== item.id);
+  return [...state.items.values()].filter(item => item.custom && item.scene === scene && item.area === state.area
+    && state.picks[scene] !== item.id);
 }
+
+// How many stores one area already has for a step (the limit is per area and step).
+const storesAt = (area, scene) => state.custom.filter(entry => entry.area === area && entry.scene === scene).length;
 
 function spawnStep() {
   if (state.step === 'area') {
@@ -1083,7 +1088,7 @@ function applyStores(stores) {
   state.custom = list;
   // The ornaments on screen follow the list: removed or moved stores go, new ones of this step come.
   state.bubbles.filter(b => b.item?.custom && !b.leaving && !b.fly && !b.dragging
-    && (!state.items.has(b.item.id) || b.item.scene !== state.step)).forEach(removeBubble);
+    && (!state.items.has(b.item.id) || b.item.scene !== state.step || b.item.area !== state.area)).forEach(removeBubble);
   if (state.step === 'cafe' || state.step === 'dinner') {
     sceneItems(state.step).filter(item => !state.bubbles.some(b => !b.leaving && b.item === item)).forEach(item => addItemBubble(item));
   }
@@ -1105,7 +1110,31 @@ async function changeStores(body) {
   });
   const data = await response.json().catch(() => null);
   if (Array.isArray(data?.stores)) applyStores(data.stores);
+  if (Array.isArray(data?.seeded)) state.seeded = data.seeded;
   if (!data?.ok) throw new Error(data?.error ?? 'お店を保存できませんでした');
+}
+
+// The cafes and dinners listed on the area pages, read from Tabelog on a PC (Tabelog refuses this
+// site's server) by scripts/build_day_stores.py. Each is sent to the shared stores once: the server
+// remembers which, so one that someone removed does not come back.
+async function seedListedStores() {
+  if (!state.online) return;
+  const listed = await fetch(new URL('lab/day-stores.json', BASE), { cache: 'no-store' })
+    .then(response => (response.ok ? response.json() : [])).catch(() => []);
+  const done = new Set(state.seeded);
+  const fresh = (Array.isArray(listed) ? listed : []).filter(store => store?.id && !done.has(store.id) && state.areaById.has(store.area));
+  // With the distance from the nearest station of the store's own area, as for a pasted store.
+  const withStation = store => {
+    const near = Number.isFinite(store.lat) && Number.isFinite(store.lng)
+      ? stationsOf(store.area).map(station => ({ ...station, km: distanceKm([store.lat, store.lng], station.at) }))
+        .reduce((best, station) => (!best || station.km < best.km ? station : best), null)
+      : null;
+    return { ...store, station: near?.label ?? '', km: near?.km ?? null };
+  };
+  // A few at a time keeps each request small.
+  for (let i = 0; i < fresh.length; i += 5) {
+    await changeStores({ op: 'seed-stores', stores: fresh.slice(i, i + 5).map(withStation) }).catch(() => {});
+  }
 }
 
 // Stores kept on this device before they were shared go to the server once, then leave the device.
@@ -1135,30 +1164,35 @@ function birthPoint(radius) {
   return { x: width - radius - 10, y: top - radius - 10 };
 }
 
-// raw is the field's text; pasted is what readLink found in a paste, which keeps its lines;
-// known is a store already read (by the iPhone shortcut), so the server is not asked.
-async function createFromLink(raw, pasted = null, known = null) {
+// A store shows among the candidates of its own area only: elsewhere, say where it went.
+const whereLabel = item => {
+  const area = state.areaById.get(item.area);
+  return `${area.name}・${sceneOf(item.scene).label}`;
+};
+
+// raw is the field's text; pasted is what readLink found in a paste, which keeps its lines.
+async function createFromLink(raw, pasted = null) {
   const typed = readLink(raw);
   if (!typed) { linkStatus('食べログのお店のページのURLを貼ってね', true); return; }
   const link = pasted?.id === typed.id ? pasted : typed;
   const { id } = link;
   if (state.items.has(id)) {
     const item = state.items.get(id);
-    linkStatus(`${item.name}はもうオーナメントになっているよ`);
-    // Shown on its own step even before an area is chosen (setStep would stay on the star).
-    if (state.step !== item.scene) { switchStep(item.scene); renderTree(); }
+    const here = item.area === state.area;
+    linkStatus(`${item.name}はもう${whereLabel(item)}のオーナメントになっているよ${here ? '' : `。${state.areaById.get(item.area).name}を星に飾ると出てくるよ`}`);
+    if (here && state.step !== item.scene) { switchStep(item.scene); renderTree(); }
     return;
   }
   const form = $('[data-link-form]');
   form.classList.add('is-busy');
-  linkStatus(known ? 'ショートカットから受け取ったお店を追加中…' : '食べログから読み込み中…');
+  linkStatus('食べログから読み込み中…');
   const forming = node('span', 'forming');
   const start = birthPoint(34);
   forming.style.left = `${start.x}px`;
   forming.style.top = `${start.y}px`;
   $('[data-bubbles]').append(forming);
   try {
-    const store = known ?? await readStore(link);
+    const store = await readStore(link);
     // Only stores within walking distance of an area's station: 1 km from the nearest one.
     if (!Number.isFinite(store.lat) || !Number.isFinite(store.lng)) throw new Error(`${store.name}の場所がわからないため追加できません`);
     const near = nearestStation(store.lat, store.lng);
@@ -1169,8 +1203,8 @@ async function createFromLink(raw, pasted = null, known = null) {
     // Without a genre (read from the pasted text), the step being filled decides.
     const scene = store.cuisine ? (CAFE_WORDS.test(store.cuisine) ? 'cafe' : 'dinner')
       : state.step === 'cafe' || state.step === 'dinner' ? state.step : CAFE_WORDS.test(store.name) ? 'cafe' : 'dinner';
-    if (sceneItems(scene).length >= MAX_ORNAMENTS) {
-      throw new Error(`${sceneOf(scene).label}のオーナメントは${MAX_ORNAMENTS}個までです。いらないものを消してから貼ってね`);
+    if (storesAt(near.area, scene) >= MAX_ORNAMENTS) {
+      throw new Error(`${state.areaById.get(near.area).name}の${sceneOf(scene).label}は${MAX_ORNAMENTS}個までです。いらないものを消してから貼ってね`);
     }
     const entry = {
       id, url: store.url, name: store.name, photo: store.photo, rating: store.rating, cuisine: store.cuisine,
@@ -1178,21 +1212,25 @@ async function createFromLink(raw, pasted = null, known = null) {
     };
     await changeStores({ op: 'add-store', store: entry });
     const item = state.items.get(id);
-    // On another step, its ornaments come with it; the new one is then born like the others.
-    if (state.step !== scene) switchStep(scene);
+    const here = item.area === state.area;
+    // In the chosen area, its step comes up with the new one born like the others.
+    if (here && state.step !== scene) switchStep(scene);
     renderTree();
     const at = birthPoint(40);
     forming.remove();
     pop(at.x, at.y, '#ffffff', 8);
-    const bubble = state.bubbles.find(b => !b.leaving && b.item === item) ?? addItemBubble(item, { at, scale: .5 });
-    Object.assign(bubble, { x: at.x, y: at.y, wait: 0, scale: Math.max(bubble.scale, .5) });
+    if (here) {
+      const bubble = state.bubbles.find(b => !b.leaving && b.item === item) ?? addItemBubble(item, { at, scale: .5 });
+      Object.assign(bubble, { x: at.x, y: at.y, wait: 0, scale: Math.max(bubble.scale, .5) });
+    }
     const input = $('[data-link-input]');
     input.value = '';
     // Done: the keyboard goes away so the new ornament can be seen.
     input.blur();
     const area = state.areaById.get(item.area);
-    linkStatus(`${item.name}が生まれたよ（${area.name}・${sceneOf(item.scene).label}）`
-      + (store.unread ? `。食べログを読めなかったので、店名と住所だけで作りました：${store.unread}` : ''), false, store.unread ? 9000 : 4200);
+    linkStatus(`${item.name}が生まれたよ（${whereLabel(item)}）`
+      + (here ? '' : `。${area.name}を星に飾ると出てくるよ`)
+      + (store.unread ? `。食べログを読めなかったので、店名と住所だけで作りました：${store.unread}` : ''), false, store.unread || !here ? 9000 : 4200);
     announce(`${item.name}のオーナメントを${area.name}の${sceneOf(item.scene).label}候補に追加しました`);
   } catch (error) {
     const rect = forming.getBoundingClientRect();
@@ -1230,45 +1268,6 @@ async function moveCustom(item) {
   switchStep(scene);
   renderTree();
   announce(`${item.name}を${sceneOf(scene).label}候補に移しました`);
-}
-
-// ---- Stores from the iPhone shortcut -------------------------------------------------------------
-
-// Tabelog refuses this site's server, so a shortcut on the iPhone reads the store page itself and
-// opens this page with the page's structured data: #store=<JSON>, cut off before the reviews.
-function storeFromShared(text) {
-  let data = null;
-  try { data = JSON.parse(text); } catch {
-    try { data = JSON.parse(`${text}}`); } catch { return null; }
-  }
-  if (data?.['@type'] !== 'Restaurant') return null;
-  const link = readLink(String(data['@id'] ?? data.url ?? ''));
-  const clean = value => typeof value === 'string'
-    ? (new DOMParser().parseFromString(value, 'text/html').documentElement.textContent ?? '').replace(/\s+/g, ' ').trim() : '';
-  const name = clean(data.name);
-  if (!link || !name) return null;
-  const number = value => (value === null || value === undefined || value === '' || !Number.isFinite(Number(value)) ? null : Number(value));
-  const rating = number(data.aggregateRating?.ratingValue);
-  return {
-    link,
-    store: {
-      url: link.url, name, comment: '', cuisine: clean([data.servesCuisine].flat().join('、')),
-      photo: [data.image].flat().find(value => typeof value === 'string' && value.startsWith('https://')) ?? '',
-      rating: rating > 0 ? rating : null, lat: number(data.geo?.latitude), lng: number(data.geo?.longitude),
-      address: clean([data.address?.addressLocality, data.address?.streetAddress].filter(Boolean).join(' '))
-    }
-  };
-}
-
-function receiveShared() {
-  const match = location.hash.match(/^#store=([\s\S]+)$/);
-  if (!match) return;
-  history.replaceState(null, '', location.pathname + location.search);
-  let text = '';
-  try { text = decodeURIComponent(match[1]); } catch { text = match[1]; }
-  const shared = storeFromShared(text);
-  if (!shared) { linkStatus('ショートカットから受け取ったお店を読めませんでした', true); return; }
-  createFromLink(shared.link.url, shared.link, shared.store);
 }
 
 // ---- Detail sheet --------------------------------------------------------------------------------
@@ -1388,6 +1387,7 @@ async function fetchPlans() {
     state.plans = { reindeer: data.plans.reindeer ?? null, snowman: data.plans.snowman ?? null };
     state.online = true;
     applyStores(data.stores);
+    state.seeded = Array.isArray(data.seeded) ? data.seeded : [];
   } catch {
     // Without the API (static hosting), only this device's own plan and stores are shown.
     state.online = false;
@@ -1605,6 +1605,7 @@ async function start() {
   // The shared stores come with the plans, before the first ornaments are hung.
   await fetchPlans();
   await shareLocalStores();
+  await seedListedStores();
   state.step = STEPS.find(entry => !stepDone(entry.key))?.key ?? 'area';
   renderTree();
   measureObstacles();
@@ -1650,9 +1651,6 @@ async function start() {
     if (event.target.closest?.('input, textarea')) return;
     onPaste(event);
   });
-  // A store sent by the shortcut: on opening, or into a page already open.
-  receiveShared();
-  window.addEventListener('hashchange', receiveShared);
   window.addEventListener('resize', () => requestAnimationFrame(() => {
     measureObstacles();
     if (!$('[data-axes]').hidden) renderAxes();

@@ -62,9 +62,12 @@ export function applyDayPlan(current, body) {
   return { status: 200, plans: { ...plans, [role]: entry }, changed: true };
 }
 
-// The stores both people choose cafes and dinners from: each one added from a Tabelog link.
-// They are shared, so a store one person adds or removes is added or removed for both.
+// The stores both people choose cafes and dinners from: the ones listed on the area pages (sent
+// once each by the page) and any added from a Tabelog link. They are shared, so a store one person
+// adds or removes is added or removed for both. Each area shows its own, up to ten per step.
 export const DAY_STORE_MAX_PER_SCENE = 10;
+const DAY_STORE_MAX_SEED = 10;
+const DAY_STORE_MAX_SEEDED = 300;
 const STORE_ID = /^tabelog-\d{6,10}$/;
 const SCENE_LABELS = { cafe: 'カフェ', dinner: 'ディナー' };
 
@@ -89,19 +92,26 @@ export function cleanDayStores(list) {
   return Array.isArray(list) ? list.map(cleanDayStore).filter(Boolean) : [];
 }
 
+// The ids of listed stores the page has already sent, so each is added at most once.
+export function cleanSeeded(list) {
+  return Array.isArray(list) ? [...new Set(list.filter(id => STORE_ID.test(String(id))))].slice(-DAY_STORE_MAX_SEEDED) : [];
+}
+
+const fullAt = (stores, area, scene) =>
+  stores.filter(store => store.area === area && store.scene === scene).length >= DAY_STORE_MAX_PER_SCENE;
+
 // Add, remove or move one shared store. The body is { op: 'add-store', store },
 // { op: 'remove-store', id } or { op: 'move-store', id, scene }.
 export function applyDayStore(current, body) {
   const stores = cleanDayStores(current);
   const same = { status: 200, stores, changed: false };
   const fail = (status, error) => ({ status, error, stores, changed: false });
-  const full = scene => stores.filter(store => store.scene === scene).length >= DAY_STORE_MAX_PER_SCENE;
-  const tooMany = scene => fail(409, `${SCENE_LABELS[scene]}のオーナメントは${DAY_STORE_MAX_PER_SCENE}個までです`);
+  const tooMany = scene => fail(409, `${SCENE_LABELS[scene]}のオーナメントは1つのエリアで${DAY_STORE_MAX_PER_SCENE}個までです`);
   if (body?.op === 'add-store') {
     const store = cleanDayStore(body.store);
     if (!store) return fail(400, '送信内容が正しくありません');
     if (stores.some(entry => entry.id === store.id)) return same;
-    if (full(store.scene)) return tooMany(store.scene);
+    if (fullAt(stores, store.area, store.scene)) return tooMany(store.scene);
     return { status: 200, stores: [...stores, store], changed: true };
   }
   const index = stores.findIndex(entry => entry.id === body?.id);
@@ -110,8 +120,27 @@ export function applyDayStore(current, body) {
   }
   if (body?.op === 'move-store' && index >= 0 && SCENES.includes(body.scene)) {
     if (stores[index].scene === body.scene) return same;
-    if (full(body.scene)) return tooMany(body.scene);
+    if (fullAt(stores, stores[index].area, body.scene)) return tooMany(body.scene);
     return { status: 200, stores: stores.map((entry, i) => i === index ? { ...entry, scene: body.scene } : entry), changed: true };
   }
   return fail(400, '送信内容が正しくありません');
+}
+
+// Listed stores from the page: { op: 'seed-stores', stores }. A store is added the first time its
+// id arrives and never again, so one that someone removed stays removed. A full step skips it.
+export function applyDayStoreSeed(current, seeded, body) {
+  let stores = cleanDayStores(current);
+  const done = new Set(cleanSeeded(seeded));
+  const incoming = Array.isArray(body?.stores) ? body.stores.map(cleanDayStore) : null;
+  if (!incoming || incoming.length > DAY_STORE_MAX_SEED || incoming.some(store => !store)) {
+    return { status: 400, error: '送信内容が正しくありません', stores, seeded: [...done], changed: false };
+  }
+  let changed = false;
+  for (const store of incoming) {
+    if (done.has(store.id)) continue;
+    done.add(store.id);
+    changed = true;
+    if (!stores.some(entry => entry.id === store.id) && !fullAt(stores, store.area, store.scene)) stores = [...stores, store];
+  }
+  return { status: 200, stores, seeded: cleanSeeded([...done]), changed };
 }

@@ -63,6 +63,22 @@ class DayPlansTests(unittest.TestCase):
         self.assertEqual(status, 200)
         self.assertEqual(sum(1 for store in stores if store['scene'] == 'cafe'), 10)
         self.assertEqual(len(day_plans_preview.read_stores()), 10)
+        self.assertEqual(write_store({'op': 'add-store', 'store': {**shop(12), 'area': 'marunouchi'}})[0], 200,
+                         'The limit is per area')
+
+    def test_listed_stores_are_added_once(self):
+        def shop(n, scene='cafe'):
+            return {'id': 'tabelog-1319{:04d}'.format(n), 'url': 'https://tabelog.com/tokyo/A1317/A131708/1319{:04d}/'.format(n),
+                    'name': '店{}'.format(n), 'scene': scene, 'area': 'futakotamagawa'}
+
+        listed = [shop(1), shop(2, 'dinner')]
+        status, stores, _ = write_store({'op': 'seed-stores', 'stores': listed})
+        self.assertEqual((status, len(stores)), (200, 2))
+        self.assertEqual(day_plans_preview.read_seeded(), [shop(1)['id'], shop(2)['id']])
+        write_store({'op': 'remove-store', 'id': shop(1)['id']})
+        _, stores, _ = write_store({'op': 'seed-stores', 'stores': listed})
+        self.assertEqual([store['id'] for store in stores], [shop(2)['id']], 'A removed listed store stays removed')
+        self.assertEqual(write_store({'op': 'seed-stores', 'stores': [shop(n) for n in range(10, 21)]})[0], 400)
 
     def test_http_round_trip(self):
         server = ThreadingHTTPServer(('127.0.0.1', 0), partial(Quiet, directory=str(PUBLIC_DIR)))

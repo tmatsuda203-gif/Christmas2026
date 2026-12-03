@@ -20,7 +20,7 @@ const { createScheduleCache, createScheduleGateway } = load(path.join(root, 'pub
 const { buildWalkMap } = load(path.join(root, 'public/js/walk-map/walk-map-layout.js'));
 const { normalizeTabelogUrl, parseTabelogStore } = load(path.join(root, 'server/tabelog/tabelog-store.js'));
 const { handleTabelogRequest, fetchTabelogPage, createKVTabelogCache } = load(path.join(root, 'server/tabelog/tabelog-http.js'));
-const { applyDayPlan, applyDayStore } = load(path.join(root, 'server/day-plans/day-plans-domain.js'));
+const { applyDayPlan, applyDayStore, applyDayStoreSeed } = load(path.join(root, 'server/day-plans/day-plans-domain.js'));
 const { handleDayPlansRequest } = load(path.join(root, 'server/day-plans/day-plans-http.js'));
 const { createKVDayPlansRepository } = load(path.join(root, 'server/day-plans/day-plans-kv.js'));
 const { WALK_MAPS } = load(path.join(root, 'public/js/walk-map/walk-maps.js'));
@@ -453,6 +453,24 @@ async function checkDayBuilderApis() {
   const storesBefore = [shop(1)];
   applyDayStore(storesBefore, { op: 'remove-store', id: shop(1).id });
   assert.equal(storesBefore.length, 1, 'Stores are replaced, never mutated');
+
+  // The limit is per area: another area's cafes are counted on their own.
+  assert.equal((await post({ op: 'add-store', store: { ...shop(12), area: 'marunouchi' } })).status, 200);
+  // The area pages' listed stores: each id is added once, so a removed one does not come back.
+  const listed = [shop(20), { ...shop(21), scene: 'dinner' }].map(store => ({ ...store, area: 'futakotamagawa' }));
+  const seeded = await (await post({ op: 'seed-stores', stores: listed })).json();
+  assert.ok(seeded.stores.some(entry => entry.id === shop(20).id) && seeded.seeded.includes(shop(21).id));
+  await post({ op: 'remove-store', id: shop(20).id });
+  const again = await (await post({ op: 'seed-stores', stores: listed })).json();
+  assert.ok(!again.stores.some(entry => entry.id === shop(20).id), 'A listed store someone removed stays removed');
+  assert.equal(again.plans.snowman.name, 'ゆき', 'Seeding keeps the plans');
+  assert.equal((await post({ op: 'seed-stores', stores: Array.from({ length: 11 }, (_, n) => shop(30 + n)) })).status, 400, 'Small batches only');
+  const full = await (await post({ op: 'seed-stores', stores: [shop(41)] })).json();
+  assert.ok(!full.stores.some(entry => entry.id === shop(41).id) && full.seeded.includes(shop(41).id), 'A full step skips a listed store');
+  assert.deepEqual(clone(JSON.parse(planValues.get('day-plans')).seeded), clone(full.seeded), 'Seeded ids live in the same KV entry');
+  const seededBefore = [shop(1)];
+  applyDayStoreSeed(seededBefore, [], { op: 'seed-stores', stores: [shop(2)] });
+  assert.equal(seededBefore.length, 1, 'Seeding replaces, never mutates');
 }
 
 async function main() {

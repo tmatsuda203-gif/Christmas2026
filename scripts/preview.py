@@ -30,11 +30,12 @@ class PreviewHandler(SimpleHTTPRequestHandler):
             return self.send_tabelog()
         if path == '/api/day-plans':
             return self.send_json(200, {'ok': True, 'plans': day_plans_preview.read_plans(),
-                                        'stores': day_plans_preview.read_stores()})
+                                        'stores': day_plans_preview.read_stores(), 'seeded': day_plans_preview.read_seeded()})
         return super().do_GET()
 
     # Prototype only: the two people's confirmed plans and shared stores, kept in memory while
-    # this server runs. A body with "op" changes the stores; any other sets a plan.
+    # this server runs. A body with "op" changes the stores ("seed-stores" adds the area pages'
+    # listed stores once each); any other sets a plan.
     def do_POST(self):
         if urlsplit(self.path).path != '/api/day-plans':
             return self.send_json(404, {'ok': False, 'error': 'Not found'})
@@ -47,12 +48,14 @@ class PreviewHandler(SimpleHTTPRequestHandler):
             return self.send_json(400, {'ok': False, 'error': '送信内容を読めませんでした'})
         if isinstance(body, dict) and body.get('op'):
             status, stores, error = day_plans_preview.write_store(body)
-            reply = {'ok': status == 200, 'plans': day_plans_preview.read_plans(), 'stores': stores}
+            reply = {'ok': status == 200, 'plans': day_plans_preview.read_plans(), 'stores': stores,
+                     'seeded': day_plans_preview.read_seeded()}
             return self.send_json(status, {**reply, 'error': error} if error else reply)
         plans = day_plans_preview.write_plan(body.get('role') if isinstance(body, dict) else None, body)
         if plans is None:
             return self.send_json(400, {'ok': False, 'error': '送信内容が正しくありません'})
-        return self.send_json(200, {'ok': True, 'plans': plans, 'stores': day_plans_preview.read_stores()})
+        return self.send_json(200, {'ok': True, 'plans': plans, 'stores': day_plans_preview.read_stores(),
+                                    'seeded': day_plans_preview.read_seeded()})
 
     # Prototype only (public/lab/day-builder.html): one Tabelog store page per pasted link.
     def send_tabelog(self):

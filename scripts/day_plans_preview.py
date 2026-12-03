@@ -16,7 +16,10 @@ _ID = re.compile(r'^[A-Za-z0-9_-]{1,80}$')
 _lock = threading.Lock()
 _plans = {role: None for role in ROLES}
 _stores = []
-MAX_PER_SCENE = 10
+_seeded = []
+MAX_PER_SCENE = 10  # per area and step
+MAX_SEED = 10
+MAX_SEEDED = 300
 _STORE_ID = re.compile(r'^tabelog-\d{6,10}$')
 _SCENE_LABELS = {'cafe': 'カフェ', 'dinner': 'ディナー'}
 
@@ -116,26 +119,49 @@ def read_stores():
         return list(_stores)
 
 
+def read_seeded():
+    with _lock:
+        return list(_seeded)
+
+
+def _full(area, scene):
+    return sum(1 for store in _stores if store['area'] == area and store['scene'] == scene) >= MAX_PER_SCENE
+
+
+def _too_many(scene):
+    return 409, list(_stores), '{}のオーナメントは1つのエリアで{}個までです'.format(_SCENE_LABELS[scene], MAX_PER_SCENE)
+
+
 def write_store(body):
-    """Add, remove or move one shared store. Returns (status, stores, error or None)."""
+    """Add, remove, move or seed shared stores. Returns (status, stores, error or None).
+
+    'seed-stores' adds the area pages' listed stores, each the first time its id arrives only, so
+    one that someone removed stays removed (same rules as server/day-plans).
+    """
     body = body if isinstance(body, dict) else {}
     op = body.get('op')
-
-    def full(scene):
-        return sum(1 for store in _stores if store['scene'] == scene) >= MAX_PER_SCENE
-
-    def too_many(scene):
-        return 409, list(_stores), '{}のオーナメントは{}個までです'.format(_SCENE_LABELS[scene], MAX_PER_SCENE)
-
     with _lock:
+        if op == 'seed-stores':
+            raw = body.get('stores')
+            incoming = [clean_store(store) for store in raw] if isinstance(raw, list) else None
+            if incoming is None or len(incoming) > MAX_SEED or not all(incoming):
+                return 400, list(_stores), '送信内容が正しくありません'
+            for store in incoming:
+                if store['id'] in _seeded:
+                    continue
+                _seeded.append(store['id'])
+                if not any(entry['id'] == store['id'] for entry in _stores) and not _full(store['area'], store['scene']):
+                    _stores.append(store)
+            del _seeded[:-MAX_SEEDED]
+            return 200, list(_stores), None
         if op == 'add-store':
             store = clean_store(body.get('store'))
             if not store:
                 return 400, list(_stores), '送信内容が正しくありません'
             if any(entry['id'] == store['id'] for entry in _stores):
                 return 200, list(_stores), None
-            if full(store['scene']):
-                return too_many(store['scene'])
+            if _full(store['area'], store['scene']):
+                return _too_many(store['scene'])
             _stores.append(store)
             return 200, list(_stores), None
         index = next((i for i, entry in enumerate(_stores) if entry['id'] == body.get('id')), None)
@@ -145,8 +171,8 @@ def write_store(body):
             return 200, list(_stores), None
         if op == 'move-store' and index is not None and body.get('scene') in SCENES:
             if _stores[index]['scene'] != body['scene']:
-                if full(body['scene']):
-                    return too_many(body['scene'])
+                if _full(_stores[index]['area'], body['scene']):
+                    return _too_many(body['scene'])
                 _stores[index] = {**_stores[index], 'scene': body['scene']}
             return 200, list(_stores), None
         return 400, list(_stores), '送信内容が正しくありません'
@@ -157,3 +183,4 @@ def clear():
         for role in ROLES:
             _plans[role] = None
         _stores.clear()
+        _seeded.clear()
