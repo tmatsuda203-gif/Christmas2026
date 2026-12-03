@@ -19,9 +19,9 @@ const SCENES = [
 const SCENE_KEYS = SCENES.map(scene => scene.key);
 // What each person chooses. Skate and lights follow from the area.
 const STEPS = [
-  { key: 'area', label: 'エリア', hint: 'てっぺんの<strong>星</strong>に、過ごすエリアを飾ろう' },
-  { key: 'cafe', label: 'カフェ', hint: '<strong>カフェ</strong>のオーナメントをツリーにかけよう' },
-  { key: 'dinner', label: 'ディナー', hint: '最後に<strong>ディナー</strong>をかけよう' }
+  { key: 'area', label: 'エリア', hint: 'てっぺんの<strong>星</strong>に、過ごしたいエリアを飾ろう' },
+  { key: 'cafe', label: 'カフェ', hint: '<strong>カフェ</strong>のオーナメントをツリーにかけて！' },
+  { key: 'dinner', label: 'ディナー', hint: '最後に<strong>ディナー</strong>をかけて！' }
 ];
 const AUTO_SCENES = ['skate', 'lights'];
 const ROLES = {
@@ -1125,13 +1125,16 @@ function linkStatus(message, isError = false, duration = isError ? 8000 : 4200) 
 
 // The spot just above the link bar, at the right edge.
 function birthPoint(radius) {
-  const { width } = viewport();
+  const { width, height } = viewport();
   const bar = $('.link-bar').getBoundingClientRect();
-  return { x: width - radius - 10, y: bar.top - radius - 10 };
+  // The bar is hidden on the area step: then just above where it would be.
+  const top = bar.height ? bar.top : height - 60;
+  return { x: width - radius - 10, y: top - radius - 10 };
 }
 
-// raw is the field's text; pasted is what readLink found in a paste, which keeps its lines.
-async function createFromLink(raw, pasted = null) {
+// raw is the field's text; pasted is what readLink found in a paste, which keeps its lines;
+// known is a store already read (by the iPhone shortcut), so the server is not asked.
+async function createFromLink(raw, pasted = null, known = null) {
   const typed = readLink(raw);
   if (!typed) { linkStatus('食べログのお店のページのURLを貼ってね', true); return; }
   const link = pasted?.id === typed.id ? pasted : typed;
@@ -1151,7 +1154,7 @@ async function createFromLink(raw, pasted = null) {
   forming.style.top = `${start.y}px`;
   $('[data-bubbles]').append(forming);
   try {
-    const store = await readStore(link);
+    const store = known ?? await readStore(link);
     // Only stores within walking distance of an area's station: 1 km from the nearest one.
     if (!Number.isFinite(store.lat) || !Number.isFinite(store.lng)) throw new Error(`${store.name}の場所がわからないため追加できません`);
     const near = nearestStation(store.lat, store.lng);
@@ -1223,6 +1226,45 @@ async function moveCustom(item) {
   switchStep(scene);
   renderTree();
   announce(`${item.name}を${sceneOf(scene).label}候補に移しました`);
+}
+
+// ---- Stores from the iPhone shortcut -------------------------------------------------------------
+
+// Tabelog refuses this site's server, so a shortcut on the iPhone reads the store page itself and
+// opens this page with the page's structured data: #store=<JSON>, cut off before the reviews.
+function storeFromShared(text) {
+  let data = null;
+  try { data = JSON.parse(text); } catch {
+    try { data = JSON.parse(`${text}}`); } catch { return null; }
+  }
+  if (data?.['@type'] !== 'Restaurant') return null;
+  const link = readLink(String(data['@id'] ?? data.url ?? ''));
+  const clean = value => typeof value === 'string'
+    ? (new DOMParser().parseFromString(value, 'text/html').documentElement.textContent ?? '').replace(/s+/g, ' ').trim() : '';
+  const name = clean(data.name);
+  if (!link || !name) return null;
+  const number = value => (value === null || value === undefined || value === '' || !Number.isFinite(Number(value)) ? null : Number(value));
+  const rating = number(data.aggregateRating?.ratingValue);
+  return {
+    link,
+    store: {
+      url: link.url, name, comment: '', cuisine: clean([data.servesCuisine].flat().join('、')),
+      photo: [data.image].flat().find(value => typeof value === 'string' && value.startsWith('https://')) ?? '',
+      rating: rating > 0 ? rating : null, lat: number(data.geo?.latitude), lng: number(data.geo?.longitude),
+      address: clean([data.address?.addressLocality, data.address?.streetAddress].filter(Boolean).join(' '))
+    }
+  };
+}
+
+function receiveShared() {
+  const match = location.hash.match(/^#store=([sS]+)$/);
+  if (!match) return;
+  history.replaceState(null, '', location.pathname + location.search);
+  let text = '';
+  try { text = decodeURIComponent(match[1]); } catch { text = match[1]; }
+  const shared = storeFromShared(text);
+  if (!shared) { linkStatus('ショートカットから受け取ったお店を読めませんでした', true); return; }
+  createFromLink(shared.link.url, shared.link, shared.store);
 }
 
 // ---- Detail sheet --------------------------------------------------------------------------------
@@ -1567,6 +1609,9 @@ async function start() {
     if (event.target.closest?.('input, textarea')) return;
     onPaste(event);
   });
+  // A store sent by the shortcut: on opening, or into a page already open.
+  receiveShared();
+  window.addEventListener('hashchange', receiveShared);
   window.addEventListener('resize', () => requestAnimationFrame(() => {
     measureObstacles();
     if (!$('[data-axes]').hidden) renderAxes();
