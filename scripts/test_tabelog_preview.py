@@ -2,7 +2,8 @@ import io
 import unittest
 
 import tabelog_preview
-from tabelog_preview import fetch_store, normalize, parse
+from tabelog_preview import failure_reason, fetch_store, normalize, parse
+from urllib.error import HTTPError
 
 PAGE = '''<html><head>
 <meta property="og:image" content="https://tblg.k-img.com/resize/640x640c/restaurant/images/Rvw/1/1.jpg?token=a&amp;api=v2">
@@ -70,6 +71,12 @@ class TabelogPreviewTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             fetch_store('https://example.com/', opener)
         self.assertEqual(len(calls), 1)
+
+    def test_failure_reason_names_a_refusal_by_tabelog(self):
+        refused = HTTPError('https://tabelog.com/', 403, 'Forbidden', {}, None)
+        self.assertEqual(failure_reason(refused), 'tabelog-403')
+        self.assertEqual(failure_reason(ValueError('Not a Tabelog store page')), 'not-store-page')
+        self.assertEqual(failure_reason(OSError('timed out')), 'network')
 
 
 if __name__ == '__main__':

@@ -5,6 +5,8 @@ import { WALK_MAPS } from '../js/walk-map/walk-maps.js';
 
 const BASE = new URL('../', location.href);
 const CUSTOM_KEY = 'christmas2026-day-builder-custom-v1';
+// The most ornaments one step shows; a Tabelog link past it is refused.
+const MAX_ORNAMENTS = 10;
 const ROLE_KEY = 'christmas2026-day-builder-role';
 const LOCAL_PLANS_KEY = 'christmas2026-day-builder-plans';
 // Ornaments, top to bottom = time order.
@@ -35,7 +37,6 @@ const ICONS = {
   dinner: '<path d="M7.5 3.5h9l-.6 5a3.9 3.9 0 0 1-7.8 0Z"/><path d="M12 12.5v7M8.5 20h7"/>'
 };
 const AREA_COLORS = ['#f4c46b', '#f29bb5', '#8fd8c4', '#8fc2f4', '#c3a6f2'];
-const TABELOG_URL = /^https:\/\/(?:s\.)?tabelog\.com\/[a-z]+\/A\d{4}\/A\d{6}\/(\d{6,10})(?:\/\S*)?$/;
 const CAFE_WORDS = /カフェ|喫茶|スイーツ|ケーキ|パン|甘味|パフェ|紅茶|コーヒー|チョコレート|ジェラート|アイス|フルーツパーラー|タルト|ドーナツ/;
 const MIN_STAY = 30;
 const LATE_MARGIN = 5;
@@ -48,7 +49,7 @@ const state = {
   // The tree starts bare on every visit; only a confirmed plan is kept (on the server).
   area: null,
   picks: { cafe: null, dinner: null },
-  custom: loadJSON(CUSTOM_KEY, []),
+  custom: [],
   role: ROLE_KEYS.includes(localStorage.getItem(ROLE_KEY)) ? localStorage.getItem(ROLE_KEY) : null,
   plans: { reindeer: null, snowman: null }, online: false,
   step: 'area', bubbles: [], pending: null, drag: null, suppressClickUntil: 0, advanceTimer: 0,
@@ -133,17 +134,9 @@ function parseArea(doc, meta) {
     });
   }
 
-  const cafes = doc.querySelector('.cafe-section');
-  area.times.cafe = timeOf(cafes?.querySelector(':scope > header time'));
-  cafes?.querySelectorAll(':scope > article.cafe-card').forEach((card, index) => {
-    const name = text(card.querySelector('h3'));
-    add('cafe', {
-      id: card.id || `${area.id}-cafe-${index}`, name, label: shortLabel(name),
-      place: text(card.querySelector('.cafe-location')), line: text(card.querySelector('.cafe-recommendation')),
-      photo: photoOf(card.querySelector('.cafe-photos img')),
-      facts: [...card.querySelectorAll('.cafe-facts > div')].map(row => `${text(row.querySelector('dt'))}：${text(row.querySelector('dd'))}`)
-    });
-  });
+  // Cafes and dinners are chosen from the stores added from Tabelog links (shared by both people);
+  // the page gives only their times.
+  area.times.cafe = timeOf(doc.querySelector('.cafe-section > header time'));
 
   // The lights stop is one time slot, even when it visits more than one event.
   const lights = doc.querySelector('[data-stage="lights"]');
@@ -163,18 +156,6 @@ function parseArea(doc, meta) {
   const dinnerTimes = doc.querySelectorAll('.dinner-header time');
   area.times.dinner = timeOf(dinnerTimes[0]);
   area.dinnerEnd = timeOf(dinnerTimes[1]);
-  doc.querySelectorAll('.dinner-stop article.restaurant').forEach((card, index) => {
-    const heading = card.querySelector('h4').cloneNode(true);
-    heading.querySelector('.pick-label')?.remove();
-    const name = text(heading);
-    add('dinner', {
-      id: card.id || `${area.id}-dinner-${index}`, name, label: shortLabel(name),
-      pick: card.classList.contains('restaurant-pick'),
-      place: text(card.querySelector('.restaurant-meta > span')), line: text(card.querySelector('.recommendation')),
-      photo: photoOf(card.querySelector('.restaurant-photo img')),
-      facts: [text(card.querySelector('.xmas-status')), text(card.querySelector('.duration'))].filter(Boolean)
-    });
-  });
 
   // The page's own gaps between stops are how long each stop lasts there.
   const { cafe, lights: lightsAt, dinner } = area.times;
@@ -201,8 +182,6 @@ async function loadAreas() {
   const results = await Promise.allSettled(metas.map(meta => fetchDoc(meta.url)));
   results.forEach((result, i) => { if (result.status === 'fulfilled') parseArea(result.value, metas[i]); });
   if (!state.areas.length) throw new Error('No area content');
-  state.custom = Array.isArray(state.custom) ? state.custom.filter(entry => state.areaById.has(entry?.area)) : [];
-  state.custom.forEach(entry => state.items.set(entry.id, customItem(entry)));
 }
 
 // ---- Travel and timing -------------------------------------------------------------------------
@@ -334,6 +313,7 @@ function renderTree() {
     const current = ball.querySelector('img');
     if (item && current?.dataset.id !== item.id) {
       const img = image(item.photo);
+      img.hidden = !item.photo;
       img.dataset.id = item.id;
       ball.replaceChildren(img);
     } else if (!item && !ball.querySelector('svg')) {
@@ -366,7 +346,9 @@ function renderTree() {
     status.textContent = plan.some(row => row.rushed) ? '少し駆け足。でも間に合いそう' : 'ゆったり回れそう';
     status.classList.add('is-ok');
   }
-  const hint = stepOf(state.step).hint;
+  // A step with nothing to choose yet asks for a Tabelog link first.
+  const empty = (state.step === 'cafe' || state.step === 'dinner') && !state.picks[state.step] && !sceneItems(state.step).length;
+  const hint = empty ? `食べログのURLを貼って<strong>${stepOf(state.step).label}</strong>をつくろう` : stepOf(state.step).hint;
   $('[data-hint]').innerHTML = done ? 'ぜんぶ飾れた！ <strong>確定</strong>すると、ふたりの軸が見られるよ' : hint;
   const finish = $('[data-finish]');
   const mine = state.role ? state.plans[state.role]?.plan : null;
@@ -502,10 +484,80 @@ function findHome(radius, self = null) {
   return freePoint(radius, self);
 }
 
-// Every bubble finds its home again, in the order they came.
+// The band between the hint and the star, where the step's ornaments hang in rows.
+function ornamentBand() {
+  const { width } = viewport();
+  return {
+    left: 6, right: width - 6,
+    top: $('.top').getBoundingClientRect().bottom + 4,
+    bottom: $('[data-star]').getBoundingClientRect().top - 2
+  };
+}
+
+// An ornament with a ball of size s needs about s + 22px across (its name) and 1.25 s + 20px
+// down (its loop above, its name below). The rows and columns that give the largest balls.
+function ornamentGrid(count, band) {
+  const width = band.right - band.left;
+  const height = band.bottom - band.top;
+  let best = null;
+  for (let rows = 1; rows <= count; rows++) {
+    const cols = Math.ceil(count / rows);
+    const size = Math.min(width / cols - 22, (height / rows - 20) / 1.25);
+    if (!best || size > best.size) best = { rows, cols, size };
+  }
+  return best;
+}
+
+// Stores nearer the chosen area hang a little larger.
+function sizeFactor(bubble) {
+  const item = bubble.item;
+  if (!item) return 1;
+  const near = anchorArea();
+  const minutes = near ? travelMinutes(near, item.area) : 0;
+  return minutes === 0 ? 1 : minutes <= 30 ? .93 : .84;
+}
+
+function setSize(bubble, size) {
+  bubble.size = Math.round(size);
+  // The loop above and the name below make an ornament a little taller than its ball.
+  bubble.radius = bubble.size * .55 + (bubble.labelled ? 10 : 4);
+  bubble.element.style.setProperty('--size', `${bubble.size}px`);
+}
+
+// Every ornament takes its place again, in the order they came: rows between the hint and the
+// star, centred, sized so all of them fit (up to MAX_ORNAMENTS on a phone). On a screen too short
+// for that band they hang on rings around the tree instead.
 function relayout() {
-  state.bubbles.forEach(b => { if (!b.leaving) b.home = null; });
-  state.bubbles.forEach(b => { if (!b.leaving) b.home = findHome(b.radius, b); });
+  const active = state.bubbles.filter(b => !b.leaving);
+  if (!active.length) return;
+  const band = ornamentBand();
+  const grid = ornamentGrid(active.length, band);
+  const largest = viewport().width < 600 ? 62 : 84;
+  if (grid.size >= 38) {
+    const size = Math.min(largest, grid.size);
+    const tall = size * 1.25 + 20;
+    const rowHeight = Math.min((band.bottom - band.top) / grid.rows, tall + 14);
+    const colWidth = Math.min((band.right - band.left) / grid.cols, size + 44);
+    const top = band.top + (band.bottom - band.top - rowHeight * grid.rows) / 2;
+    const middle = (band.left + band.right) / 2;
+    active.forEach((b, i) => {
+      const row = Math.floor(i / grid.cols);
+      const inRow = Math.min(grid.cols, active.length - row * grid.cols);
+      setSize(b, size * sizeFactor(b));
+      b.home = {
+        x: middle + (i % grid.cols - (inRow - 1) / 2) * colWidth,
+        y: top + row * rowHeight + (rowHeight - tall) / 2 + size * .7
+      };
+    });
+  } else {
+    const size = baseSize(active.length);
+    active.forEach(b => { setSize(b, size * sizeFactor(b)); b.home = null; });
+    active.forEach(b => { b.home = findHome(b.radius, b); });
+  }
+  // Ornaments not shown yet start in place; the rest glide there.
+  active.forEach(b => {
+    if (b.scale < .05 && !b.fly && !b.dragging) { b.x = b.home.x; b.y = b.home.y; render(b); }
+  });
 }
 
 function viewport() {
@@ -547,24 +599,13 @@ function baseSize(count) {
   return Math.max(46, Math.min(viewport().width < 600 ? 62 : 84, radius * 2));
 }
 
-function bubbleSize(item, base) {
-  let size = base * (item.pick ? 1.1 : 1);
-  const near = anchorArea();
-  if (near) {
-    const minutes = travelMinutes(near, item.area);
-    size *= minutes === 0 ? 1.12 : minutes <= 30 ? 1 : .86;
-  }
-  return Math.round(size);
-}
-
 // ---- Bubbles -------------------------------------------------------------------------------------
 
-// kind: 'item' (a store to hang) or 'area' (for the star).
-function createBubble({ kind, item = null, area, size, photo, label, ariaLabel, badge, classes = '', ...options }) {
+// kind: 'item' (a store to hang) or 'area' (for the star). relayout() sets its size and place.
+function createBubble({ kind, item = null, area, photo, label, ariaLabel, badge, classes = '', ...options }) {
   const areaData = state.areaById.get(area);
   const element = node('button', `bubble ${classes}`.trim());
   element.type = 'button';
-  element.style.setProperty('--size', `${size}px`);
   element.style.setProperty('--area', areaData.color);
   element.style.setProperty('--delay', `${-Math.random() * 9}s`);
   element.style.setProperty('--sway', `${6 + Math.random() * 4}s`);
@@ -575,12 +616,9 @@ function createBubble({ kind, item = null, area, size, photo, label, ariaLabel, 
   element.append(orb);
   if (badge) element.append(node('span', 'bubble-count', badge));
   if (label) element.append(node('span', 'bubble-name', label));
-  // The loop above and the name below make an ornament a little taller than its ball.
-  const radius = size * .55 + (label ? 10 : 4);
-  const home = findHome(radius);
-  const at = options.at ?? home;
+  const at = options.at ?? { x: viewport().width / 2, y: 0 };
   const bubble = {
-    kind, item, area, element, size, radius, home, x: at.x, y: at.y,
+    kind, item, area, element, size: 0, radius: 0, labelled: Boolean(label), home: null, x: at.x, y: at.y,
     scale: options.scale ?? 0, targetScale: 1, wait: options.wait ?? 0,
     dragging: false, leaving: false, fly: null
   };
@@ -592,6 +630,7 @@ function createBubble({ kind, item = null, area, size, photo, label, ariaLabel, 
   });
   $('[data-bubbles]').append(element);
   state.bubbles.push(bubble);
+  relayout();
   render(bubble);
   return bubble;
 }
@@ -599,9 +638,9 @@ function createBubble({ kind, item = null, area, size, photo, label, ariaLabel, 
 function addItemBubble(item, options = {}) {
   const area = state.areaById.get(item.area);
   return createBubble({
-    kind: 'item', item, area: item.area, size: options.size ?? bubbleSize(item, baseSize(10)),
+    kind: 'item', item, area: item.area,
     photo: item.photo, label: item.label, badge: item.custom && item.rating ? item.rating.toFixed(2) : '',
-    classes: [item.pick ? 'is-pick' : '', item.custom ? 'is-custom' : ''].join(' '),
+    classes: item.custom ? 'is-custom' : '',
     ariaLabel: `${item.name}（${area.name}・${sceneOf(item.scene).label}${item.custom ? '・食べログから追加' : ''}）`,
     ...options
   });
@@ -609,27 +648,24 @@ function addItemBubble(item, options = {}) {
 
 function addAreaBubble(area, options = {}) {
   return createBubble({
-    kind: 'area', area: area.id, size: options.size, photo: area.photo, label: area.name,
+    kind: 'area', area: area.id, photo: area.photo, label: area.name,
     classes: 'is-area', ariaLabel: `${area.name}で過ごす`, ...options
   });
 }
 
-// Candidates for a step: the chosen area's stores, and any store added from a Tabelog link.
+// Candidates for a step: the stores added from Tabelog links, whichever area they are in.
 function sceneItems(scene) {
-  return [...state.items.values()].filter(item => item.scene === scene && state.picks[scene] !== item.id
-    && (item.area === state.area || item.custom));
+  return [...state.items.values()].filter(item => item.custom && item.scene === scene && state.picks[scene] !== item.id);
 }
 
 function spawnStep() {
   if (state.step === 'area') {
     const areas = state.areas.filter(area => area.id !== state.area);
-    const size = Math.round(baseSize(areas.length) * 1.1);
-    areas.forEach((area, index) => addAreaBubble(area, { size, wait: index * 3 }));
+    areas.forEach((area, index) => addAreaBubble(area, { wait: index * 3 }));
     return;
   }
   const items = sceneItems(state.step);
-  const base = baseSize(items.length);
-  items.forEach((item, index) => addItemBubble(item, { size: bubbleSize(item, base), wait: index * 2 }));
+  items.forEach((item, index) => addItemBubble(item, { wait: index * 2 }));
 }
 
 // Fly a bubble to a point, then run done. The timer finishes the move even when animation
@@ -655,6 +691,7 @@ function leave(bubble) {
 function removeBubble(bubble) {
   bubble.element.remove();
   state.bubbles = state.bubbles.filter(entry => entry !== bubble);
+  if (!bubble.leaving) relayout();
 }
 
 function render(bubble) {
@@ -725,7 +762,16 @@ function beginDrag(pending, event) {
   bubble.element.classList.add('is-dragging');
   targetOf(bubble)?.classList.add('is-target');
   $('[data-tree]').classList.add('is-dragging');
+  if (bubble.kind === 'item') $('[data-trash]').hidden = false;
   moveDrag(event);
+}
+
+// While a store ornament is dragged, a bin covers the link bar: dropping it there takes it off.
+function overTrash(bubble) {
+  const bin = $('[data-trash]');
+  if (bubble.kind !== 'item' || bin.hidden) return false;
+  const rect = bin.getBoundingClientRect();
+  return bubble.y > rect.top - 24 && bubble.x > rect.left - 24 && bubble.x < rect.right + 24;
 }
 
 function nearTarget(bubble) {
@@ -742,17 +788,18 @@ function moveDrag(event) {
   const { bubble } = drag;
   bubble.x = event.clientX;
   bubble.y = event.clientY + drag.offsetY;
+  const trash = overTrash(bubble);
+  $('[data-trash]').classList.toggle('is-near', trash);
   const target = targetOf(bubble);
-  target?.classList.toggle('is-near', nearTarget(bubble));
-  if (target) {
-    const center = targetCenter(target);
-    $('.guide path').setAttribute('d', `M${bubble.x} ${bubble.y}L${center.x} ${center.y}`);
-  }
+  target?.classList.toggle('is-near', !trash && nearTarget(bubble));
+  const center = target && !trash ? targetCenter(target) : null;
+  $('.guide path').setAttribute('d', center ? `M${bubble.x} ${bubble.y}L${center.x} ${center.y}` : '');
 }
 
 function clearDragMarks() {
   document.querySelectorAll('.is-target, .is-near').forEach(element => element.classList.remove('is-target', 'is-near'));
   $('[data-tree]').classList.remove('is-dragging');
+  $('[data-trash]').hidden = true;
   $('.guide path').setAttribute('d', '');
 }
 
@@ -760,10 +807,14 @@ function endDrag(cancelled) {
   const { bubble } = state.drag;
   state.drag = null;
   state.suppressClickUntil = performance.now() + 400;
-  const drop = !cancelled && nearTarget(bubble);
+  const trash = !cancelled && overTrash(bubble);
+  const drop = !cancelled && !trash && nearTarget(bubble);
   clearDragMarks();
   bubble.element.classList.remove('is-dragging');
-  if (drop && bubble.kind === 'area') {
+  if (trash) {
+    bubble.dragging = false;
+    removeItem(bubble.item);
+  } else if (drop && bubble.kind === 'area') {
     chooseArea(bubble.area, bubble);
   } else if (drop) {
     placeItem(bubble.item, bubble);
@@ -934,11 +985,71 @@ function onSlotClick(slot) {
 
 // ---- Bubbles from a Tabelog link -----------------------------------------------------------------
 
-function nearestArea(lat, lng) {
-  if (lat == null || lng == null) return { area: anchorArea() ?? state.areas[0].id, km: null };
-  return state.areas
-    .map(area => ({ area: area.id, km: centerOf(area.id) ? distanceKm([lat, lng], centerOf(area.id)) : Infinity }))
-    .reduce((best, entry) => entry.km < best.km ? entry : best);
+// Tabelog's copy button gives the name, phone number and address on lines before the URL.
+const TABELOG_IN_TEXT = /https?:\/\/(?:s\.)?tabelog\.com\/([a-z]+)\/(A\d{4})\/(A\d{6})\/(\d{6,10})/;
+const PREFECTURE = /^(?:東京都|北海道|(?:京都|大阪)府|\S{2,3}県)/;
+const PHONE = /^[0-9０-９()（）+\-－‐ー\s]{8,}$/;
+const STATION_KM = 1;
+
+// The store URL anywhere in the text, made canonical, and the name and address when the text
+// has them on lines of their own.
+function readLink(text) {
+  const value = String(text ?? '');
+  const match = value.match(TABELOG_IN_TEXT);
+  if (!match) return null;
+  const lines = value.slice(0, match.index).split(/\r?\n/).map(line => line.trim()).filter(Boolean);
+  const address = lines.find(line => PREFECTURE.test(line)) ?? '';
+  const name = lines.length > 1 ? lines.find(line => line !== address && !PHONE.test(line)) ?? '' : '';
+  return {
+    id: `tabelog-${match[4]}`, url: `https://tabelog.com/${match[1]}/${match[2]}/${match[3]}/${match[4]}/`,
+    name, address: name ? address : ''
+  };
+}
+
+// The stations each area is walked from: the station marks on its walk map.
+function stationsOf(areaId) {
+  const map = WALK_MAPS[areaId];
+  return (map?.landmarks ?? []).filter(mark => mark.kind === 'station')
+    .map(mark => ({ area: areaId, label: mark.label, at: typeof mark.at === 'string' ? map.places?.[mark.at]?.at : mark.at }))
+    .filter(station => Array.isArray(station.at));
+}
+
+// The nearest station of any area, with its distance.
+function nearestStation(lat, lng) {
+  return state.areas.flatMap(area => stationsOf(area.id))
+    .map(station => ({ ...station, km: distanceKm([lat, lng], station.at) }))
+    .reduce((best, station) => !best || station.km < best.km ? station : best, null);
+}
+
+// The address search of the Geospatial Information Authority of Japan, for a pasted address when
+// the store page cannot be read. Only the street part is sent: building names confuse it.
+async function geocode(address) {
+  const street = address.split(/[\s　]/)[0];
+  const response = await fetch(`https://msearch.gsi.go.jp/address-search/AddressSearch?q=${encodeURIComponent(street)}`, { referrerPolicy: 'no-referrer' });
+  const [lng, lat] = (await response.json().catch(() => null))?.[0]?.geometry?.coordinates ?? [];
+  return Number.isFinite(lat) && Number.isFinite(lng) ? { lat, lng } : null;
+}
+
+// The store from the server; when that fails, from the name and address pasted with the link.
+async function readStore(link) {
+  let reason = 'お店の情報を読めませんでした';
+  try {
+    const response = await fetch(new URL(`api/tabelog?url=${encodeURIComponent(link.url)}`, BASE), { cache: 'no-store' });
+    const data = await response.json().catch(() => null);
+    if (data?.ok && (data.store.lat == null || data.store.lng == null) && data.store.address) {
+      return { ...data.store, ...await geocode(data.store.address).catch(() => null) };
+    }
+    if (data?.ok) return data.store;
+    reason = data?.error ?? (response.status === 404 ? 'この環境ではまだ食べログを読めません' : reason);
+    // Why, as the server saw it: tabelog-403 means Tabelog refused the server.
+    const why = String(data?.reason ?? '').replace(/^tabelog-(\d+)$/, '食べログ $1')
+      .replace(/^not-store-page$/, 'ページの形が違う').replace(/^network$/, '通信できない');
+    if (why) reason += `（${why}）`;
+  } catch { /* offline or the server is down: try the pasted text */ }
+  if (!link.name || !link.address) throw new Error(`${reason}。食べログの「コピー」で店名・住所ごと貼ってみてね`);
+  const place = await geocode(link.address).catch(() => null);
+  if (!place) throw new Error(`${reason}。住所から場所もわかりませんでした`);
+  return { url: link.url, name: link.name, address: link.address, photo: '', rating: null, cuisine: '', comment: '', ...place };
 }
 
 function customItem(entry) {
@@ -946,12 +1057,61 @@ function customItem(entry) {
     id: entry.id, custom: true, scene: entry.scene, area: entry.area, url: entry.url,
     name: entry.name, label: shortLabel(entry.name), photo: entry.photo, rating: entry.rating ?? null,
     place: entry.cuisine, line: entry.comment, km: entry.km,
-    facts: [entry.rating ? `食べログ ${entry.rating.toFixed(2)}` : '', entry.address].filter(Boolean)
+    facts: [
+      entry.rating ? `食べログ ${entry.rating.toFixed(2)}` : '', entry.address,
+      entry.station ? `${entry.station}から約${Math.max(50, Math.round(entry.km * 20) * 50)}m` : ''
+    ].filter(Boolean)
   };
 }
 
-function saveCustom() {
-  saveJSON(CUSTOM_KEY, state.custom);
+// The stores both people choose from. With the server they are shared: every change goes to it
+// and its answer is the list. Without it (static hosting) they stay on this device.
+function applyStores(stores) {
+  const list = Array.isArray(stores) ? stores.filter(entry => state.areaById.has(entry?.area)) : [];
+  const ids = new Set(list.map(entry => entry.id));
+  for (const [id, item] of state.items) if (item.custom && !ids.has(id)) state.items.delete(id);
+  // An item keeps its object, so the ornaments and picks that hold it stay in step.
+  list.forEach(entry => {
+    const item = state.items.get(entry.id);
+    if (item) Object.assign(item, customItem(entry)); else state.items.set(entry.id, customItem(entry));
+  });
+  SCENE_KEYS.forEach(scene => { if (state.picks[scene] && !state.items.has(state.picks[scene])) state.picks[scene] = null; });
+  state.custom = list;
+  // The ornaments on screen follow the list: removed or moved stores go, new ones of this step come.
+  state.bubbles.filter(b => b.item?.custom && !b.leaving && !b.fly && !b.dragging
+    && (!state.items.has(b.item.id) || b.item.scene !== state.step)).forEach(removeBubble);
+  if (state.step === 'cafe' || state.step === 'dinner') {
+    sceneItems(state.step).filter(item => !state.bubbles.some(b => !b.leaving && b.item === item)).forEach(item => addItemBubble(item));
+  }
+}
+
+async function changeStores(body) {
+  if (!state.online) {
+    const id = body.id ?? body.store?.id;
+    const list = state.custom.filter(entry => entry.id !== id);
+    if (body.op === 'add-store') list.push(body.store);
+    const moved = body.op === 'move-store' && state.custom.find(entry => entry.id === id);
+    if (moved) list.push({ ...moved, scene: body.scene });
+    saveJSON(CUSTOM_KEY, list);
+    applyStores(list);
+    return;
+  }
+  const response = await fetch(new URL('api/day-plans', BASE), {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body)
+  });
+  const data = await response.json().catch(() => null);
+  if (Array.isArray(data?.stores)) applyStores(data.stores);
+  if (!data?.ok) throw new Error(data?.error ?? 'お店を保存できませんでした');
+}
+
+// Stores kept on this device before they were shared go to the server once, then leave the device.
+async function shareLocalStores() {
+  const local = loadJSON(CUSTOM_KEY, []);
+  if (!state.online || !Array.isArray(local) || !local.length) return;
+  for (const store of local) {
+    if (!state.items.has(store?.id)) await changeStores({ op: 'add-store', store }).catch(() => {});
+  }
+  localStorage.removeItem(CUSTOM_KEY);
 }
 
 function linkStatus(message, isError = false) {
@@ -959,7 +1119,7 @@ function linkStatus(message, isError = false) {
   status.textContent = message;
   status.classList.toggle('is-error', isError);
   clearTimeout(linkStatus.timer);
-  if (message) linkStatus.timer = setTimeout(() => { status.textContent = ''; }, 4200);
+  if (message) linkStatus.timer = setTimeout(() => { status.textContent = ''; }, isError ? 8000 : 4200);
 }
 
 // The spot just above the link bar, at the right edge.
@@ -969,11 +1129,12 @@ function birthPoint(radius) {
   return { x: width - radius - 10, y: bar.top - radius - 10 };
 }
 
-async function createFromLink(raw) {
-  const url = raw.trim();
-  const match = url.match(TABELOG_URL);
-  if (!match) { linkStatus('食べログのお店のページのURLを貼ってね', true); return; }
-  const id = `tabelog-${match[1]}`;
+// raw is the field's text; pasted is what readLink found in a paste, which keeps its lines.
+async function createFromLink(raw, pasted = null) {
+  const typed = readLink(raw);
+  if (!typed) { linkStatus('食べログのお店のページのURLを貼ってね', true); return; }
+  const link = pasted?.id === typed.id ? pasted : typed;
+  const { id } = link;
   if (state.items.has(id)) {
     const item = state.items.get(id);
     linkStatus(`${item.name}はもうオーナメントになっているよ`);
@@ -989,27 +1150,34 @@ async function createFromLink(raw) {
   forming.style.top = `${start.y}px`;
   $('[data-bubbles]').append(forming);
   try {
-    const response = await fetch(new URL(`api/tabelog?url=${encodeURIComponent(url)}`, BASE), { cache: 'no-store' });
-    const data = await response.json().catch(() => null);
-    if (!data?.ok) throw new Error(data?.error ?? (response.status === 404 ? 'この環境ではまだ食べログを読めません' : 'お店の情報を読めませんでした'));
-    const store = data.store;
-    const near = nearestArea(store.lat, store.lng);
+    const store = await readStore(link);
+    // Only stores within walking distance of an area's station: 1 km from the nearest one.
+    if (!Number.isFinite(store.lat) || !Number.isFinite(store.lng)) throw new Error(`${store.name}の場所がわからないため追加できません`);
+    const near = nearestStation(store.lat, store.lng);
+    if (!near) throw new Error('エリアの駅の位置を読めませんでした');
+    if (near.km > STATION_KM) {
+      throw new Error(`${store.name}は${near.label}から約${near.km.toFixed(1)}km。エリアの駅から${STATION_KM}km以内のお店だけ追加できます`);
+    }
+    // Without a genre (read from the pasted text), the step being filled decides.
+    const scene = store.cuisine ? (CAFE_WORDS.test(store.cuisine) ? 'cafe' : 'dinner')
+      : state.step === 'cafe' || state.step === 'dinner' ? state.step : CAFE_WORDS.test(store.name) ? 'cafe' : 'dinner';
+    if (sceneItems(scene).length >= MAX_ORNAMENTS) {
+      throw new Error(`${sceneOf(scene).label}のオーナメントは${MAX_ORNAMENTS}個までです。いらないものを消してから貼ってね`);
+    }
     const entry = {
       id, url: store.url, name: store.name, photo: store.photo, rating: store.rating, cuisine: store.cuisine,
-      comment: store.comment, address: store.address, area: near.area, km: near.km,
-      scene: CAFE_WORDS.test(store.cuisine) ? 'cafe' : 'dinner'
+      comment: store.comment, address: store.address, area: near.area, km: near.km, station: near.label, scene
     };
-    state.custom.push(entry);
-    saveCustom();
-    if (state.step !== entry.scene) switchStep(entry.scene);
-    const item = customItem(entry);
-    state.items.set(id, item);
+    await changeStores({ op: 'add-store', store: entry });
+    const item = state.items.get(id);
+    // On another step, its ornaments come with it; the new one is then born like the others.
+    if (state.step !== scene) switchStep(scene);
     renderTree();
-    const size = bubbleSize(item, baseSize(10));
-    const at = birthPoint(size / 2 + 10);
+    const at = birthPoint(40);
     forming.remove();
     pop(at.x, at.y, '#ffffff', 8);
-    addItemBubble(item, { size, at, scale: .5 });
+    const bubble = state.bubbles.find(b => !b.leaving && b.item === item) ?? addItemBubble(item, { at, scale: .5 });
+    Object.assign(bubble, { x: at.x, y: at.y, wait: 0, scale: Math.max(bubble.scale, .5) });
     $('[data-link-input]').value = '';
     const area = state.areaById.get(item.area);
     linkStatus(`${item.name}が生まれたよ（${area.name}・${sceneOf(item.scene).label}）`);
@@ -1024,28 +1192,32 @@ async function createFromLink(raw) {
   }
 }
 
-function removeCustom(item) {
-  state.custom = state.custom.filter(entry => entry.id !== item.id);
-  saveCustom();
-  if (state.picks[item.scene] === item.id) { state.picks[item.scene] = null; }
-  state.items.delete(item.id);
-  state.bubbles.filter(bubble => bubble.item === item).forEach(bubble => {
-    pop(bubble.x, bubble.y, state.areaById.get(item.area).color, 10);
-    removeBubble(bubble);
-  });
+// Take a store off the list, for both people.
+async function removeItem(item) {
+  const spots = state.bubbles.filter(bubble => bubble.item === item).map(bubble => [bubble.x, bubble.y]);
+  try {
+    await changeStores({ op: 'remove-store', id: item.id });
+  } catch (error) {
+    linkStatus(error.message, true);
+    return;
+  }
+  spots.forEach(([x, y]) => pop(x, y, state.areaById.get(item.area).color, 10));
   renderTree();
   announce(`${item.name}のオーナメントを消しました`);
 }
 
-function moveCustom(item) {
-  const entry = state.custom.find(candidate => candidate.id === item.id);
-  if (!entry) return;
-  if (state.picks[item.scene] === item.id) { state.picks[item.scene] = null; }
-  entry.scene = item.scene = item.scene === 'cafe' ? 'dinner' : 'cafe';
-  saveCustom();
-  switchStep(item.scene);
+async function moveCustom(item) {
+  const scene = item.scene === 'cafe' ? 'dinner' : 'cafe';
+  try {
+    await changeStores({ op: 'move-store', id: item.id, scene });
+  } catch (error) {
+    linkStatus(error.message, true);
+    return;
+  }
+  SCENE_KEYS.forEach(key => { if (state.picks[key] === item.id && key !== scene) state.picks[key] = null; });
+  switchStep(scene);
   renderTree();
-  announce(`${item.name}を${sceneOf(item.scene).label}候補に移しました`);
+  announce(`${item.name}を${sceneOf(scene).label}候補に移しました`);
 }
 
 // ---- Detail sheet --------------------------------------------------------------------------------
@@ -1094,7 +1266,7 @@ function openSheet(item) {
   buttons.push(link);
   if (item.custom) {
     buttons.push(sheetButton(item.scene === 'cafe' ? 'ディナー候補に移す' : 'カフェ候補に移す', close(() => moveCustom(item))));
-    buttons.push(sheetButton('このオーナメントを消す', close(() => removeCustom(item))));
+    buttons.push(sheetButton('このオーナメントを消す', close(() => removeItem(item))));
   }
   $('[data-sheet-actions]', dialog).replaceChildren(...buttons);
   dialog.showModal();
@@ -1127,11 +1299,13 @@ async function fetchPlans() {
     if (!data?.ok) throw new Error('No plans API');
     state.plans = { reindeer: data.plans.reindeer ?? null, snowman: data.plans.snowman ?? null };
     state.online = true;
+    applyStores(data.stores);
   } catch {
-    // Without the API (static hosting), only this device's own confirmed plan is shown.
+    // Without the API (static hosting), only this device's own plan and stores are shown.
     state.online = false;
     const local = loadJSON(LOCAL_PLANS_KEY, {});
     state.plans = { reindeer: local.reindeer ?? null, snowman: local.snowman ?? null };
+    applyStores(loadJSON(CUSTOM_KEY, []));
   }
 }
 
@@ -1144,6 +1318,7 @@ async function savePlan(entry) {
     if (!data?.ok) throw new Error(data?.error ?? 'save failed');
     state.plans = data.plans;
     state.online = true;
+    if (Array.isArray(data.stores)) applyStores(data.stores);
   } catch {
     state.online = false;
     const local = loadJSON(LOCAL_PLANS_KEY, {});
@@ -1339,13 +1514,15 @@ async function start() {
     return;
   }
   buildTree();
+  // The shared stores come with the plans, before the first ornaments are hung.
+  await fetchPlans();
+  await shareLocalStores();
   state.step = STEPS.find(entry => !stepDone(entry.key))?.key ?? 'area';
   renderTree();
   measureObstacles();
   spawnStep();
   renderTree();
   requestAnimationFrame(step);
-  fetchPlans().then(renderTree);
 
   $('[data-reset]').addEventListener('click', resetAll);
   $('[data-finish]').addEventListener('click', confirmPlan);
@@ -1360,14 +1537,26 @@ async function start() {
 
   const form = $('[data-link-form]');
   const input = $('[data-link-input]');
-  form.addEventListener('submit', event => { event.preventDefault(); if (!form.classList.contains('is-busy')) createFromLink(input.value); });
-  // Pasting a link is enough: in the field, or anywhere on the page outside a text field.
-  input.addEventListener('paste', () => setTimeout(() => { if (TABELOG_URL.test(input.value.trim())) form.requestSubmit(); }));
+  // The last paste with a store link, with its lines (the field itself drops line breaks).
+  let pasted = null;
+  form.addEventListener('submit', event => {
+    event.preventDefault();
+    if (!form.classList.contains('is-busy')) createFromLink(input.value, pasted);
+  });
+  // Pasting is enough: in the field, or anywhere on the page outside a text field. Only the URL
+  // is kept in the field, whatever else was copied with it.
+  const onPaste = event => {
+    const link = readLink(event.clipboardData?.getData('text'));
+    if (!link) return;
+    event.preventDefault();
+    pasted = link;
+    input.value = link.url;
+    if (!form.classList.contains('is-busy')) createFromLink(link.url, link);
+  };
+  input.addEventListener('paste', onPaste);
   document.addEventListener('paste', event => {
     if (event.target.closest?.('input, textarea')) return;
-    const pasted = event.clipboardData?.getData('text') ?? '';
-    const found = pasted.match(/https:\/\/(?:s\.)?tabelog\.com\/\S+/);
-    if (found) { input.value = found[0]; form.requestSubmit(); }
+    onPaste(event);
   });
   window.addEventListener('resize', () => requestAnimationFrame(() => {
     measureObstacles();

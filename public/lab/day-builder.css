@@ -109,8 +109,8 @@ a.pill { color: inherit; text-decoration: none; }
 .hint strong { color: var(--gold); font-weight: 600; }
 
 /* The tree: the star takes the area, the ornaments hang in time order from the top.
-   It stands at the bottom, just above the link bar (and the confirm button once shown),
-   so the store ornaments can hang around it in the space above and beside it. */
+   It stands at the bottom, just above the link bar (and the confirm button once shown).
+   --reserve keeps a band between the hint and the star for the store ornaments' rows. */
 .tree-wrap {
   flex: 1;
   display: flex;
@@ -121,11 +121,11 @@ a.pill { color: inherit; text-decoration: none; }
   min-height: 0;
   padding-bottom: calc(max(.6rem, env(safe-area-inset-bottom)) + 3.3rem);
 }
-.stage.has-finish { --reserve: 18.6rem; }
+.stage.has-finish { --reserve: 29.6rem; }
 .stage.has-finish .tree-wrap { padding-bottom: calc(max(.6rem, env(safe-area-inset-bottom)) + 6.9rem); }
 .tree {
   position: relative;
-  width: min(94vw, 36rem, calc((100dvh - var(--reserve, 15rem)) * .833));
+  width: min(94vw, 36rem, calc((100dvh - var(--reserve, 26rem)) * .833));
   aspect-ratio: 300 / 360;
   container-type: inline-size;
 }
@@ -242,7 +242,7 @@ a.pill { color: inherit; text-decoration: none; }
 .status.is-ok { color: var(--gold); }
 .status.is-late { color: var(--late); }
 
-/* Store ornaments (class "bubble"): each rests on a home spot around the tree, set by script with transform. */
+/* Store ornaments (class "bubble"): each rests in a row between the hint and the star, set by script with transform. */
 .bubbles { position: fixed; inset: 0; z-index: 5; pointer-events: none; }
 .guide { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
 .guide path { fill: none; stroke: #ffffffaa; stroke-width: 2; stroke-dasharray: 2 7; stroke-linecap: round; animation: march .5s linear infinite; }
@@ -347,8 +347,6 @@ a.pill { color: inherit; text-decoration: none; }
   line-height: 1.35rem;
   box-shadow: 0 0 .6rem #f4d394aa;
 }
-.bubble.is-pick .bubble-name::before { content: "★ "; color: var(--gold); }
-.bubble.is-pick .bubble-orb { box-shadow: 0 0 0 2.5px var(--gold), 0 0 1.2rem #f4d39488, 0 .5rem 1.4rem rgba(0, 0, 0, .35); }
 .bubble.is-custom .bubble-orb { outline: 1.5px dashed #ffffffaa; outline-offset: 3px; }
 .bubble.is-area .bubble-name { font-size: .72rem; font-weight: 600; padding: .1rem .55rem; }
 .bubble.is-hinted .bubble-orb { box-shadow: 0 0 0 2px #fff, 0 0 0 4px var(--area), 0 0 1.6rem var(--area); }
@@ -440,6 +438,32 @@ a.pill { color: inherit; text-decoration: none; }
 .link-bar.is-busy button { opacity: .5; cursor: progress; }
 .link-status { position: absolute; left: .9rem; right: .9rem; bottom: calc(100% + .35rem); margin: 0; font-size: .72rem; text-align: center; text-shadow: 0 1px 3px #000c; pointer-events: none; }
 .link-status.is-error { color: #ffb3b3; }
+
+/* The bin in place of the link bar while a store ornament is dragged, under the ornament. */
+body:has(.trash:not([hidden])) .link-bar { visibility: hidden; }
+.trash {
+  position: fixed;
+  z-index: 4;
+  left: 50%;
+  bottom: max(.6rem, env(safe-area-inset-bottom));
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: .4rem;
+  width: min(100% - 1.5rem, 30rem);
+  height: 2.9rem;
+  border: 1.5px dashed #ff8282aa;
+  border-radius: 999px;
+  background: #2a1a26f0;
+  color: #ffb3b3;
+  font-size: .8rem;
+  pointer-events: none;
+  transform: translateX(-50%);
+  transition: background .15s, border-color .15s, transform .15s;
+}
+.trash[hidden] { display: none; }
+.trash svg { width: 1.2rem; height: 1.2rem; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.trash.is-near { border-style: solid; border-color: var(--late); background: #5a1f2cf2; color: #fff; transform: translateX(-50%) scale(1.04); }
 
 /* Two axes: each person's confirmed day on the same horizontal time line. */
 body.is-axes .bubbles, body.is-axes .link-bar, body.is-axes .finish, body.is-axes .stage { visibility: hidden; }
@@ -575,7 +599,7 @@ dialog::backdrop { background: rgba(6, 8, 20, .55); backdrop-filter: blur(3px); 
 .role-name input { padding: .55rem .8rem; border: 1px solid var(--glass-line); border-radius: .7rem; background: rgba(12, 14, 30, .5); color: var(--ink); font: inherit; font-size: 1rem; }
 
 @media (max-width: 480px) {
-  .tree { width: min(72vw, calc((100dvh - var(--reserve, 15rem)) * .833)); }
+  .tree { width: min(72vw, calc((100dvh - var(--reserve, 26rem)) * .833)); }
   .chips { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .3rem; }
   .chip { justify-content: center; padding: .35rem .2rem; font-size: .72rem; }
   .chip svg { display: none; }

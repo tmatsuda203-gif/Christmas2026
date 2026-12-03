@@ -7,6 +7,7 @@ store's own PR comment. Reviewers' comments and prices are not returned.
 from html import unescape
 import json
 import re
+from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
 STORE_URL = re.compile(r'^https://(?:s\.)?tabelog\.com/([a-z]+)/(A\d{4})/(A\d{6})/(\d{6,10})(?:/[^\s]*)?$')
@@ -80,6 +81,18 @@ def parse(page, url):
         'photo': _meta(page, 'image') or (data.get('image') if isinstance(data.get('image'), str) else ''),
         'comment': _comment(page),
     }
+
+
+def failure_reason(error):
+    """A short label for why a store could not be read (same labels as server/tabelog)."""
+    if isinstance(error, HTTPError):
+        return 'tabelog-{}'.format(error.code)
+    message = str(error)
+    if 'Not a Tabelog store page' in message:
+        return 'not-store-page'
+    if 'too large' in message:
+        return 'too-large'
+    return 'network'
 
 
 def fetch_store(url, opener=urlopen):

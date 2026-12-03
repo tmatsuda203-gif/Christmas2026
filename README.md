@@ -32,7 +32,7 @@
 | 確認事項のルール・ユースケース・保存 | `server/checklist/checklist-domain.js`・`server/checklist/checklist-service.js`・`server/checklist/checklist-kv.js`・`server/checklist/checklist-object.js` |
 | 一日の流れを保存するAPIの入口・ルール・保存 | `functions/api/schedule.js`・`worker.js`・`server/schedule/` |
 | 試作ページ（ツリーで一日をつくる・ふたりの軸） | `public/lab/day-builder.html`・`public/lab/day-builder.css`・`public/lab/day-builder.js` |
-| 試作ページの食べログ読み取り・2人の確定内容のAPI | `functions/api/tabelog.js`・`functions/api/day-plans.js`・`worker.js`・`server/tabelog/`・`server/day-plans/`（手元のプレビューは `scripts/tabelog_preview.py`・`scripts/day_plans_preview.py` が同じルールで応答） |
+| 試作ページの食べログ読み取り・2人の確定内容と共有の店のAPI | `functions/api/tabelog.js`・`functions/api/day-plans.js`・`worker.js`・`server/tabelog/`・`server/day-plans/`（手元のプレビューは `scripts/tabelog_preview.py`・`scripts/day_plans_preview.py` が同じルールで応答） |
 | Durable Object専用Workerの設定 | `checklist-worker.js`・`wrangler.checklist.jsonc`（有効化は別途必要） |
 | 六本木の予定・リンク評価・お店・写真の出典 | `public/content/roppongi.html` |
 | 二子玉川の予定・リンク評価・お店・写真の出典 | `public/content/futakotamagawa.html` |
@@ -259,12 +259,17 @@ macOS/Linuxでは `py -3` を `python3` に読み替える。本文をHTTPで読
 
 プレビュー用サーバーはJavaScriptを `text/javascript` として配信する。Windowsの拡張子設定に左右される `python -m http.server` では、`.js` が `text/plain` となりES modulesが実行されない場合があるため、上記のスクリプトを使う。開発中のキャッシュと条件付き取得も無効にし、配信形式を含めて最新のファイルを返す。別ポートは `--port 8001` のように指定する。
 
-試作ページ `http://127.0.0.1:8000/lab/day-builder.html` は、ツリーの星にエリア、ツリーにカフェ・ディナーのオーナメントをかけ（スケートとイルミはエリアから自動）、「確定」で2人それぞれの一日を横の時間軸に並べて見せる。エリア本文を読み取るだけで、本文・確認事項・一日の流れには書き込まない。プレビュー用サーバーに試作専用の2つの読み書き口がある。
+試作ページ `http://127.0.0.1:8000/lab/day-builder.html` は、ツリーの星にエリア、ツリーにカフェ・ディナーのオーナメントをかけ（スケートとイルミはエリアから自動）、「確定」で2人それぞれの一日を横の時間軸に並べて見せる。エリア本文から読むのはエリア・時刻・スケート・イルミだけで、本文・確認事項・一日の流れには書き込まない。カフェ・ディナーの候補は本文のカードではなく、食べログのURLを貼って作ったオーナメントだけで、2人で共有する。プレビュー用サーバーに試作専用の2つの読み書き口がある。
 
 - `/api/tabelog`（`scripts/tabelog_preview.py`）：貼り付けた食べログの店舗URLについて、その店のトップページだけを取得し、店名・代表写真・ジャンル・点数・位置・店舗PRコメントを返す。口コミと金額は返さない。
-- `/api/day-plans`（`scripts/day_plans_preview.py`）：トナカイ・ゆきだるまの2人分の確定内容（エリアとカフェ・ディナーの店の写し）を、サーバーの起動中だけメモリーに保存する。
+  - 試作ページは、貼り付けた文字列のどこかにある店舗URLだけを取り出して送る（食べログの「コピー」で付く店名・電話番号・住所の行は送らない）。
+  - 追加できるのは、いずれかのエリアの散歩マップにある駅（`public/js/walk-map/walk-maps.js` の `kind: 'station'`）から1km以内の店だけ。いちばん近い駅のエリアに入る。
+  - 1つの段（カフェ／ディナー）のオーナメントは10個まで。ヒントの文言とツリーの星の間に、全部が収まる大きさで行に並ぶ。オーナメントは、詳細の「このオーナメントを消す」か、ドラッグ中に入力欄の位置に出るごみ箱で消せる。消すと2人の画面から消える。
+  - 読み取りに失敗したときの応答には理由 `reason` が付く（`tabelog-403` は食べログがサーバーからの取得を断った、`not-store-page` はページの形が違う、`network` は通信できない）。試作ページはエラー文に添えて表示する。
+  - `/api/tabelog` で店の情報を読めないときは、貼り付けた店名・住所を使い、住所を国土地理院の住所検索（`msearch.gsi.go.jp`）で位置に直す。このとき写真・点数・ジャンルはなく、カフェ／ディナーは選んでいる途中の段に入る。
+- `/api/day-plans`（`scripts/day_plans_preview.py`）：トナカイ・ゆきだるまの2人分の確定内容（エリアとカフェ・ディナーの店の写し）と、2人で共有する店（食べログから作ったオーナメント、各段10個まで）を、サーバーの起動中だけメモリーに保存する。`op` 付きのPOST（`add-store`・`remove-store`・`move-store`）が店を変え、それ以外が確定内容を変える。サーバーがないとき（静的配信）は、店はその端末だけに保存する。
 
-本番（Cloudflare）では同じ2つを `functions/api/tabelog.js`・`functions/api/day-plans.js`（中身は `server/tabelog/`・`server/day-plans/`）が受け、確認事項と同じKVバインディング `CHECKS` を使う（キー `day-plans` に2人分、`tabelog:<店舗URL>` に読み取り結果を7日間）。Cloudflareの設定追加は不要。ルールを変えるときは、プレビュー用のPythonとサーバー用のJavaScriptを同時に直す。トップページ右下の操作パネルから試作ページへ、試作ページの「リスト」からトップページへ移動できる。
+本番（Cloudflare）では同じ2つを `functions/api/tabelog.js`・`functions/api/day-plans.js`（中身は `server/tabelog/`・`server/day-plans/`）が受け、確認事項と同じKVバインディング `CHECKS` を使う（キー `day-plans` に2人分の確定内容と共有の店、`tabelog:<店舗URL>` に読み取り結果を7日間）。Cloudflareの設定追加は不要。ルールを変えるときは、プレビュー用のPythonとサーバー用のJavaScriptを同時に直す。トップページ右下の操作パネルから試作ページへ、試作ページの「リスト」からトップページへ移動できる。
 
 ## 変更後の確認
 

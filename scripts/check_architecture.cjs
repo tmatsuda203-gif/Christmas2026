@@ -20,7 +20,7 @@ const { createScheduleCache, createScheduleGateway } = load(path.join(root, 'pub
 const { buildWalkMap } = load(path.join(root, 'public/js/walk-map/walk-map-layout.js'));
 const { normalizeTabelogUrl, parseTabelogStore } = load(path.join(root, 'server/tabelog/tabelog-store.js'));
 const { handleTabelogRequest, fetchTabelogPage, createKVTabelogCache } = load(path.join(root, 'server/tabelog/tabelog-http.js'));
-const { applyDayPlan } = load(path.join(root, 'server/day-plans/day-plans-domain.js'));
+const { applyDayPlan, applyDayStore } = load(path.join(root, 'server/day-plans/day-plans-domain.js'));
 const { handleDayPlansRequest } = load(path.join(root, 'server/day-plans/day-plans-http.js'));
 const { createKVDayPlansRepository } = load(path.join(root, 'server/day-plans/day-plans-kv.js'));
 const { WALK_MAPS } = load(path.join(root, 'public/js/walk-map/walk-maps.js'));
@@ -406,6 +406,11 @@ async function checkDayBuilderApis() {
   assert.equal((await (await ask(base)).json()).store.name, 'テスト & バー');
   assert.equal(fetches, 1, 'A store page is read once and then served from KV');
   assert.equal((await handleTabelogRequest({ method: 'POST', url: 'https://site.example/api/tabelog' }, deps)).status, 405);
+  const refused = await handleTabelogRequest({ method: 'GET', url: `https://site.example/api/tabelog?url=${encodeURIComponent(base.replace('13184730', '13184731'))}` }, {
+    fetchPage: url => fetchTabelogPage(url, async () => ({ ok: false, status: 403, url, headers: new Map(), text: async () => '' })), cache: null
+  });
+  assert.equal(refused.status, 502);
+  assert.equal((await refused.json()).reason, 'tabelog-403', 'A refusal by Tabelog is named, so it can be told from a network fault');
   await assert.rejects(fetchTabelogPage(base, async () => ({ ok: true, url: 'https://evil.example/', headers: new Map(), text: async () => page })), /redirect/);
 
   const planValues = new Map();
@@ -424,6 +429,30 @@ async function checkDayBuilderApis() {
   const before = { reindeer: null, snowman: null };
   applyDayPlan(before, { role: 'reindeer', name: 'a' });
   assert.equal(before.reindeer, null, 'Plans are replaced, never mutated');
+
+  // The shared stores: added from Tabelog links, seen and removed by both people.
+  const shop = n => ({ id: `tabelog-1318${String(n).padStart(4, '0')}`, url: `https://tabelog.com/tokyo/A1307/A130701/1318${String(n).padStart(4, '0')}/`,
+    name: `店${n}`, scene: 'cafe', area: 'roppongi', photo: 'https://tblg.k-img.com/x.jpg', rating: 3.5, km: .4, station: '六本木交差点' });
+  const added = await (await post({ op: 'add-store', store: { ...shop(1), review: '口コミ' } })).json();
+  assert.equal(added.stores.length, 1);
+  assert.equal(added.stores[0].review, undefined, 'Only known store fields are kept');
+  assert.equal(added.plans.snowman.name, 'ゆき', 'A store change keeps the plans');
+  assert.equal((await post({ op: 'add-store', store: { ...shop(2), url: 'https://evil.example/' } })).status, 400);
+  for (let n = 2; n <= 10; n++) assert.equal((await post({ op: 'add-store', store: shop(n) })).status, 200);
+  const eleventh = await post({ op: 'add-store', store: shop(11) });
+  assert.equal(eleventh.status, 409, 'At most ten ornaments in one step');
+  assert.equal((await post({ op: 'add-store', store: { ...shop(11), scene: 'dinner' } })).status, 200);
+  assert.equal((await post({ op: 'move-store', id: shop(11).id, scene: 'cafe' })).status, 409);
+  assert.equal((await (await post({ op: 'remove-store', id: shop(1).id })).json()).stores.length, 10);
+  const moved = await (await post({ op: 'move-store', id: shop(11).id, scene: 'cafe' })).json();
+  assert.equal(moved.stores.find(entry => entry.id === shop(11).id).scene, 'cafe');
+  const read = await (await handleDayPlansRequest({ method: 'GET' }, repository)).json();
+  assert.equal(read.stores.length, 10);
+  assert.equal(read.plans.snowman.name, 'ゆき');
+  assert.equal(JSON.parse(planValues.get('day-plans')).stores.length, 10, 'Stores live in the same KV entry as the plans');
+  const storesBefore = [shop(1)];
+  applyDayStore(storesBefore, { op: 'remove-store', id: shop(1).id });
+  assert.equal(storesBefore.length, 1, 'Stores are replaced, never mutated');
 }
 
 async function main() {

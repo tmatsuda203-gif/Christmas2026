@@ -8,7 +8,7 @@ from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
 import day_plans_preview
-from tabelog_preview import fetch_store, normalize
+from tabelog_preview import failure_reason, fetch_store, normalize
 
 
 PUBLIC_DIR = Path(__file__).resolve().parents[1] / 'public'
@@ -29,10 +29,12 @@ class PreviewHandler(SimpleHTTPRequestHandler):
         if path == '/api/tabelog':
             return self.send_tabelog()
         if path == '/api/day-plans':
-            return self.send_json(200, {'ok': True, 'plans': day_plans_preview.read_plans()})
+            return self.send_json(200, {'ok': True, 'plans': day_plans_preview.read_plans(),
+                                        'stores': day_plans_preview.read_stores()})
         return super().do_GET()
 
-    # Prototype only: the two people's confirmed plans, kept in memory while this server runs.
+    # Prototype only: the two people's confirmed plans and shared stores, kept in memory while
+    # this server runs. A body with "op" changes the stores; any other sets a plan.
     def do_POST(self):
         if urlsplit(self.path).path != '/api/day-plans':
             return self.send_json(404, {'ok': False, 'error': 'Not found'})
@@ -43,10 +45,14 @@ class PreviewHandler(SimpleHTTPRequestHandler):
             body = json.loads(self.rfile.read(length).decode('utf-8'))
         except ValueError:
             return self.send_json(400, {'ok': False, 'error': '送信内容を読めませんでした'})
+        if isinstance(body, dict) and body.get('op'):
+            status, stores, error = day_plans_preview.write_store(body)
+            reply = {'ok': status == 200, 'plans': day_plans_preview.read_plans(), 'stores': stores}
+            return self.send_json(status, {**reply, 'error': error} if error else reply)
         plans = day_plans_preview.write_plan(body.get('role') if isinstance(body, dict) else None, body)
         if plans is None:
             return self.send_json(400, {'ok': False, 'error': '送信内容が正しくありません'})
-        return self.send_json(200, {'ok': True, 'plans': plans})
+        return self.send_json(200, {'ok': True, 'plans': plans, 'stores': day_plans_preview.read_stores()})
 
     # Prototype only (public/lab/day-builder.html): one Tabelog store page per pasted link.
     def send_tabelog(self):
@@ -55,8 +61,8 @@ class PreviewHandler(SimpleHTTPRequestHandler):
             return self.send_json(400, {'ok': False, 'error': '食べログのお店のURLではありません'})
         try:
             store = fetch_store(url)
-        except Exception:  # noqa: BLE001 - any network or parse failure is reported the same way
-            return self.send_json(502, {'ok': False, 'error': 'お店の情報を読めませんでした'})
+        except Exception as error:  # noqa: BLE001 - any network or parse failure is reported the same way
+            return self.send_json(502, {'ok': False, 'error': 'お店の情報を読めませんでした', 'reason': failure_reason(error)})
         return self.send_json(200, {'ok': True, 'store': store})
 
     def send_json(self, status, payload):
