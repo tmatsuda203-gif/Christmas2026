@@ -80,12 +80,12 @@ body {
 .skyline .train { animation: train 24s linear infinite; }
 @keyframes train { 0% { transform: translateX(-260px); } 45%, 100% { transform: translateX(760px); } }
 /* Santa Claus Village: waving northern lights, chimney smoke, flickering cabin windows. */
-.skyline .aurora { filter: blur(2px); animation: aurora-wave 18s ease-in-out infinite alternate; }
-@keyframes aurora-wave { from { transform: translateX(-18px) skewX(-4deg); } to { transform: translateX(18px) skewX(4deg); } }
+.skyline .aurora { filter: blur(1.4px); animation: aurora-wave 20s ease-in-out infinite alternate; }
+@keyframes aurora-wave { from { transform: translateX(-16px) skewX(-3deg) scaleY(.96); } to { transform: translateX(16px) skewX(3deg) scaleY(1.04); } }
 .skyline .ray { animation: aurora-ray 5s ease-in-out infinite alternate; }
 .skyline .r2 { animation-duration: 7s; animation-delay: -2.5s; }
 .skyline .r3 { animation-duration: 9s; animation-delay: -5s; }
-@keyframes aurora-ray { from { opacity: .1; } to { opacity: .6; } }
+@keyframes aurora-ray { from { opacity: .25; } to { opacity: .6; } }
 .skyline .smoke { opacity: 0; animation: smoke 6s ease-out infinite; transform-box: fill-box; transform-origin: 50% 50%; }
 .skyline .m2 { animation-delay: -2s; }
 .skyline .m3 { animation-delay: -4s; }

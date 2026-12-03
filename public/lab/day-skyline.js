@@ -198,21 +198,26 @@ function pictureGallery(x) {
 
 // ---- Santa Claus Village (Finland), before an area is chosen ---------------------------------
 
-// Northern lights: curtains of green rays hanging high in the sky (above the view box, which
-// draws outside itself), a faint violet hem on top, each ray brightening and fading on its own.
+// Northern lights: a curtain of green rays hanging high in the sky (above the view box, which
+// draws outside itself). Its top edge, its length and its brightness all follow slow, smooth waves,
+// so it reads as one ribbon gently folding; each ray still brightens and fades on its own.
 function aurora() {
   const rand = seeded(81);
-  const top = x => -250 + 38 * Math.sin(x / 140) + 18 * Math.sin(x / 47);
+  // About two waves across a phone's width; the length and brightness lag behind the top edge,
+  // so each fold looks lit from within.
+  const top = x => -232 + 40 * Math.sin(x / 46 + .5) + 7 * Math.sin(x / 21);
+  const length = x => 112 + 32 * Math.sin(x / 46 + 2.1);
+  const glow = x => .4 + .26 * Math.sin(x / 46 + 1.3);
   let rays = '';
-  for (let x = -700; x < 1100; x += 3 + rand() * 4) {
-    const y = top(x);
-    const height = 45 + rand() * 130;
-    rays += `<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${(2 + rand() * 4).toFixed(1)}" height="${height.toFixed(0)}" fill="url(#aurora-ray)" opacity="${(.12 + rand() * .5).toFixed(2)}" class="ray r${1 + Math.floor(rand() * 3)}"/>`;
+  for (let x = -700; x < 1100; x += 4.4) {
+    const y = top(x) + rand() * 2;
+    rays += `<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="2.6" height="${(length(x) + rand() * 6).toFixed(0)}" rx="1.3" fill="url(#aurora-ray)" opacity="${(glow(x) + rand() * .12).toFixed(2)}" class="ray r${1 + Math.floor(rand() * 3)}"/>`;
   }
-  let hem = `M-700 ${top(-700) - 6}`;
-  for (let x = -680; x <= 1100; x += 20) hem += ` L${x} ${(top(x) - 6).toFixed(1)}`;
-  return `<g class="aurora" opacity=".62">
-    <path d="${hem}" fill="none" stroke="#b49cff" stroke-width="14" opacity=".08" stroke-linecap="round"/>
+  // A faint violet hem along the top, drawn as one smooth curve.
+  let hem = `M-700 ${(top(-700) - 4).toFixed(1)}`;
+  for (let x = -695; x <= 1100; x += 5) hem += ` L${x} ${(top(x) - 4).toFixed(1)}`;
+  return `<g class="aurora" opacity=".78">
+    <path d="${hem}" fill="none" stroke="#b49cff" stroke-width="16" stroke-linejoin="round" stroke-linecap="round" opacity=".07"/>
     ${rays}
   </g>`;
 }
