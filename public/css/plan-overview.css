@@ -380,6 +380,12 @@ summary.comparison-status::-webkit-details-marker { display: none; }
 
 .area-panel h2[tabindex="-1"],
 .restaurant[tabindex="-1"] { scroll-margin-top: 1rem; }
+/* Jump targets take focus so screen readers start there; like the area panel, the ring is for keyboard use only. */
+:is(.area-panel h2, .restaurant)[tabindex="-1"]:focus { outline: none; }
+.keyboard-navigation :is(.area-panel h2, .restaurant)[tabindex="-1"]:focus-visible {
+  outline: 3px solid var(--control-focus);
+  outline-offset: 3px;
+}
 
 @media (max-width: 23rem) {
   .plan-overview { --plan-icon: 2.3rem; }
