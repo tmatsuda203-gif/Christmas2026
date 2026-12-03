@@ -1544,8 +1544,11 @@ async function start() {
   const input = $('[data-link-input]');
   // The last paste with a store link, with its lines (the field itself drops line breaks).
   let pasted = null;
+  // The keyboard closes as soon as the link is in: during the user's own tap or paste, which
+  // is when iOS lets a page close it (a blur after the store has loaded may be ignored).
   form.addEventListener('submit', event => {
     event.preventDefault();
+    input.blur();
     if (!form.classList.contains('is-busy')) createFromLink(input.value, pasted);
   });
   // Pasting is enough: in the field, or anywhere on the page outside a text field. Only the URL
@@ -1556,6 +1559,7 @@ async function start() {
     event.preventDefault();
     pasted = link;
     input.value = link.url;
+    input.blur();
     if (!form.classList.contains('is-busy')) createFromLink(link.url, link);
   };
   input.addEventListener('paste', onPaste);
