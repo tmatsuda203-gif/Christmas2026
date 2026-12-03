@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="theme-color" content="#0c1529">
+  <meta name="referrer" content="no-referrer">
+  <title>12/23をつくる（試作）</title>
+  <link rel="stylesheet" href="day-builder.css">
+  <script type="module" src="day-builder.js"></script>
+</head>
+<body>
+  <div class="stars" aria-hidden="true"></div>
+  <main class="stage" aria-labelledby="builder-title">
+    <header class="top">
+      <div class="title-row">
+        <div>
+          <p class="eyebrow">Christmas 2026 · 試作</p>
+          <h1 id="builder-title">12/23 をつくる</h1>
+        </div>
+        <div class="top-actions">
+          <button class="pill" type="button" data-open-axes hidden>ふたりの軸</button>
+          <button class="pill" type="button" data-reset>やり直す</button>
+        </div>
+      </div>
+      <nav class="chips" aria-label="選ぶもの" data-chips></nav>
+      <p class="hint" data-hint>読み込んでいます…</p>
+    </header>
+    <div class="tree-wrap">
+      <section class="tree" aria-label="ツリー（上から時間の順）" data-tree>
+        <svg class="tree-art" viewBox="0 0 300 360" aria-hidden="true">
+          <defs>
+            <linearGradient id="tree-green" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stop-color="#2f7a5c"/>
+              <stop offset="1" stop-color="#123f31"/>
+            </linearGradient>
+            <radialGradient id="tree-glow" cx=".5" cy=".55" r=".55">
+              <stop offset="0" stop-color="#ffe7b3" stop-opacity=".22"/>
+              <stop offset="1" stop-color="#ffe7b3" stop-opacity="0"/>
+            </radialGradient>
+          </defs>
+          <ellipse cx="150" cy="200" rx="150" ry="170" fill="url(#tree-glow)"/>
+          <rect x="136" y="318" width="28" height="34" rx="4" fill="#5b3b2b"/>
+          <path d="M150 168 L38 322 Q150 300 262 322 Z" fill="url(#tree-green)"/>
+          <path d="M150 94 L68 232 Q150 214 232 232 Z" fill="url(#tree-green)"/>
+          <path d="M150 40 L94 142 Q150 130 206 142 Z" fill="url(#tree-green)"/>
+          <path d="M94 142 Q150 130 206 142 M68 232 Q150 214 232 232 M38 322 Q150 300 262 322" fill="none" stroke="#f4f7ff" stroke-opacity=".55" stroke-width="3" stroke-linecap="round"/>
+          <path class="garland" d="M112 96 Q150 118 190 100 M86 180 Q150 210 214 176 M60 270 Q150 300 242 262"/>
+        </svg>
+        <button class="star" type="button" data-star>
+          <svg class="star-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m12 2.6 2.7 6 6.5.6-4.9 4.3 1.5 6.4L12 16.6l-5.8 3.3 1.5-6.4-4.9-4.3 6.5-.6Z"/></svg>
+          <span class="star-label" data-star-label>エリア</span>
+        </button>
+        <button class="ornament" type="button" data-slot="skate" style="--x: 37%; --y: 33%;"></button>
+        <button class="ornament" type="button" data-slot="cafe" style="--x: 64%; --y: 50%;"></button>
+        <button class="ornament" type="button" data-slot="lights" style="--x: 34%; --y: 67%;"></button>
+        <button class="ornament is-large" type="button" data-slot="dinner" style="--x: 61%; --y: 84%;"></button>
+      </section>
+      <p class="status" data-status></p>
+    </div>
+  </main>
+  <div class="bubbles" data-bubbles>
+    <svg class="guide" aria-hidden="true"><path d=""/></svg>
+  </div>
+  <button class="finish" type="button" data-finish hidden>確定</button>
+  <form class="link-bar" data-link-form>
+    <label class="sr-only" for="link-input">食べログのお店のURL</label>
+    <input id="link-input" type="url" inputmode="url" autocomplete="off" enterkeyhint="go" placeholder="食べログのURLを貼ってシャボン玉をつくる" data-link-input>
+    <button type="submit" aria-label="シャボン玉をつくる"><span aria-hidden="true">つくる</span></button>
+    <p class="link-status" role="status" data-link-status></p>
+  </form>
+  <section class="axes" aria-labelledby="axes-title" data-axes hidden>
+    <header class="axes-top">
+      <p class="eyebrow">Christmas 2026 · 12/23</p>
+      <h2 id="axes-title">ふたりの12/23</h2>
+      <p class="axes-note" data-axes-note></p>
+    </header>
+    <div class="axes-scroll" role="region" aria-label="ふたりの予定。横にスクロールできます" tabindex="0">
+      <div class="axes-track" data-axes-track></div>
+    </div>
+    <p class="axes-foot">移動時間は直線距離からの目安です</p>
+    <div class="axes-actions">
+      <button class="primary" type="button" data-axes-back>ツリーに戻る</button>
+      <button class="secondary" type="button" data-axes-refresh>相手の選択を更新</button>
+    </div>
+  </section>
+  <dialog class="sheet" id="sheet" aria-labelledby="sheet-title">
+    <form method="dialog" class="sheet-close-form">
+      <button class="sheet-close" type="submit" aria-label="閉じる">×</button>
+    </form>
+    <img class="sheet-photo" alt="" data-sheet-photo>
+    <div class="sheet-body">
+      <p class="sheet-meta" data-sheet-meta></p>
+      <h2 id="sheet-title" data-sheet-title></h2>
+      <p class="sheet-place" data-sheet-place></p>
+      <p class="sheet-line" data-sheet-line></p>
+      <p class="sheet-quote" data-sheet-quote hidden>食べログ掲載の店舗PRより引用</p>
+      <ul class="sheet-facts" data-sheet-facts></ul>
+      <div class="sheet-actions" data-sheet-actions></div>
+    </div>
+  </dialog>
+  <dialog class="role" id="role" aria-labelledby="role-title">
+    <form method="dialog" class="role-body">
+      <h2 id="role-title">あなたはどっち？</h2>
+      <p class="role-note">相手とちがうほうを選んでね。この端末では次から聞きません</p>
+      <div class="role-choices" data-role-choices></div>
+      <label class="role-name">名前（なくてもOK）
+        <input type="text" maxlength="12" autocomplete="off" data-role-name>
+      </label>
+      <button class="secondary" value="cancel">やめる</button>
+    </form>
+  </dialog>
+  <p class="sr-only" aria-live="polite" data-live></p>
+</body>
+</html>
