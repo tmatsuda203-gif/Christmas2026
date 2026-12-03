@@ -90,6 +90,12 @@ function stopFields(stop) {
   const time = field('input', 'time', '時刻');
   time.type = 'time';
   time.required = true;
+  // The clock button is hidden for room, so a click on the field opens the browser's picker.
+  time.addEventListener('click', () => {
+    try { time.showPicker?.(); } catch {
+      // Older browsers keep their own way of choosing a time.
+    }
+  });
   const chip = node('span', 'plan-editor-icon');
   const preview = node('span', 'plan-editor-icon-preview');
   const select = field('select', 'icon', 'アイコン');

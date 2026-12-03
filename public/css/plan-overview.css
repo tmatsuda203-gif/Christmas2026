@@ -157,15 +157,17 @@
 .plan-edit-open::before { width: 1.05rem; height: 1.05rem; }
 .plan-edit-open[hidden] { display: none; }
 
+/* minmax(0, 1fr): rows shrink to the card instead of widening the page. */
 .plan-editor {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: .5rem;
   margin: .9rem .55rem .1rem;
   padding-top: .85rem;
   border-top: 1px solid #ecdfd6;
 }
 .plan-editor[hidden] { display: none; }
-.plan-editor-head { display: flex; align-items: center; gap: .75rem; padding: 0 .2rem .15rem; }
+.plan-editor-head { min-width: 0; display: flex; align-items: center; gap: .75rem; padding: 0 .2rem .15rem; }
 .plan-editor-heading { min-width: 0; }
 .plan-editor-title { margin: 0; font-size: .9375rem; font-weight: 700; line-height: 1.4; }
 .plan-editor-hint { margin: .1rem 0 0; color: #8b7268; font-size: .72rem; line-height: 1.5; }
@@ -185,7 +187,7 @@
   font-size: .8125rem;
   font-weight: 650;
 }
-.plan-editor-list { display: grid; gap: .4rem; margin: 0; padding: 0; list-style: none; }
+.plan-editor-list { display: grid; grid-template-columns: minmax(0, 1fr); gap: .4rem; margin: 0; padding: 0; list-style: none; }
 .plan-editor-row,
 .plan-editor-add {
   display: flex;
@@ -206,15 +208,19 @@
   border-radius: .6rem;
   font-size: 1rem;
 }
+/* Without the clock button the time stays compact and the name keeps its room; a tap opens the picker. */
 .plan-editor input[type="time"] {
   flex: none;
-  width: 5.9rem;
+  width: 4.25rem;
   padding: .25rem .45rem;
+  cursor: pointer;
   background: #f7f1ec;
   font-weight: 650;
   font-variant-numeric: tabular-nums;
 }
-.plan-editor input[type="text"] { flex: 1 1 auto; padding: .25rem .5rem; background: transparent; }
+/* width: 0 drops the browser's default ~20-character width; the name takes the room that is left. */
+.plan-editor input[type="text"] { flex: 1 1 0; width: 0; padding: .25rem .5rem; background: transparent; }
+.plan-editor input[type="time"]::-webkit-calendar-picker-indicator { display: none; }
 .plan-editor input[type="text"]::placeholder { color: #a8928a; }
 .plan-editor input:hover:not(:disabled, :focus) { background-color: #f7f1ec; }
 .plan-editor input:focus-visible { outline: 0; background: #fff; box-shadow: inset 0 0 0 1.5px var(--control-selected), 0 0 0 3px #6d38471f; }
@@ -388,6 +394,9 @@ summary.comparison-status::-webkit-details-marker { display: none; }
 }
 
 @media (max-width: 23rem) {
+  :is(.plan-editor-row, .plan-editor-add) { gap: .3rem; padding-inline: .3rem; }
+  :is(.plan-editor-delete, .plan-editor-add-button) { width: 2rem; }
+  .plan-editor-icon { width: 2.35rem; }
   .plan-overview { --plan-icon: 2.3rem; }
   .plan-overview-stops .plan-icon { padding: .5rem; }
   .plan-overview-label { font-size: .6875rem; }
