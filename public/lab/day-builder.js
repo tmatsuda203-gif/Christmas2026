@@ -52,7 +52,7 @@ const state = {
   role: ROLE_KEYS.includes(localStorage.getItem(ROLE_KEY)) ? localStorage.getItem(ROLE_KEY) : null,
   plans: { reindeer: null, snowman: null }, online: false,
   step: 'area', bubbles: [], pending: null, drag: null, suppressClickUntil: 0, advanceTimer: 0,
-  obstacles: []
+  obstacles: [], blockers: [], layout: ''
 };
 
 function node(tag, className, text) {
@@ -371,6 +371,7 @@ function renderTree() {
   const finish = $('[data-finish]');
   const mine = state.role ? state.plans[state.role]?.plan : null;
   finish.hidden = !done;
+  $('.stage').classList.toggle('has-finish', done);
   finish.textContent = mine && JSON.stringify(mine) !== JSON.stringify(planSnapshot()) ? '確定し直す' : '確定';
   $('[data-open-axes]').hidden = !ROLE_KEYS.some(role => state.plans[role]?.plan);
   requestAnimationFrame(measureObstacles);
@@ -384,7 +385,8 @@ const targetCenter = element => {
 
 // ---- Bubble placement ----------------------------------------------------------------------------
 
-// The tree is a triangle: three stacked boxes keep bubbles off it without wasting its corners.
+// Bubbles do not drift: each has a home spot around the tree and stays there, swaying in CSS.
+// The tree is a triangle: three stacked boxes stand for it when sizing bubbles by the free space.
 function measureObstacles() {
   const pad = 8;
   const box = rect => ({ left: rect.left - pad, top: rect.top - pad, right: rect.right + pad, bottom: rect.bottom + pad });
@@ -393,11 +395,117 @@ function measureObstacles() {
     .filter(element => element && element.offsetParent !== null)
     .map(element => box(element.getBoundingClientRect()));
   const tree = $('[data-tree]').getBoundingClientRect();
+  state.blockers = rects.slice();
   [[-.08, .3, .34], [.3, .62, .16], [.62, 1.02, 0]].forEach(([top, bottom, inset]) => rects.push(box({
     left: tree.left + tree.width * inset, right: tree.right - tree.width * inset,
     top: tree.top + tree.height * top, bottom: tree.top + tree.height * bottom
   })));
   state.obstacles = rects;
+  // When the layout moves (a resize, the confirm button appearing), the homes move with it.
+  const { width, height } = viewport();
+  const layout = [width, height, ...rects.flatMap(rect => [rect.left, rect.top, rect.right, rect.bottom])].map(Math.round).join();
+  if (layout !== state.layout) {
+    state.layout = layout;
+    relayout();
+  }
+}
+
+// The tips of the tree's tiers, in the units of its SVG (viewBox 300 × 360).
+const TREE_TIPS = [[38, 322], [68, 232], [94, 142], [150, 40], [206, 142], [232, 232], [262, 322]];
+
+// The outline to hang bubbles around: the top of the convex hull of the tiers' tips and the star,
+// closed by straight drops from the bottom tips to the bottom of the screen. Screen coordinates.
+function treeOutline() {
+  const tree = $('[data-tree]').getBoundingClientRect();
+  const star = $('[data-star]').getBoundingClientRect();
+  const points = [
+    ...TREE_TIPS.map(([x, y]) => [tree.left + x / 300 * tree.width, tree.top + y / 360 * tree.height]),
+    [star.left, star.top], [star.right, star.top], [star.left, star.bottom], [star.right, star.bottom]
+  ].sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+  const cross = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
+  const hull = [];
+  for (const point of points) {
+    while (hull.length >= 2 && cross(hull[hull.length - 2], hull[hull.length - 1], point) <= 0) hull.pop();
+    hull.push(point);
+  }
+  const { height } = viewport();
+  return [[hull[0][0], height], ...hull, [hull[hull.length - 1][0], height]];
+}
+
+// Points along the outline pushed out by distance, from the bottom left over the top to the
+// bottom right, a few pixels apart, each with its length along the curve.
+function offsetCurve(outline, distance) {
+  const curve = [];
+  const add = (x, y) => {
+    const last = curve[curve.length - 1];
+    curve.push({ x, y, s: last ? last.s + Math.hypot(x - last.x, y - last.y) : 0 });
+  };
+  const normals = outline.slice(1).map((point, i) => {
+    const dx = point[0] - outline[i][0];
+    const dy = point[1] - outline[i][1];
+    const length = Math.hypot(dx, dy) || 1;
+    return [dy / length, -dx / length];
+  });
+  const step = 4;
+  normals.forEach(([nx, ny], i) => {
+    const [ax, ay] = outline[i];
+    const [bx, by] = outline[i + 1];
+    const count = Math.max(1, Math.ceil(Math.hypot(bx - ax, by - ay) / step));
+    for (let k = 0; k <= count; k++) add(ax + (bx - ax) * k / count + nx * distance, ay + (by - ay) * k / count + ny * distance);
+    const next = normals[i + 1];
+    if (!next) return;
+    const from = Math.atan2(ny, nx);
+    let turn = Math.atan2(next[1], next[0]) - from;
+    turn = Math.atan2(Math.sin(turn), Math.cos(turn));
+    const arcCount = Math.ceil(Math.abs(turn) * distance / step);
+    for (let k = 1; k < arcCount; k++) {
+      const angle = from + turn * k / arcCount;
+      add(bx + Math.cos(angle) * distance, by + Math.sin(angle) * distance);
+    }
+  });
+  return curve;
+}
+
+function pointAt(curve, s) {
+  let low = 0;
+  let high = curve.length - 1;
+  while (low < high) {
+    const mid = (low + high) >> 1;
+    if (curve[mid].s < s) low = mid + 1; else high = mid;
+  }
+  return curve[low];
+}
+
+// The home for a bubble of this radius: the first free spot on rings around the tree, the nearest
+// ring first, from the top centre outward to the left and right in turn.
+function findHome(radius, self = null) {
+  const { width, height } = viewport();
+  const gap = 8;
+  const others = state.bubbles.filter(b => b !== self && !b.leaving && b.home);
+  const outline = treeOutline();
+  const spacing = radius * 2 + gap;
+  for (let ring = 0; ring < 6; ring++) {
+    // Outer rings sit closer and half a step along, like stacked balls.
+    const curve = offsetCurve(outline, radius + gap + ring * spacing * .87);
+    const total = curve[curve.length - 1].s;
+    const shift = ring % 2 ? .5 : 0;
+    for (let k = 0; (k + shift) * spacing <= total / 2; k++) {
+      for (const side of k || shift ? [-1, 1] : [0]) {
+        const { x, y } = pointAt(curve, total / 2 + side * (k + shift) * spacing);
+        if (x < radius || x > width - radius || y < radius || y > height - radius) continue;
+        if (state.blockers.some(rect => circleHitsRect(x, y, radius, rect))) continue;
+        if (others.some(b => Math.hypot(b.home.x - x, b.home.y - y) < b.radius + radius + gap / 2)) continue;
+        return { x, y };
+      }
+    }
+  }
+  return freePoint(radius, self);
+}
+
+// Every bubble finds its home again, in the order they came.
+function relayout() {
+  state.bubbles.forEach(b => { if (!b.leaving) b.home = null; });
+  state.bubbles.forEach(b => { if (!b.leaving) b.home = findHome(b.radius, b); });
 }
 
 function viewport() {
@@ -410,25 +518,21 @@ function circleHitsRect(x, y, r, rect) {
   return (x - nx) ** 2 + (y - ny) ** 2 < r * r;
 }
 
-// A free spot. With rank (0 = nearest), spots are chosen by distance from the tree, so the
-// order of the candidates reads outward from it.
-function freePoint(radius, rank) {
+// When the rings are full (a very small screen): the roomiest spot clear of everything.
+function freePoint(radius, self = null) {
   const { width, height } = viewport();
-  const tree = $('[data-tree]').getBoundingClientRect();
-  const center = { x: tree.left + tree.width / 2, y: tree.top + tree.height / 2 };
   const spots = [];
   for (let attempt = 0; attempt < 70; attempt++) {
     const x = radius + Math.random() * Math.max(1, width - radius * 2);
     const y = radius + Math.random() * Math.max(1, height - radius * 2);
     if (state.obstacles.some(rect => circleHitsRect(x, y, radius, rect))) continue;
-    const room = state.bubbles.reduce((min, b) => b.leaving ? min : Math.min(min, Math.hypot(b.x - x, b.y - y) - b.radius), 999);
-    spots.push({ x, y, room, distance: Math.hypot(x - center.x, y - center.y) });
+    const room = state.bubbles.reduce((min, b) => b === self || b.leaving || !b.home ? min
+      : Math.min(min, Math.hypot(b.home.x - x, b.home.y - y) - b.radius), 999);
+    spots.push({ x, y, room });
   }
   if (!spots.length) return { x: width / 2, y: height - radius };
-  if (rank == null) return spots.reduce((best, spot) => spot.room > best.room ? spot : best);
-  const roomy = spots.filter(spot => spot.room > radius * .6);
-  const pool = (roomy.length ? roomy : spots).sort((a, b) => a.distance - b.distance);
-  return pool[Math.min(pool.length - 1, Math.floor(rank * pool.length))];
+  const best = spots.reduce((top, spot) => spot.room > top.room ? spot : top);
+  return { x: best.x, y: best.y };
 }
 
 function freeArea() {
@@ -440,7 +544,7 @@ function freeArea() {
 // Size bubbles so the candidates fill about a third of the free space.
 function baseSize(count) {
   const radius = Math.sqrt(freeArea() * .32 / (Math.max(1, count) * Math.PI)) - 10;
-  return Math.max(46, Math.min(viewport().width < 600 ? 68 : 84, radius * 2));
+  return Math.max(46, Math.min(viewport().width < 600 ? 62 : 84, radius * 2));
 }
 
 function bubbleSize(item, base) {
@@ -471,13 +575,13 @@ function createBubble({ kind, item = null, area, size, photo, label, ariaLabel, 
   element.append(orb);
   if (badge) element.append(node('span', 'bubble-count', badge));
   if (label) element.append(node('span', 'bubble-name', label));
-  const radius = size / 2 + (label ? 10 : 4);
-  const at = options.at ?? freePoint(radius, options.rank);
+  // The loop above and the name below make an ornament a little taller than its ball.
+  const radius = size * .55 + (label ? 10 : 4);
+  const home = findHome(radius);
+  const at = options.at ?? home;
   const bubble = {
-    kind, item, area, element, size, radius, x: at.x, y: at.y,
-    vx: options.vx ?? (Math.random() - .5) * .6, vy: options.vy ?? (Math.random() - .5) * .6,
+    kind, item, area, element, size, radius, home, x: at.x, y: at.y,
     scale: options.scale ?? 0, targetScale: 1, wait: options.wait ?? 0,
-    phase: Math.random() * Math.PI * 2, fx: .6 + Math.random() * .8, fy: .6 + Math.random() * .8,
     dragging: false, leaving: false, fly: null
   };
   element.addEventListener('pointerdown', event => onBubbleDown(event, bubble));
@@ -525,7 +629,7 @@ function spawnStep() {
   }
   const items = sceneItems(state.step);
   const base = baseSize(items.length);
-  items.forEach((item, index) => addItemBubble(item, { size: bubbleSize(item, base), wait: index * 2, rank: index / Math.max(1, items.length) }));
+  items.forEach((item, index) => addItemBubble(item, { size: bubbleSize(item, base), wait: index * 2 }));
 }
 
 // Fly a bubble to a point, then run done. The timer finishes the move even when animation
@@ -565,73 +669,23 @@ function step(now) {
   requestAnimationFrame(step);
 }
 
+// Bubbles grow in, shrink away, fly to the tree, and otherwise glide back to their home spot.
 function tick(dt) {
-  const { width, height } = viewport();
   const still = reduceMotion.matches;
-  const active = state.bubbles.filter(b => !b.dragging && !b.leaving && !b.fly);
-
+  const ease = Math.min(1, (still ? 1 : .14) * dt);
   for (const b of state.bubbles) {
     if (b.wait > 0) { b.wait -= dt; continue; }
-    b.scale += (b.targetScale - b.scale) * Math.min(1, (still ? 1 : .14) * dt);
+    b.scale += (b.targetScale - b.scale) * ease;
     if (b.fly) {
       b.x += (b.fly.x - b.x) * Math.min(1, .28 * dt);
       b.y += (b.fly.y - b.y) * Math.min(1, .28 * dt);
-      if (Math.hypot(b.fly.x - b.x, b.fly.y - b.y) < 2) { const done = b.fly.done; b.fly = null; done(); continue; }
-    }
-    if (b.leaving) {
-      b.y -= 1.2 * dt;
+      if (Math.hypot(b.fly.x - b.x, b.fly.y - b.y) < 2) { const done = b.fly.done; b.fly = null; done(); }
+    } else if (b.leaving) {
       if (b.scale < .04) removeBubble(b);
+    } else if (!b.dragging && b.home) {
+      b.x += (b.home.x - b.x) * ease;
+      b.y += (b.home.y - b.y) * ease;
     }
-  }
-  for (const b of active) {
-    if (b.wait > 0 || still) continue;
-    b.phase += .012 * dt;
-    b.vx += Math.cos(b.phase * b.fx * 3) * .012 * dt;
-    b.vy += Math.sin(b.phase * b.fy * 3) * .012 * dt;
-  }
-  for (let i = 0; i < active.length; i++) {
-    for (let j = i + 1; j < active.length; j++) {
-      const a = active[i];
-      const b = active[j];
-      const dx = b.x - a.x;
-      const dy = b.y - a.y;
-      const distance = Math.hypot(dx, dy) || .01;
-      const overlap = a.radius + b.radius - distance;
-      if (overlap > 0) {
-        const nx = dx / distance;
-        const ny = dy / distance;
-        const push = overlap * .25;
-        a.x -= nx * push; a.y -= ny * push;
-        b.x += nx * push; b.y += ny * push;
-        a.vx -= nx * .04; a.vy -= ny * .04;
-        b.vx += nx * .04; b.vy += ny * .04;
-      }
-    }
-  }
-  for (const b of active) {
-    for (const rect of state.obstacles) {
-      if (!circleHitsRect(b.x, b.y, b.radius, rect)) continue;
-      const exits = [
-        { d: b.x + b.radius - rect.left, x: -1, y: 0 }, { d: rect.right - (b.x - b.radius), x: 1, y: 0 },
-        { d: b.y + b.radius - rect.top, x: 0, y: -1 }, { d: rect.bottom - (b.y - b.radius), x: 0, y: 1 }
-      ].filter(exit => (exit.x < 0 ? rect.left - b.radius > 0 : exit.x > 0 ? rect.right + b.radius < width : true)
-        && (exit.y < 0 ? rect.top - b.radius > 0 : exit.y > 0 ? rect.bottom + b.radius < height : true));
-      const exit = exits.sort((p, q) => p.d - q.d)[0];
-      if (!exit) continue;
-      const move = Math.min(exit.d, 6 * dt);
-      b.x += exit.x * move; b.y += exit.y * move;
-      b.vx += exit.x * .08; b.vy += exit.y * .08;
-    }
-    if (b.x < b.radius) { b.x = b.radius; b.vx = Math.abs(b.vx) * .6; }
-    if (b.x > width - b.radius) { b.x = width - b.radius; b.vx = -Math.abs(b.vx) * .6; }
-    if (b.y < b.radius) { b.y = b.radius; b.vy = Math.abs(b.vy) * .6; }
-    if (b.y > height - b.radius - 6) { b.y = height - b.radius - 6; b.vy = -Math.abs(b.vy) * .6; }
-    b.vx *= .97; b.vy *= .97;
-    const speed = Math.hypot(b.vx, b.vy);
-    const max = still ? 0 : 1.6;
-    if (speed > max) { b.vx *= max / (speed || 1); b.vy *= max / (speed || 1); }
-    b.x += b.vx * dt;
-    b.y += b.vy * dt;
   }
   state.bubbles.forEach(render);
 }
@@ -666,7 +720,7 @@ function beginDrag(pending, event) {
     renderTree();
     bubble = addItemBubble(item, { at: { x: event.clientX, y: event.clientY }, scale: 1 });
   }
-  state.drag = { bubble, id: pending.id, offsetY: pending.touch ? -46 : 0, lastX: event.clientX, lastY: event.clientY, lastTime: performance.now(), vx: 0, vy: 0 };
+  state.drag = { bubble, id: pending.id, offsetY: pending.touch ? -46 : 0 };
   bubble.dragging = true;
   bubble.element.classList.add('is-dragging');
   targetOf(bubble)?.classList.add('is-target');
@@ -685,13 +739,6 @@ function nearTarget(bubble) {
 
 function moveDrag(event) {
   const drag = state.drag;
-  const now = performance.now();
-  const elapsed = Math.max(1, now - drag.lastTime);
-  drag.vx = (event.clientX - drag.lastX) / elapsed * 16;
-  drag.vy = (event.clientY - drag.lastY) / elapsed * 16;
-  drag.lastX = event.clientX;
-  drag.lastY = event.clientY;
-  drag.lastTime = now;
   const { bubble } = drag;
   bubble.x = event.clientX;
   bubble.y = event.clientY + drag.offsetY;
@@ -710,7 +757,7 @@ function clearDragMarks() {
 }
 
 function endDrag(cancelled) {
-  const { bubble, vx, vy } = state.drag;
+  const { bubble } = state.drag;
   state.drag = null;
   state.suppressClickUntil = performance.now() + 400;
   const drop = !cancelled && nearTarget(bubble);
@@ -721,9 +768,8 @@ function endDrag(cancelled) {
   } else if (drop) {
     placeItem(bubble.item, bubble);
   } else {
+    // Missed: it glides back to its home spot.
     bubble.dragging = false;
-    bubble.vx = Math.max(-6, Math.min(6, vx));
-    bubble.vy = Math.max(-6, Math.min(6, vy));
   }
 }
 
@@ -822,7 +868,7 @@ function placeItem(item, bubble) {
     if (bubble) removeBubble(bubble);
     const previous = pickOf(item.scene);
     if (previous && previous.id !== item.id && state.step === item.scene) {
-      addItemBubble(previous, { at: center, scale: .6, vx: (Math.random() - .5) * 4, vy: 3 + Math.random() * 2 });
+      addItemBubble(previous, { at: center, scale: .6 });
     }
     state.picks[item.scene] = item.id;
     renderTree();
@@ -844,7 +890,7 @@ function unpick(scene) {
   const from = targetCenter(slots.get(scene));
   state.picks[scene] = null;
   if (state.step === scene) {
-    addItemBubble(item, { at: from, scale: .6, vx: (Math.random() - .5) * 4, vy: 3 });
+    addItemBubble(item, { at: from, scale: .6 });
     renderTree();
   } else {
     setStep(scene);
@@ -963,7 +1009,7 @@ async function createFromLink(raw) {
     const at = birthPoint(size / 2 + 10);
     forming.remove();
     pop(at.x, at.y, '#ffffff', 8);
-    addItemBubble(item, { size, at, scale: .5, vx: -3.4, vy: -4.4 });
+    addItemBubble(item, { size, at, scale: .5 });
     $('[data-link-input]').value = '';
     const area = state.areaById.get(item.area);
     linkStatus(`${item.name}が生まれたよ（${area.name}・${sceneOf(item.scene).label}）`);

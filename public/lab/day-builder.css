@@ -70,7 +70,7 @@ button { font: inherit; color: inherit; }
   margin: 0 auto;
   padding: max(.75rem, env(safe-area-inset-top)) 1rem .25rem;
 }
-.title-row { display: flex; align-items: flex-end; justify-content: space-between; gap: 1rem; }
+.title-row { display: flex; align-items: center; justify-content: flex-end; gap: 1rem; }
 .top-actions { display: flex; gap: .4rem; }
 .eyebrow { margin: 0; font-size: .62rem; letter-spacing: .18em; color: var(--muted); text-transform: uppercase; }
 h1 { margin: .1rem 0 0; font-family: var(--serif); font-size: 1.35rem; font-weight: 600; letter-spacing: .06em; }
@@ -108,14 +108,24 @@ a.pill { color: inherit; text-decoration: none; }
 .hint { margin: 0; min-height: 1.2em; font-size: .8rem; }
 .hint strong { color: var(--gold); font-weight: 600; }
 
-/* The tree: the star takes the area, the ornaments hang in time order from the top. */
-.tree-wrap { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: .2rem; min-height: 0; padding-top: .3rem; }
-@media (min-width: 900px) and (min-height: 640px) {
-  .tree-wrap { justify-content: center; padding-bottom: 4.5rem; }
+/* The tree: the star takes the area, the ornaments hang in time order from the top.
+   It stands at the bottom, just above the link bar (and the confirm button once shown),
+   so the store ornaments can hang around it in the space above and beside it. */
+.tree-wrap {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  gap: .2rem;
+  min-height: 0;
+  padding-bottom: calc(max(.6rem, env(safe-area-inset-bottom)) + 3.3rem);
 }
+.stage.has-finish { --reserve: 18.6rem; }
+.stage.has-finish .tree-wrap { padding-bottom: calc(max(.6rem, env(safe-area-inset-bottom)) + 6.9rem); }
 .tree {
   position: relative;
-  width: min(94vw, 36rem, calc((100dvh - 15rem) * .833));
+  width: min(94vw, 36rem, calc((100dvh - var(--reserve, 15rem)) * .833));
   aspect-ratio: 300 / 360;
   container-type: inline-size;
 }
@@ -232,7 +242,7 @@ a.pill { color: inherit; text-decoration: none; }
 .status.is-ok { color: var(--gold); }
 .status.is-late { color: var(--late); }
 
-/* Floating ornaments (class "bubble"): positioned by the physics loop with transform. */
+/* Store ornaments (class "bubble"): each rests on a home spot around the tree, set by script with transform. */
 .bubbles { position: fixed; inset: 0; z-index: 5; pointer-events: none; }
 .guide { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
 .guide path { fill: none; stroke: #ffffffaa; stroke-width: 2; stroke-dasharray: 2 7; stroke-linecap: round; animation: march .5s linear infinite; }
@@ -565,7 +575,7 @@ dialog::backdrop { background: rgba(6, 8, 20, .55); backdrop-filter: blur(3px); 
 .role-name input { padding: .55rem .8rem; border: 1px solid var(--glass-line); border-radius: .7rem; background: rgba(12, 14, 30, .5); color: var(--ink); font: inherit; font-size: 1rem; }
 
 @media (max-width: 480px) {
-  .tree { width: min(72vw, calc((100dvh - 15rem) * .833)); }
+  .tree { width: min(72vw, calc((100dvh - var(--reserve, 15rem)) * .833)); }
   .chips { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .3rem; }
   .chip { justify-content: center; padding: .35rem .2rem; font-size: .72rem; }
   .chip svg { display: none; }
