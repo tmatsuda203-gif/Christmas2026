@@ -69,7 +69,12 @@ body::after {
   z-index: 1;
   width: min(100%, 19rem);
   text-align: center;
-  animation: login-rise .9s cubic-bezier(.2, .7, .2, 1) both;
+}
+/* Fade the pieces, never the card or form: a fading ancestor would cut the
+   input's backdrop blur off from the snow, letting it show through. */
+.login-card > :not(form),
+.login-card form > * {
+  animation: login-rise .9s cubic-bezier(.2, .7, .2, 1) backwards;
 }
 @keyframes login-rise { from { opacity: 0; transform: translateY(.75rem); } }
 
@@ -156,6 +161,6 @@ button:focus-visible { outline: 3px solid var(--champagne); outline-offset: 3px;
 
 @media (prefers-reduced-motion: reduce) {
   .login-snow, .login-meteors { display: none; }
-  body::before, body::after, .login-card, .login-bulb ellipse { animation: none; }
+  body::before, body::after, .login-card > :not(form), .login-card form > *, .login-bulb ellipse { animation: none; }
   input, button { transition: none; }
 }
