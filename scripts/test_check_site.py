@@ -264,38 +264,67 @@ class SiteValidationTests(unittest.TestCase):
                      'valid data-site-updated date')
 
     def test_text_phase_requires_explicit_marker(self):
-        self.rejects('index.html', lambda s: s.replace(' data-content-phase="text"', '', 1),
-                     'Gallery requires track, thumbnails and layout control')
+        with self.text_phase_fixture():
+            self.rejects('index.html', lambda s: s.replace(' data-content-phase="text"', '', 1),
+                         'Gallery requires track, thumbnails and layout control')
 
     def test_unknown_content_phase(self):
-        self.rejects('index.html', lambda s: s.replace('data-content-phase="text"', 'data-content-phase="unknown"', 1),
+        self.rejects('index.html', lambda s: s.replace('data-content="content/tatsumi-odaiba.html"',
+                     'data-content="content/tatsumi-odaiba.html" data-content-phase="unknown"', 1),
                      'Unknown data-content-phase')
 
     def test_text_phase_still_checks_scene_order(self):
-        self.rejects('content/tatsumi-odaiba.html', lambda s: s.replace('scene scene-day', 'scene scene-night', 1),
-                     'requires day, sunset and night scenes')
+        with self.text_phase_fixture():
+            self.rejects('content/tatsumi-odaiba.html', lambda s: s.replace('scene scene-day', 'scene scene-night', 1),
+                         'requires day, sunset and night scenes')
 
     def test_text_phase_still_checks_cafe_body(self):
-        self.rejects('content/tatsumi-odaiba.html', lambda s: s.replace('class="cafe-card-body"', 'class="body-typo"', 1),
-                     'Cafe requires header, gallery and body')
+        with self.text_phase_fixture():
+            self.rejects('content/tatsumi-odaiba.html', lambda s: s.replace('class="cafe-card-body"', 'class="body-typo"', 1),
+                         'Cafe requires header, gallery and body')
 
     def test_text_phase_still_checks_drink_meter(self):
-        self.rejects('content/tatsumi-odaiba.html', lambda s: re.sub(r'\s*<div class="drink-meter"[^\n]*</div>', '', s, count=1),
-                     'Restaurant requires exactly one drink meter')
+        with self.text_phase_fixture():
+            self.rejects('content/tatsumi-odaiba.html', lambda s: re.sub(r'\s*<div class="drink-meter"[^\n]*</div>', '', s, count=1),
+                         'Restaurant requires exactly one drink meter')
 
     def test_text_phase_still_checks_event(self):
-        self.rejects('content/tatsumi-odaiba.html', lambda s: s.replace('class="light-gallery-header"', 'class="header-typo"', 1),
-                     'Text light event requires header, note and actions')
+        with self.text_phase_fixture():
+            self.rejects('content/tatsumi-odaiba.html', lambda s: s.replace('class="light-gallery-header"', 'class="header-typo"', 1),
+                         'Text light event requires header, note and actions')
 
     def test_text_phase_rejects_partial_gallery(self):
-        self.rejects('content/tatsumi-odaiba.html', lambda s: s.replace(
-            '<header class="light-gallery-header">', '<details class="gallery-layout"></details><header class="light-gallery-header">', 1),
-            'Gallery requires track, thumbnails and layout control')
+        with self.text_phase_fixture():
+            self.rejects('content/tatsumi-odaiba.html', lambda s: s.replace(
+                '<header class="light-gallery-header">', '<details class="gallery-layout"></details><header class="light-gallery-header">', 1),
+                'Gallery requires track, thumbnails and layout control')
 
     def test_text_phase_photo_requires_store_collection(self):
-        self.rejects('content/store-photos.json', lambda s: json.dumps(
-            {key: value for key, value in json.loads(s).items() if key != 'tatsumi-odaiba-cafe-1'}),
-            'Store photo manifest must cover every store card ID exactly once')
+        with self.text_phase_fixture():
+            self.rejects('content/store-photos.json', lambda s: json.dumps(
+                {key: value for key, value in json.loads(s).items() if key != 'tatsumi-odaiba-cafe-1'}),
+                'Store photo manifest must cover every store card ID exactly once')
+
+    @contextlib.contextmanager
+    def text_phase_fixture(self):
+        index = self.public / 'index.html'
+        area = self.public / 'content/tatsumi-odaiba.html'
+        original_index, original_area = index.read_bytes(), area.read_bytes()
+        try:
+            index.write_text(original_index.decode('utf-8').replace(
+                'data-content="content/tatsumi-odaiba.html"',
+                'data-content="content/tatsumi-odaiba.html" data-content-phase="text"', 1), encoding='utf-8')
+            # Exercise a text-first event independently of the published photo collection.
+            text_event, removed = re.subn(r'        <details class="gallery-layout">.*?</p>\r?\n', '',
+                                         original_area.decode('utf-8'), count=1, flags=re.S)
+            self.assertEqual(removed, 1, 'Text fixture must remove the complete photo gallery')
+            area.write_text(text_event, encoding='utf-8')
+            status, output = self.run_check()
+            self.assertEqual(status, 0, output)
+            yield
+        finally:
+            index.write_bytes(original_index)
+            area.write_bytes(original_area)
 
     def test_unrated_score_must_be_explicit(self):
         self.rejects('content/tatsumi-odaiba.html', lambda s: s.replace('data-score="unrated"', 'data-score=""', 1),

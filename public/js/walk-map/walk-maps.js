@@ -6,12 +6,13 @@ export const WALK_MAPS = {
   'tatsumi-odaiba': {
     title: "台場 散歩マップ",
     subtitle: "辰巳駅からタクシー／台場は徒歩",
-    description: "北が上。辰巳駅から東京テレポート駅へはタクシー。この図は台場到着後の徒歩範囲。実線はホテルからアクアシティ側を通りデックスへ、点線は東京テレポート駅から各カフェへの分岐。カフェと夕食はそれぞれ2店から1店を選ぶ。",
+    description: "北が上。辰巳駅から東京テレポート駅へはタクシー。この図は台場到着後の徒歩範囲。実線はホテルからアクアシティ側を通りデックスへ、点線は東京テレポート駅から各カフェへの分岐。カフェ4店、夕食6店からそれぞれ1店を選ぶ。CARESSはお台場海浜公園駅側。",
     size: [360, 640],
     bounds: [[35.6236, 139.7695], [35.6316, 139.7808]],
     places: {
       "odaiba-nikko": { at: [35.6252, 139.7717] },
       "odaiba-bills": { at: [35.6291, 139.77585] },
+      "odaiba-aquacity": { at: [35.62796, 139.77384] },
       "odaiba-arrival": { at: [35.62755, 139.77875] },
       "odaiba-yakei": { at: [35.62905, 139.77515] },
     },
@@ -49,8 +50,8 @@ export const WALK_MAPS = {
     walkTime: {"text": "ホテル〜デックスは徒歩", at: [35.63065, 139.7732]},
     cards: [
       {"number": 1, "title": "東京テレポート", "x": 12, "y": 76, "width": 182, "rows": [{"icon": "cafe", "text": "降車後は各カフェへ"}]},
-      {"number": 2, "title": "カフェは2択", "x": 204, "y": 76, "width": 144, "rows": [{"icon": "cafe", "text": "パフェL.O.17時"}]},
-      {"number": 3, "title": "デックスと台場の夜", "x": 12, "y": 516, "width": 336, "rows": [{"icon": "lights", "text": "YAKEI・夜景"}, {"icon": "dinner", "text": "ホテルかbillsで夕食"}]},
+      {"number": 2, "title": "カフェは4択", "x": 204, "y": 76, "width": 144, "rows": [{"icon": "cafe", "text": "パフェL.O.17時"}]},
+      {"number": 3, "title": "デックスと台場の夜", "x": 12, "y": 516, "width": 336, "rows": [{"icon": "lights", "text": "YAKEI・夜景"}, {"icon": "dinner", "text": "夕食は6店から選ぶ"}]},
     ],
     legend: {"x": 20, "y": 620},
   },
