@@ -1240,7 +1240,7 @@ function storeFromShared(text) {
   if (data?.['@type'] !== 'Restaurant') return null;
   const link = readLink(String(data['@id'] ?? data.url ?? ''));
   const clean = value => typeof value === 'string'
-    ? (new DOMParser().parseFromString(value, 'text/html').documentElement.textContent ?? '').replace(/s+/g, ' ').trim() : '';
+    ? (new DOMParser().parseFromString(value, 'text/html').documentElement.textContent ?? '').replace(/\s+/g, ' ').trim() : '';
   const name = clean(data.name);
   if (!link || !name) return null;
   const number = value => (value === null || value === undefined || value === '' || !Number.isFinite(Number(value)) ? null : Number(value));
@@ -1257,7 +1257,7 @@ function storeFromShared(text) {
 }
 
 function receiveShared() {
-  const match = location.hash.match(/^#store=([sS]+)$/);
+  const match = location.hash.match(/^#store=([\s\S]+)$/);
   if (!match) return;
   history.replaceState(null, '', location.pathname + location.search);
   let text = '';
