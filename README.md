@@ -31,6 +31,8 @@
 | 確認事項を保存するAPIの入口 | `functions/api/checklist.js`・`worker.js` |
 | 確認事項のルール・ユースケース・保存 | `server/checklist/checklist-domain.js`・`server/checklist/checklist-service.js`・`server/checklist/checklist-kv.js`・`server/checklist/checklist-object.js` |
 | 一日の流れを保存するAPIの入口・ルール・保存 | `functions/api/schedule.js`・`worker.js`・`server/schedule/` |
+| 試作ページ（ツリーで一日をつくる・ふたりの軸） | `public/lab/day-builder.html`・`public/lab/day-builder.css`・`public/lab/day-builder.js` |
+| 試作ページの食べログ読み取り・2人の確定内容のAPI | `functions/api/tabelog.js`・`functions/api/day-plans.js`・`worker.js`・`server/tabelog/`・`server/day-plans/`（手元のプレビューは `scripts/tabelog_preview.py`・`scripts/day_plans_preview.py` が同じルールで応答） |
 | Durable Object専用Workerの設定 | `checklist-worker.js`・`wrangler.checklist.jsonc`（有効化は別途必要） |
 | 六本木の予定・リンク評価・お店・写真の出典 | `public/content/roppongi.html` |
 | 二子玉川の予定・リンク評価・お店・写真の出典 | `public/content/futakotamagawa.html` |
@@ -262,7 +264,7 @@ macOS/Linuxでは `py -3` を `python3` に読み替える。本文をHTTPで読
 - `/api/tabelog`（`scripts/tabelog_preview.py`）：貼り付けた食べログの店舗URLについて、その店のトップページだけを取得し、店名・代表写真・ジャンル・点数・位置・店舗PRコメントを返す。口コミと金額は返さない。
 - `/api/day-plans`（`scripts/day_plans_preview.py`）：トナカイ・ゆきだるまの2人分の確定内容（エリアとカフェ・ディナーの店の写し）を、サーバーの起動中だけメモリーに保存する。
 
-本番（Cloudflare）にはどちらもまだないため、本番では食べログからの追加と相手の選択の表示が使えない（確定内容はその端末にだけ保存される）。
+本番（Cloudflare）では同じ2つを `functions/api/tabelog.js`・`functions/api/day-plans.js`（中身は `server/tabelog/`・`server/day-plans/`）が受け、確認事項と同じKVバインディング `CHECKS` を使う（キー `day-plans` に2人分、`tabelog:<店舗URL>` に読み取り結果を7日間）。Cloudflareの設定追加は不要。ルールを変えるときは、プレビュー用のPythonとサーバー用のJavaScriptを同時に直す。トップページ右下の操作パネルから試作ページへ、試作ページの「リスト」からトップページへ移動できる。
 
 ## 変更後の確認
 

@@ -18,6 +18,11 @@ const { createKVScheduleRepository } = load(path.join(root, 'server/schedule/sch
 const { createScheduleController } = load(path.join(root, 'public/js/schedule/schedule-controller.js'));
 const { createScheduleCache, createScheduleGateway } = load(path.join(root, 'public/js/schedule/schedule-adapters.js'));
 const { buildWalkMap } = load(path.join(root, 'public/js/walk-map/walk-map-layout.js'));
+const { normalizeTabelogUrl, parseTabelogStore } = load(path.join(root, 'server/tabelog/tabelog-store.js'));
+const { handleTabelogRequest, fetchTabelogPage, createKVTabelogCache } = load(path.join(root, 'server/tabelog/tabelog-http.js'));
+const { applyDayPlan } = load(path.join(root, 'server/day-plans/day-plans-domain.js'));
+const { handleDayPlansRequest } = load(path.join(root, 'server/day-plans/day-plans-http.js'));
+const { createKVDayPlansRepository } = load(path.join(root, 'server/day-plans/day-plans-kv.js'));
 const { WALK_MAPS } = load(path.join(root, 'public/js/walk-map/walk-maps.js'));
 const clone = value => value === undefined ? undefined : JSON.parse(JSON.stringify(value));
 const item = (id, area = 'all') => ({ id, area, text: id, character: 'snowman', checked: false });
@@ -377,6 +382,50 @@ async function checkScheduleGateway() {
   await assert.rejects(broken.read(), /Invalid schedule response/);
 }
 
+// The day builder (public/lab/day-builder.html): Tabelog link bubbles and the two people's plans.
+async function checkDayBuilderApis() {
+  const base = 'https://tabelog.com/tokyo/A1317/A131708/13184730/';
+  const page = '<meta property="og:image" content="https://tblg.k-img.com/a.jpg?t=1&amp;v=2">'
+    + '<script type="application/ld+json">{"@type":"Restaurant","name":"テスト &amp; バー","servesCuisine":"カフェ",'
+    + '"aggregateRating":{"ratingValue":"3.52"},"geo":{"latitude":35.61,"longitude":139.63},'
+    + '"address":{"addressLocality":"世田谷区","streetAddress":"玉川1-1-1"},"priceRange":"￥3,000","review":[{"reviewBody":"口コミ"}]}</script>'
+    + '<p class="pr-comment-title">窓辺で&nbsp;パフェ</p><span class="pr-comment__first">果物を<b>たっぷり</b>。<br></span>';
+  assert.equal(normalizeTabelogUrl('https://s.tabelog.com/tokyo/A1317/A131708/13184730/dtlmenu/'), base);
+  assert.equal(normalizeTabelogUrl('https://tabelog.com.evil.example/tokyo/A1317/A131708/13184730/'), null);
+  assert.deepEqual(clone(parseTabelogStore(page, base)), {
+    url: base, name: 'テスト & バー', cuisine: 'カフェ', rating: 3.52, lat: 35.61, lng: 139.63,
+    address: '世田谷区 玉川1-1-1', photo: 'https://tblg.k-img.com/a.jpg?t=1&v=2', comment: '窓辺で パフェ 果物を たっぷり 。'
+  }, 'Store data only: no reviews, no prices');
+  const values = new Map();
+  const kv = { get: async key => values.has(key) ? JSON.parse(values.get(key)) : null, put: async (key, value) => { values.set(key, value); } };
+  let fetches = 0;
+  const deps = { fetchPage: async () => { fetches++; return page; }, cache: createKVTabelogCache(kv) };
+  const ask = url => handleTabelogRequest({ method: 'GET', url: `https://site.example/api/tabelog?url=${encodeURIComponent(url)}` }, deps);
+  assert.equal((await ask('https://example.com/')).status, 400);
+  assert.equal((await ask(base)).status, 200);
+  assert.equal((await (await ask(base)).json()).store.name, 'テスト & バー');
+  assert.equal(fetches, 1, 'A store page is read once and then served from KV');
+  assert.equal((await handleTabelogRequest({ method: 'POST', url: 'https://site.example/api/tabelog' }, deps)).status, 405);
+  await assert.rejects(fetchTabelogPage(base, async () => ({ ok: true, url: 'https://evil.example/', headers: new Map(), text: async () => page })), /redirect/);
+
+  const planValues = new Map();
+  const planKV = { get: async key => planValues.has(key) ? JSON.parse(planValues.get(key)) : null, put: async (key, value) => { planValues.set(key, value); } };
+  const repository = createKVDayPlansRepository(planKV);
+  const post = body => handleDayPlansRequest({ method: 'POST', text: async () => JSON.stringify(body) }, repository);
+  const store = { id: 'roppongi-cafe-1', name: 'HARBS', area: 'roppongi', photo: 'media/x.webp' };
+  assert.deepEqual(clone((await (await handleDayPlansRequest({ method: 'GET' }, repository)).json()).plans), { reindeer: null, snowman: null });
+  const saved = await (await post({ role: 'snowman', name: 'ゆき', plan: { area: 'roppongi', cafe: store, dinner: { ...store, id: 'tabelog-1', url: 'https://tabelog.com/x/' } } })).json();
+  assert.equal(saved.plans.snowman.plan.dinner.url, 'https://tabelog.com/x/');
+  assert.equal((await post({ role: 'santa', name: 'x' })).status, 400);
+  assert.equal((await post({ role: 'reindeer', plan: { area: 'roppongi', cafe: store, dinner: { ...store, url: 'https://evil.example/' } } })).status, 400);
+  assert.equal((await handleDayPlansRequest({ method: 'POST', text: async () => 'x'.repeat(17000) }, repository)).status, 413);
+  assert.equal((await handleDayPlansRequest({ method: 'PUT' }, repository)).status, 405);
+  assert.equal(JSON.parse(planValues.get('day-plans')).plans.snowman.name, 'ゆき');
+  const before = { reindeer: null, snowman: null };
+  applyDayPlan(before, { role: 'reindeer', name: 'a' });
+  assert.equal(before.reindeer, null, 'Plans are replaced, never mutated');
+}
+
 async function main() {
   for (const directory of ['public', 'server']) {
     for (const filename of moduleFiles(path.join(root, directory))) {
@@ -393,6 +442,7 @@ async function main() {
   await checkGatewayPacing(); await checkHttpAndKV(); await checkAtomicStore();
   checkScheduleRules();
   await checkScheduleHttpAndKV(); await checkScheduleController(); await checkScheduleGateway();
-  console.log('PASS: domain boundaries, offline reload/replay, serialized checks/edits, stale reads, KV pacing, HTTP validation, atomic-store concurrency/import, and shared schedule rules/seeding/edits/KV');
+  await checkDayBuilderApis();
+  console.log('PASS: domain boundaries, offline reload/replay, serialized checks/edits, stale reads, KV pacing, HTTP validation, atomic-store concurrency/import, shared schedule rules/seeding/edits/KV, and day-builder Tabelog/plan APIs');
 }
 module.exports = main();

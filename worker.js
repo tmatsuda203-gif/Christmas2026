@@ -3,6 +3,9 @@ import { handleChecklistRequest } from './server/checklist/checklist-http.js';
 import { createKVScheduleRepository } from './server/schedule/schedule-kv.js';
 import { handleScheduleRequest } from './server/schedule/schedule-http.js';
 import { handleSiteAccess } from './server/auth/access.js';
+import { createKVTabelogCache, fetchTabelogPage, handleTabelogRequest } from './server/tabelog/tabelog-http.js';
+import { createKVDayPlansRepository } from './server/day-plans/day-plans-kv.js';
+import { handleDayPlansRequest } from './server/day-plans/day-plans-http.js';
 
 export default {
   async fetch(request, env) {
@@ -10,6 +13,8 @@ export default {
       const { pathname } = new URL(request.url);
       if (pathname === '/api/checklist') return handleChecklist(request, env);
       if (pathname === '/api/schedule') return handleSchedule(request, env);
+      if (pathname === '/api/tabelog') return handleTabelog(request, env);
+      if (pathname === '/api/day-plans') return handleDayPlans(request, env);
       return env.ASSETS.fetch(request);
     });
   }
@@ -33,4 +38,18 @@ export async function handleSchedule(request, env) {
   return handleScheduleRequest(request, repository, {
     newId: area => `${area}-plan-${crypto.randomUUID().slice(0, 8)}`
   });
+}
+
+// The day builder (public/lab/day-builder.html) reads one Tabelog store page per pasted link.
+// Replies are cached in the existing KV binding when it is present.
+export async function handleTabelog(request, env) {
+  return handleTabelogRequest(request, {
+    fetchPage: url => fetchTabelogPage(url),
+    cache: env.CHECKS ? createKVTabelogCache(env.CHECKS) : null
+  });
+}
+
+// The two people's confirmed day plans share the existing KV binding as well.
+export async function handleDayPlans(request, env) {
+  return handleDayPlansRequest(request, env.CHECKS ? createKVDayPlansRepository(env.CHECKS) : null);
 }

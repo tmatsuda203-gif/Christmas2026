@@ -83,6 +83,7 @@ h1 { margin: .1rem 0 0; font-family: var(--serif); font-size: 1.35rem; font-weig
   white-space: nowrap;
   cursor: pointer;
 }
+a.pill { color: inherit; text-decoration: none; }
 .pill[data-open-axes] { border-color: #f4d39488; color: var(--gold); }
 .pill[hidden] { display: none; }
 .chips { display: flex; gap: .4rem; }
