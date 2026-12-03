@@ -1,4 +1,4 @@
-// Prototype: hang an area on the tree's star and cafe / dinner bubbles on its ornaments,
+// Prototype: hang an area on the tree's star and cafe / dinner ornaments on its hooks,
 // then confirm to see both people's choices on two horizontal time axes.
 // Reads the published area fragments; it never writes to them or to the shared schedule.
 import { WALK_MAPS } from '../js/walk-map/walk-maps.js';
@@ -462,9 +462,11 @@ function createBubble({ kind, item = null, area, size, photo, label, ariaLabel, 
   element.type = 'button';
   element.style.setProperty('--size', `${size}px`);
   element.style.setProperty('--area', areaData.color);
-  element.style.setProperty('--delay', `${-Math.random() * 6}s`);
+  element.style.setProperty('--delay', `${-Math.random() * 9}s`);
+  element.style.setProperty('--sway', `${6 + Math.random() * 4}s`);
   element.setAttribute('aria-label', ariaLabel);
   const orb = node('span', 'bubble-orb');
+  orb.append(node('span', 'bubble-hook'));
   if (photo) orb.append(image(photo));
   element.append(orb);
   if (badge) element.append(node('span', 'bubble-count', badge));
@@ -928,7 +930,7 @@ async function createFromLink(raw) {
   const id = `tabelog-${match[1]}`;
   if (state.items.has(id)) {
     const item = state.items.get(id);
-    linkStatus(`${item.name}はもうシャボン玉になっているよ`);
+    linkStatus(`${item.name}はもうオーナメントになっているよ`);
     if (state.step !== item.scene) setStep(item.scene);
     return;
   }
@@ -965,7 +967,7 @@ async function createFromLink(raw) {
     $('[data-link-input]').value = '';
     const area = state.areaById.get(item.area);
     linkStatus(`${item.name}が生まれたよ（${area.name}・${sceneOf(item.scene).label}）`);
-    announce(`${item.name}のシャボン玉を${area.name}の${sceneOf(item.scene).label}候補に追加しました`);
+    announce(`${item.name}のオーナメントを${area.name}の${sceneOf(item.scene).label}候補に追加しました`);
   } catch (error) {
     const rect = forming.getBoundingClientRect();
     forming.remove();
@@ -986,7 +988,7 @@ function removeCustom(item) {
     removeBubble(bubble);
   });
   renderTree();
-  announce(`${item.name}のシャボン玉を消しました`);
+  announce(`${item.name}のオーナメントを消しました`);
 }
 
 function moveCustom(item) {
@@ -1046,7 +1048,7 @@ function openSheet(item) {
   buttons.push(link);
   if (item.custom) {
     buttons.push(sheetButton(item.scene === 'cafe' ? 'ディナー候補に移す' : 'カフェ候補に移す', close(() => moveCustom(item))));
-    buttons.push(sheetButton('このシャボン玉を消す', close(() => removeCustom(item))));
+    buttons.push(sheetButton('このオーナメントを消す', close(() => removeCustom(item))));
   }
   $('[data-sheet-actions]', dialog).replaceChildren(...buttons);
   dialog.showModal();
