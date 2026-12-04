@@ -1,10 +1,12 @@
 // The two people's confirmed day plans and their shared stores for the day builder
 // (public/lab/day-builder.html).
 // The same rules serve the local preview in scripts/day_plans_preview.py; keep both in step.
-// Each person is one of two characters with a display name and a plan: the chosen area and
+// Each person holds one of two slots with the character they chose and a plan: the chosen area and
 // snapshots of the cafe and dinner stores, so the other person can see a store that was added
-// from a Tabelog link on another device.
+// from a Tabelog link on another device. The slot names come from the first two characters; an
+// entry saved before characters could be chosen has no avatar and shows its slot's character.
 export const DAY_PLAN_ROLES = ['reindeer', 'snowman'];
+export const DAY_PLAN_AVATARS = ['reindeer', 'snowman', 'elf', 'gingerbread', 'polarbear', 'tree'];
 export const DAY_PLAN_MAX_BODY = 16000;
 const SCENES = ['cafe', 'dinner'];
 const ID = /^[A-Za-z0-9_-]{1,80}$/;
@@ -36,10 +38,10 @@ function snapshot(raw, scene) {
   return result;
 }
 
-// A normalized { name, plan } for one person, or null when the body is not acceptable.
+// A normalized { avatar, plan } for one person, or null when the body is not acceptable.
 export function cleanDayPlanEntry(raw) {
-  if (!raw || typeof raw !== 'object') return null;
-  const entry = { name: text(raw.name, 12) ?? '', plan: null };
+  if (!raw || typeof raw !== 'object' || !DAY_PLAN_AVATARS.includes(raw.avatar)) return null;
+  const entry = { avatar: raw.avatar, plan: null };
   const plan = raw.plan;
   if (plan === null || plan === undefined) return entry;
   if (typeof plan !== 'object' || typeof plan.area !== 'string' || !ID.test(plan.area)) return null;
@@ -53,12 +55,22 @@ export function cleanDayPlanEntry(raw) {
   return entry;
 }
 
-// Replace one person's entry. The body is { role, name, plan }.
+export const dayPlanAvatar = (plans, role) => plans?.[role] ? plans[role].avatar ?? role : null;
+
+// Replace one person's entry. The body is { role, avatar, plan }. A slot keeps the character it
+// was taken with, and the other person's character cannot be taken: two new devices choosing at
+// the same moment cannot overwrite each other.
 export function applyDayPlan(current, body) {
   const plans = { ...emptyDayPlans(), ...current };
   const role = body?.role;
   const entry = cleanDayPlanEntry(body);
-  if (!DAY_PLAN_ROLES.includes(role) || !entry) return { status: 400, error: '送信内容が正しくありません', plans, changed: false };
+  const fail = (status, error) => ({ status, error, plans, changed: false });
+  if (!DAY_PLAN_ROLES.includes(role) || !entry) return fail(400, '送信内容が正しくありません');
+  const other = DAY_PLAN_ROLES.find(key => key !== role);
+  const held = dayPlanAvatar(plans, role);
+  if (dayPlanAvatar(plans, other) === entry.avatar || (held && held !== entry.avatar)) {
+    return fail(409, '相手が先にキャラクターを選びました。選び直してね');
+  }
   return { status: 200, plans: { ...plans, [role]: entry }, changed: true };
 }
 

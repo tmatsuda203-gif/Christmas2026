@@ -129,17 +129,25 @@
       <div class="sheet-actions" data-sheet-actions></div>
     </div>
   </dialog>
-  <dialog class="role" id="role" aria-labelledby="role-title">
+  <dialog class="role" id="who" aria-labelledby="who-title">
     <form method="dialog" class="role-body">
-      <h2 id="role-title">あなたはどっち？</h2>
-      <p class="role-note">相手とちがうほうを選んでね。この端末では次から聞きません</p>
-      <div class="role-choices" data-role-choices></div>
-      <label class="role-name">名前（なくてもOK）
-        <input type="text" maxlength="12" autocomplete="off" data-role-name>
-      </label>
-      <button class="secondary" value="cancel">やめる</button>
+      <h2 id="who-title">どっちがあなた？</h2>
+      <p class="role-note">この端末では次から聞きません</p>
+      <div class="who-choices" data-who-choices></div>
     </form>
   </dialog>
+  <dialog class="role" id="role" aria-labelledby="role-title">
+    <form method="dialog" class="role-body">
+      <h2 id="role-title">好きなキャラクターを選んでね</h2>
+      <p class="role-note" data-role-note></p>
+      <div class="role-choices" data-role-choices></div>
+    </form>
+  </dialog>
+  <div class="greeting" role="status" data-greeting hidden>
+    <span class="greeting-face" data-greeting-face></span>
+    <span data-greeting-text></span>
+    <button class="greeting-switch" type="button" data-greeting-switch>ちがう？</button>
+  </div>
   <p class="sr-only" aria-live="polite" data-live></p>
 </body>
 </html>

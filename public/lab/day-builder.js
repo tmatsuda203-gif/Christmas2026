@@ -12,7 +12,9 @@ const MAX_ORNAMENTS = 10;
 // The field for making an ornament from a Tabelog link. Off for now: the stores listed on the area
 // pages (day-stores.json) are the candidates. Set to true to bring the field back.
 const LINK_FIELD = false;
-const ROLE_KEY = 'christmas2026-day-builder-role';
+// Which of the two people this device is. (The key changed when the question became the person's
+// name: a device that only chose a character is asked again.)
+const ROLE_KEY = 'christmas2026-day-builder-person';
 const LOCAL_PLANS_KEY = 'christmas2026-day-builder-plans';
 // Ornaments, top to bottom = time order.
 const SCENES = [
@@ -29,11 +31,24 @@ const STEPS = [
   { key: 'dinner', label: 'ディナー', hint: '最後に<strong>ディナー</strong>をかけてね' }
 ];
 const AUTO_SCENES = ['skate', 'lights'];
-const ROLES = {
-  reindeer: { label: 'トナカイ', image: 'media/characters/reindeer.svg', color: '#f29bb5' },
-  snowman: { label: 'ゆきだるま', image: 'media/characters/snowman.svg', color: '#8fc2f4' }
+// The two people. The keys are kept from when each was one fixed character (saved plans use them);
+// each person now chooses any character once, and not the other person's.
+const PEOPLE = {
+  // call: how the greeting calls them.
+  reindeer: { name: 'たくや', call: 'たくやくん' },
+  snowman: { name: 'あかり', call: 'あかりちゃん' }
 };
-const ROLE_KEYS = Object.keys(ROLES);
+const ROLE_KEYS = Object.keys(PEOPLE);
+const AVATARS = {
+  reindeer: { label: 'トナカイ', color: '#f29bb5' },
+  snowman: { label: 'ゆきだるま', color: '#8fc2f4' },
+  elf: { label: 'エルフ', color: '#9fd88f' },
+  gingerbread: { label: 'ジンジャーマン', color: '#f4c46b' },
+  polarbear: { label: 'シロクマ', color: '#c3a6f2' },
+  tree: { label: 'ツリー', color: '#8fd8c4' }
+};
+const AVATAR_KEYS = Object.keys(AVATARS);
+const NO_AVATAR_COLOR = '#9a9cc0';
 const ICONS = {
   area: '<path d="M12 21s-6.5-5.6-6.5-10.5a6.5 6.5 0 0 1 13 0C18.5 15.4 12 21 12 21Z"/><circle cx="12" cy="10.5" r="2.3"/>',
   skate: '<path d="M6 3.5h4.5v6l6.2 2.2a2.6 2.6 0 0 1 1.8 2.5V16H6Z"/><path d="M3.5 19.5h14.8a2.6 2.6 0 0 0 2.2-1.2"/><path d="M8.5 16v3.5M15.5 16v3.5"/>',
@@ -84,6 +99,14 @@ const photoOf = img => img ? new URL(img.getAttribute('src'), BASE).href : '';
 const sceneOf = key => SCENES.find(scene => scene.key === key);
 const stepOf = key => STEPS.find(step => step.key === key);
 const otherRole = role => ROLE_KEYS.find(key => key !== role);
+// A person's character, kept with them on the server: null until they choose one (a plan saved
+// before characters could be chosen has none and shows its key's character).
+function avatarOf(role) {
+  const entry = state.plans[role];
+  if (!entry) return null;
+  return AVATAR_KEYS.includes(entry.avatar) ? entry.avatar : role;
+}
+const avatarImage = avatar => image(new URL(`media/characters/${avatar}.svg`, BASE).href);
 
 function image(src, className = '') {
   const img = node('img', className);
@@ -1503,12 +1526,19 @@ async function fetchPlans() {
   }
 }
 
+// Resolves false when the server refuses the character: the other person took it, or this slot,
+// first. The plans it sends back are kept, so the next choice shows them.
 async function savePlan(entry, role = state.role) {
   try {
     const response = await fetch(new URL('api/day-plans', BASE), {
       method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ role, ...entry })
     });
     const data = await response.json();
+    if (response.status === 409 && data?.plans) {
+      state.plans = { reindeer: data.plans.reindeer ?? null, snowman: data.plans.snowman ?? null };
+      state.online = true;
+      return false;
+    }
     if (!data?.ok) throw new Error(data?.error ?? 'save failed');
     state.plans = data.plans;
     state.online = true;
@@ -1520,56 +1550,122 @@ async function savePlan(entry, role = state.role) {
     saveJSON(LOCAL_PLANS_KEY, local);
     state.plans = { ...state.plans, [role]: entry };
   }
+  return true;
 }
 
-// Clear this person's own confirmed day (the name stays); the other person's axis is theirs.
+// Clear this person's own confirmed day (the character stays); the other person's axis is theirs.
 async function clearMyPlan() {
   if (!state.role || !state.plans[state.role]?.plan) return;
   if (!confirm('あなたの軸をクリアします。よろしいですか？')) return;
-  await savePlan({ name: state.plans[state.role].name ?? '', plan: null });
+  await savePlan({ avatar: avatarOf(state.role), plan: null });
   renderAxes();
   renderTree();
   announce('あなたの軸をクリアしました');
 }
 
-function chooseRole() {
-  const dialog = $('#role');
-  const choices = $('[data-role-choices]', dialog);
-  choices.replaceChildren(...ROLE_KEYS.map(role => {
-    const button = node('button', 'role-choice');
-    button.value = role;
-    const face = node('span', 'role-face');
-    face.append(image(new URL(ROLES[role].image, BASE).href));
-    const taken = state.plans[role]?.name || (state.plans[role]?.plan ? '確定済み' : '');
-    button.append(face, node('strong', '', ROLES[role].label));
-    if (taken) button.append(node('small', '', `${taken}が使用中`));
-    return button;
-  }));
-  const name = $('[data-role-name]', dialog);
-  name.value = '';
+// A modal question that must be answered: Escape does not close it.
+function askInDialog(dialog, accept) {
   dialog.returnValue = '';
   dialog.showModal();
-  return new Promise(resolve => dialog.addEventListener('close', () => {
-    const role = ROLE_KEYS.includes(dialog.returnValue) ? dialog.returnValue : null;
-    resolve(role ? { role, name: name.value.trim().slice(0, 12) } : null);
-  }, { once: true }));
+  return new Promise(resolve => {
+    const refuse = event => event.preventDefault();
+    dialog.addEventListener('cancel', refuse);
+    dialog.addEventListener('close', function done() {
+      if (!accept(dialog.returnValue)) {
+        dialog.returnValue = '';
+        dialog.showModal();
+        return;
+      }
+      dialog.removeEventListener('close', done);
+      dialog.removeEventListener('cancel', refuse);
+      resolve(dialog.returnValue);
+    });
+  });
+}
+
+function askWho() {
+  const dialog = $('#who');
+  $('[data-who-choices]', dialog).replaceChildren(...ROLE_KEYS.map(role => {
+    const button = node('button', `who-choice is-${role}`, PEOPLE[role].name);
+    button.value = role;
+    return button;
+  }));
+  return askInDialog(dialog, value => ROLE_KEYS.includes(value));
+}
+
+// The other person's character cannot be chosen.
+function askAvatar() {
+  const dialog = $('#role');
+  const other = otherRole(state.role);
+  const taken = avatarOf(other);
+  $('[data-role-note]', dialog).textContent = `${PEOPLE[state.role].name}のキャラクター。選ぶのは最初の1回だけだよ`;
+  $('[data-role-choices]', dialog).replaceChildren(...AVATAR_KEYS.map(avatar => {
+    const button = node('button', 'role-choice');
+    button.value = avatar;
+    const face = node('span', 'role-face');
+    face.append(avatarImage(avatar));
+    button.append(face, node('strong', '', AVATARS[avatar].label));
+    if (avatar === taken) {
+      button.disabled = true;
+      button.classList.add('is-taken');
+      button.append(node('small', '', `${PEOPLE[other].name}が選択中`));
+    }
+    return button;
+  }));
+  return askInDialog(dialog, value => AVATAR_KEYS.includes(value) && value !== taken);
+}
+
+// Who is on this device, asked once per browser: the server cannot tell the two apart (they share
+// one password). Each person's character is kept with them on the server, so it is asked only the
+// first time, on whichever device that is.
+async function identify() {
+  if (!state.role) {
+    state.role = await askWho();
+    localStorage.setItem(ROLE_KEY, state.role);
+  }
+  while (!state.plans[state.role]) {
+    const avatar = await askAvatar();
+    if (await savePlan({ avatar, plan: null })) break;
+    alert(`${PEOPLE[otherRole(state.role)].name}が先にそのキャラクターを選びました。選び直してね`);
+  }
+  renderTree();
+  greet();
+}
+
+// A light hello on each visit: before this person has confirmed their day, and after.
+function greet() {
+  const greeting = $('[data-greeting]');
+  const face = $('[data-greeting-face]', greeting);
+  face.replaceChildren(avatarImage(avatarOf(state.role)));
+  $('[data-greeting-text]', greeting).textContent =
+    `${state.plans[state.role]?.plan ? 'おかえり' : 'こんにちは'}、${PEOPLE[state.role].call}`;
+  greeting.hidden = false;
+  greeting.classList.remove('is-showing');
+  void greeting.offsetWidth;
+  greeting.classList.add('is-showing');
+}
+
+// "ちがう？" in the greeting: this device is the other person (a wrong tap the first time).
+function switchPerson() {
+  const greeting = $('[data-greeting]');
+  greeting.classList.remove('is-showing');
+  greeting.hidden = true;
+  state.role = null;
+  localStorage.removeItem(ROLE_KEY);
+  identify();
 }
 
 async function confirmPlan() {
   const plan = planSnapshot();
   if (!plan) return;
-  let name = state.role ? state.plans[state.role]?.name ?? '' : '';
-  if (!state.role) {
-    await fetchPlans();
-    const choice = await chooseRole();
-    if (!choice) return;
-    state.role = choice.role;
-    name = choice.name;
-    localStorage.setItem(ROLE_KEY, state.role);
-  }
+  if (!state.role) await identify();
   const finish = $('[data-finish]');
   finish.disabled = true;
-  const saving = savePlan({ name, plan });
+  // Refused only when this person's character changed on the server meanwhile.
+  const saving = savePlan({ avatar: avatarOf(state.role), plan });
+  saving.then(saved => {
+    if (!saved) alert('保存できませんでした。ページを開き直してから、もう一度「確定」を押してね');
+  });
   const show = revealIn => {
     finish.disabled = false;
     renderTree();
@@ -1624,7 +1720,7 @@ function renderAxes() {
     const computed = stops ? computePlan(stops) : [];
     const meeting = area?.meeting?.time != null && computed[0]?.scene === 'skate'
       ? { scene: 'meeting', start: area.meeting.time, item: { name: area.meeting.name, area: area.id }, area, travel: 0 } : null;
-    return { role, entry, area, stops: meeting ? [meeting, ...computed] : computed };
+    return { role, entry, area, avatar: avatarOf(role), stops: meeting ? [meeting, ...computed] : computed };
   });
   const times = rows.flatMap(row => row.stops.map(stop => stop.start));
   const from = Math.floor(((times.length ? Math.min(...times) : 14 * 60) - 20) / 60) * 60;
@@ -1642,9 +1738,9 @@ function renderAxes() {
   rows.forEach(row => {
     const label = node('div', 'axis-label');
     const face = node('span', 'axis-avatar');
-    face.append(image(new URL(ROLES[row.role].image, BASE).href));
+    if (row.avatar) face.append(avatarImage(row.avatar));
     const meta = node('span', 'axis-meta');
-    const who = node('span', 'axis-who', row.entry?.name || ROLES[row.role].label);
+    const who = node('span', 'axis-who', PEOPLE[row.role].name);
     if (row.role === state.role) who.append(node('small', '', 'あなた'));
     meta.append(who);
     if (row.area) {
@@ -1673,7 +1769,7 @@ function renderAxes() {
   rows.forEach((row, index) => {
     const lane = node('div', 'axis-lane');
     lane.style.gridColumn = String(index + 2);
-    lane.style.setProperty('--row', ROLES[row.role].color);
+    lane.style.setProperty('--row', row.avatar ? AVATARS[row.avatar].color : NO_AVATAR_COLOR);
     if (!row.stops.length) {
       lane.append(node('p', 'axis-empty', state.online || row.role === state.role
         ? 'まだツリーを飾っていないよ' : 'まだ届いていないよ（相手の選択は通信が完了すると見られるよ）'));
@@ -1808,6 +1904,8 @@ async function start() {
   await fetchPlans();
   await shareLocalStores();
   await seedListedStores();
+  // Who is here comes before the tree: asked on a new device, then a hello.
+  await identify();
   state.step = STEPS.find(entry => !stepDone(entry.key))?.key ?? 'area';
   renderTree();
   measureObstacles();
@@ -1821,10 +1919,13 @@ async function start() {
   $('[data-axes-back]').addEventListener('click', closeAxes);
   $('[data-axes-refresh]').addEventListener('click', () => fetchPlans().then(renderAxes));
   $('[data-axes-clear]').addEventListener('click', clearMyPlan);
+  $('[data-greeting-switch]').addEventListener('click', switchPerson);
+  $('[data-greeting]').addEventListener('animationend', event => {
+    if (event.animationName === 'greet') event.currentTarget.hidden = true;
+  });
   document.addEventListener('keydown', event => {
     if (event.key === 'Escape' && !$('[data-axes]').hidden && !document.querySelector('dialog[open]')) closeAxes();
   });
-  $('[data-role-name]').addEventListener('keydown', event => { if (event.key === 'Enter') event.preventDefault(); });
   $('#sheet').addEventListener('click', event => { if (event.target === event.currentTarget) event.currentTarget.close(); });
   $('#sheet').addEventListener('close', event => resetSheetScroll(event.currentTarget));
 

@@ -51,11 +51,10 @@ class PreviewHandler(SimpleHTTPRequestHandler):
             reply = {'ok': status == 200, 'plans': day_plans_preview.read_plans(), 'stores': stores,
                      'seeded': day_plans_preview.read_seeded()}
             return self.send_json(status, {**reply, 'error': error} if error else reply)
-        plans = day_plans_preview.write_plan(body.get('role') if isinstance(body, dict) else None, body)
-        if plans is None:
-            return self.send_json(400, {'ok': False, 'error': '送信内容が正しくありません'})
-        return self.send_json(200, {'ok': True, 'plans': plans, 'stores': day_plans_preview.read_stores(),
-                                    'seeded': day_plans_preview.read_seeded()})
+        status, plans, error = day_plans_preview.write_plan(body.get('role') if isinstance(body, dict) else None, body)
+        reply = {'ok': status == 200, 'plans': plans, 'stores': day_plans_preview.read_stores(),
+                 'seeded': day_plans_preview.read_seeded()}
+        return self.send_json(status, {**reply, 'error': error} if error else reply)
 
     # Prototype only (public/lab/day-builder.html): one Tabelog store page per pasted link.
     def send_tabelog(self):

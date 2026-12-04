@@ -25,24 +25,34 @@ class DayPlansTests(unittest.TestCase):
         day_plans_preview.clear()
 
     def test_entry_keeps_snapshots_and_drops_unknown_fields(self):
-        entry = clean_entry({'name': 'トナカイ', 'plan': {'area': 'futakotamagawa', 'cafe': {**CAFE, 'extra': 1}, 'dinner': DINNER}})
+        entry = clean_entry({'avatar': 'elf', 'name': 'トナカイ', 'plan': {'area': 'futakotamagawa', 'cafe': {**CAFE, 'extra': 1}, 'dinner': DINNER}})
         self.assertEqual(entry['plan']['cafe'], {**CAFE, 'scene': 'cafe'})
         self.assertEqual(entry['plan']['dinner']['url'], DINNER['url'])
-        self.assertIsNone(clean_entry({'name': 'x', 'plan': None})['plan'], 'Unconfirming keeps the name')
+        self.assertNotIn('name', entry, 'Names are no longer kept')
+        self.assertEqual(clean_entry({'avatar': 'elf', 'plan': None}), {'avatar': 'elf', 'plan': None}, 'Unconfirming keeps the character')
 
     def test_entry_rejects_bad_values(self):
         bad = [
-            {'plan': {'area': 'x', 'cafe': CAFE}},
-            {'plan': {'area': '../x', 'cafe': CAFE, 'dinner': DINNER}},
-            {'plan': {'area': 'x', 'cafe': CAFE, 'dinner': {**DINNER, 'url': 'https://evil.example/'}}},
-            {'plan': {'area': 'x', 'cafe': {**CAFE, 'id': 'a b'}, 'dinner': DINNER}},
+            {'plan': None},
+            {'avatar': 'santa', 'plan': None},
+            {'avatar': 'elf', 'plan': {'area': 'x', 'cafe': CAFE}},
+            {'avatar': 'elf', 'plan': {'area': '../x', 'cafe': CAFE, 'dinner': DINNER}},
+            {'avatar': 'elf', 'plan': {'area': 'x', 'cafe': CAFE, 'dinner': {**DINNER, 'url': 'https://evil.example/'}}},
+            {'avatar': 'elf', 'plan': {'area': 'x', 'cafe': {**CAFE, 'id': 'a b'}, 'dinner': DINNER}},
         ]
         for body in bad:
             with self.subTest(body=body):
                 self.assertIsNone(clean_entry(body))
-        entry = clean_entry({'plan': {'area': 'x', 'cafe': {**CAFE, 'photo': 'javascript:alert(1)'}, 'dinner': DINNER}})
+        entry = clean_entry({'avatar': 'elf', 'plan': {'area': 'x', 'cafe': {**CAFE, 'photo': 'javascript:alert(1)'}, 'dinner': DINNER}})
         self.assertEqual(entry['plan']['cafe']['photo'], '')
-        self.assertIsNone(write_plan('santa', {'name': 'x'}))
+        self.assertEqual(write_plan('santa', {'avatar': 'elf'})[0], 400)
+
+    def test_characters_are_not_shared(self):
+        self.assertEqual(write_plan('snowman', {'avatar': 'elf', 'plan': None})[0], 200)
+        status, plans, _ = write_plan('reindeer', {'avatar': 'elf', 'plan': None})
+        self.assertEqual((status, plans['snowman']['avatar']), (409, 'elf'), "The other person's character cannot be taken")
+        self.assertEqual(write_plan('snowman', {'avatar': 'tree', 'plan': None})[0], 409, 'A slot keeps its character')
+        self.assertEqual(write_plan('reindeer', {'avatar': 'tree', 'plan': None})[0], 200)
 
     def test_stores_are_shared_checked_and_limited(self):
         def shop(n, scene='cafe'):
@@ -86,9 +96,9 @@ class DayPlansTests(unittest.TestCase):
         thread.start()
         url = f'http://127.0.0.1:{server.server_port}/api/day-plans'
         try:
-            body = json.dumps({'role': 'snowman', 'name': 'ゆき', 'plan': {'area': 'futakotamagawa', 'cafe': CAFE, 'dinner': DINNER}}).encode()
+            body = json.dumps({'role': 'snowman', 'avatar': 'polarbear', 'plan': {'area': 'futakotamagawa', 'cafe': CAFE, 'dinner': DINNER}}).encode()
             with urlopen(Request(url, data=body, headers={'Content-Type': 'application/json'}), timeout=5) as response:
-                self.assertEqual(json.load(response)['plans']['snowman']['name'], 'ゆき')
+                self.assertEqual(json.load(response)['plans']['snowman']['avatar'], 'polarbear')
             with urlopen(url, timeout=5) as response:
                 plans = json.load(response)['plans']
             self.assertIsNone(plans['reindeer'])
@@ -96,12 +106,16 @@ class DayPlansTests(unittest.TestCase):
             with self.assertRaises(HTTPError) as error:
                 urlopen(Request(url, data=b'{"role":"santa"}'), timeout=5)
             self.assertEqual(error.exception.code, 400)
+            with self.assertRaises(HTTPError) as error:
+                urlopen(Request(url, data=b'{"role":"reindeer","avatar":"polarbear"}'), timeout=5)
+            self.assertEqual(error.exception.code, 409)
+            self.assertEqual(json.load(error.exception)['plans']['snowman']['avatar'], 'polarbear')
             store = {**DINNER, 'scene': 'dinner'}
             body = json.dumps({'op': 'add-store', 'store': store}).encode()
             with urlopen(Request(url, data=body, headers={'Content-Type': 'application/json'}), timeout=5) as response:
                 reply = json.load(response)
             self.assertEqual(reply['stores'][0]['name'], 'Arcon')
-            self.assertEqual(reply['plans']['snowman']['name'], 'ゆき')
+            self.assertEqual(reply['plans']['snowman']['avatar'], 'polarbear')
             with urlopen(url, timeout=5) as response:
                 self.assertEqual(json.load(response)['stores'][0]['id'], DINNER['id'])
         finally:

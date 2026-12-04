@@ -419,16 +419,27 @@ async function checkDayBuilderApis() {
   const post = body => handleDayPlansRequest({ method: 'POST', text: async () => JSON.stringify(body) }, repository);
   const store = { id: 'roppongi-cafe-1', name: 'HARBS', area: 'roppongi', photo: 'media/x.webp' };
   assert.deepEqual(clone((await (await handleDayPlansRequest({ method: 'GET' }, repository)).json()).plans), { reindeer: null, snowman: null });
-  const saved = await (await post({ role: 'snowman', name: 'ゆき', plan: { area: 'roppongi', cafe: store, dinner: { ...store, id: 'tabelog-1', url: 'https://tabelog.com/x/' } } })).json();
+  const saved = await (await post({ role: 'snowman', avatar: 'elf', name: 'ゆき', plan: { area: 'roppongi', cafe: store, dinner: { ...store, id: 'tabelog-1', url: 'https://tabelog.com/x/' } } })).json();
   assert.equal(saved.plans.snowman.plan.dinner.url, 'https://tabelog.com/x/');
-  assert.equal((await post({ role: 'santa', name: 'x' })).status, 400);
-  assert.equal((await post({ role: 'reindeer', plan: { area: 'roppongi', cafe: store, dinner: { ...store, url: 'https://evil.example/' } } })).status, 400);
+  assert.equal(saved.plans.snowman.name, undefined, 'Names are no longer kept');
+  assert.equal((await post({ role: 'santa', avatar: 'elf' })).status, 400);
+  assert.equal((await post({ role: 'reindeer', avatar: 'santa' })).status, 400, 'Only the known characters');
+  assert.equal((await post({ role: 'reindeer' })).status, 400, 'A character is required');
+  assert.equal((await post({ role: 'reindeer', avatar: 'tree', plan: { area: 'roppongi', cafe: store, dinner: { ...store, url: 'https://evil.example/' } } })).status, 400);
+  const takenAvatar = await post({ role: 'reindeer', avatar: 'elf', plan: null });
+  assert.equal(takenAvatar.status, 409, "The other person's character cannot be taken");
+  assert.equal((await takenAvatar.json()).plans.snowman.avatar, 'elf', 'A refusal sends the plans back');
+  assert.equal((await post({ role: 'snowman', avatar: 'tree', plan: null })).status, 409, 'A slot keeps its character');
+  assert.equal((await post({ role: 'snowman', avatar: 'elf', plan: saved.plans.snowman.plan })).status, 200, 'The same character saves again');
   assert.equal((await handleDayPlansRequest({ method: 'POST', text: async () => 'x'.repeat(17000) }, repository)).status, 413);
   assert.equal((await handleDayPlansRequest({ method: 'PUT' }, repository)).status, 405);
-  assert.equal(JSON.parse(planValues.get('day-plans')).plans.snowman.name, 'ゆき');
+  assert.equal(JSON.parse(planValues.get('day-plans')).plans.snowman.avatar, 'elf');
   const before = { reindeer: null, snowman: null };
-  applyDayPlan(before, { role: 'reindeer', name: 'a' });
+  applyDayPlan(before, { role: 'reindeer', avatar: 'tree' });
   assert.equal(before.reindeer, null, 'Plans are replaced, never mutated');
+  const legacy = { reindeer: null, snowman: { name: 'ゆき', plan: null } };
+  assert.equal(applyDayPlan(legacy, { role: 'reindeer', avatar: 'snowman' }).status, 409, "A plan saved before characters holds its slot's");
+  assert.equal(applyDayPlan(legacy, { role: 'snowman', avatar: 'snowman' }).status, 200);
 
   // The shared stores: added from Tabelog links, seen and removed by both people.
   const shop = n => ({ id: `tabelog-1318${String(n).padStart(4, '0')}`, url: `https://tabelog.com/tokyo/A1307/A130701/1318${String(n).padStart(4, '0')}/`,
@@ -436,7 +447,7 @@ async function checkDayBuilderApis() {
   const added = await (await post({ op: 'add-store', store: { ...shop(1), review: '口コミ' } })).json();
   assert.equal(added.stores.length, 1);
   assert.equal(added.stores[0].review, undefined, 'Only known store fields are kept');
-  assert.equal(added.plans.snowman.name, 'ゆき', 'A store change keeps the plans');
+  assert.equal(added.plans.snowman.avatar, 'elf', 'A store change keeps the plans');
   assert.equal((await post({ op: 'add-store', store: { ...shop(2), url: 'https://evil.example/' } })).status, 400);
   for (let n = 2; n <= 10; n++) assert.equal((await post({ op: 'add-store', store: shop(n) })).status, 200);
   const eleventh = await post({ op: 'add-store', store: shop(11) });
@@ -448,7 +459,7 @@ async function checkDayBuilderApis() {
   assert.equal(moved.stores.find(entry => entry.id === shop(11).id).scene, 'cafe');
   const read = await (await handleDayPlansRequest({ method: 'GET' }, repository)).json();
   assert.equal(read.stores.length, 10);
-  assert.equal(read.plans.snowman.name, 'ゆき');
+  assert.equal(read.plans.snowman.avatar, 'elf');
   assert.equal(JSON.parse(planValues.get('day-plans')).stores.length, 10, 'Stores live in the same KV entry as the plans');
   const storesBefore = [shop(1)];
   applyDayStore(storesBefore, { op: 'remove-store', id: shop(1).id });
@@ -463,7 +474,7 @@ async function checkDayBuilderApis() {
   await post({ op: 'remove-store', id: shop(20).id });
   const again = await (await post({ op: 'seed-stores', stores: listed })).json();
   assert.ok(!again.stores.some(entry => entry.id === shop(20).id), 'A listed store someone removed stays removed');
-  assert.equal(again.plans.snowman.name, 'ゆき', 'Seeding keeps the plans');
+  assert.equal(again.plans.snowman.avatar, 'elf', 'Seeding keeps the plans');
   assert.equal((await post({ op: 'seed-stores', stores: Array.from({ length: 11 }, (_, n) => shop(30 + n)) })).status, 400, 'Small batches only');
   const full = await (await post({ op: 'seed-stores', stores: [shop(41)] })).json();
   assert.ok(!full.stores.some(entry => entry.id === shop(41).id) && full.seeded.includes(shop(41).id), 'A full step skips a listed store');

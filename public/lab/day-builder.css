@@ -726,25 +726,85 @@ dialog::backdrop { background: rgba(6, 8, 20, .55); backdrop-filter: blur(3px); 
 .role-body { display: grid; justify-items: center; gap: .7rem; margin: 0; padding: 1.4rem 1.2rem 1rem; text-align: center; }
 .role h2 { margin: 0; font-family: var(--serif); font-size: 1.3rem; }
 .role-note { margin: 0; font-size: .72rem; color: var(--muted); }
-.role-choices { display: flex; gap: .8rem; }
+.role-choices { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .5rem; width: 100%; }
+/* The two people: warm pastel orange and yellow for たくや, a pastel sunset of sky blue and pink for あかり. */
+.who-choices { display: flex; justify-content: center; gap: .9rem; margin: .3rem 0 .5rem; }
+.who-choice {
+  width: 7.6rem;
+  height: 7.6rem;
+  border: 0;
+  border-radius: 1.6rem;
+  font-family: var(--serif);
+  font-size: 1.35rem;
+  font-weight: 700;
+  letter-spacing: .08em;
+  cursor: pointer;
+  transition: transform .2s, box-shadow .2s;
+}
+.who-choice.is-reindeer {
+  background: linear-gradient(145deg, #ffc49c, #ffd9a0 50%, #fff0a8);
+  box-shadow: 0 .4rem 1.4rem #ffc89a55;
+  color: #6b3a14;
+}
+.who-choice.is-snowman {
+  background: linear-gradient(145deg, #a6dbf6, #d3c6f0 50%, #f9b8d2);
+  box-shadow: 0 .4rem 1.4rem #f2b6d855;
+  color: #4a2f5c;
+}
+.who-choice:hover, .who-choice:focus-visible { transform: translateY(-.15rem); outline: 2px solid #fff8; outline-offset: 3px; }
 .role-choice {
   display: grid;
   justify-items: center;
-  gap: .3rem;
-  width: 8rem;
-  padding: .8rem .4rem .6rem;
+  align-content: start;
+  gap: .25rem;
+  min-width: 0;
+  padding: .6rem .3rem .5rem;
   border: 1px solid var(--glass-line);
   border-radius: 1rem;
   background: var(--glass);
   cursor: pointer;
 }
-.role-choice:hover, .role-choice:focus-visible { border-color: var(--gold); }
-.role-face { width: 4rem; height: 4rem; overflow: hidden; }
-.role-face img { width: 8rem; max-width: none; height: 4rem; margin-left: -4rem; }
-.role-choice strong { font-size: .82rem; }
+.role-choice:hover:not(:disabled), .role-choice:focus-visible { border-color: var(--gold); }
+.role-choice.is-taken { cursor: not-allowed; opacity: .5; }
+.role-choice.is-taken .role-face { filter: grayscale(.8); }
+.role-face { width: 3.2rem; height: 3.2rem; overflow: hidden; }
+.role-face img { width: 6.4rem; max-width: none; height: 3.2rem; margin-left: -3.2rem; }
+.role-choice strong { font-size: .72rem; white-space: nowrap; }
 .role-choice small { font-size: .6rem; color: var(--gold); }
-.role-name { display: grid; gap: .3rem; width: 100%; font-size: .72rem; color: var(--muted); }
-.role-name input { padding: .55rem .8rem; border: 1px solid var(--glass-line); border-radius: .7rem; background: rgba(12, 14, 30, .5); color: var(--ink); font: inherit; font-size: 1rem; }
+
+/* A light hello at each visit: fades in under the top bar, stays a moment and goes. */
+.greeting {
+  position: fixed;
+  top: calc(env(safe-area-inset-top, 0px) + 3.6rem);
+  left: 50%;
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  gap: .5rem;
+  padding: .35rem .5rem .35rem .4rem;
+  border: 1px solid var(--glass-line);
+  border-radius: 999px;
+  background: #1b1930e0;
+  font-family: var(--serif);
+  font-size: .95rem;
+  white-space: nowrap;
+  opacity: 0;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+.greeting[hidden] { display: none; }
+.greeting.is-showing { animation: greet 4.2s ease both; pointer-events: auto; }
+.greeting-face { width: 1.8rem; height: 1.8rem; overflow: hidden; }
+.greeting-face img { width: 3.6rem; max-width: none; height: 1.8rem; margin-left: -1.8rem; }
+.greeting-switch { padding: .2rem .4rem; border: 0; background: none; color: var(--muted); font-size: .66rem; text-decoration: underline; text-underline-offset: .2em; cursor: pointer; }
+@keyframes greet {
+  0% { opacity: 0; transform: translate(-50%, -.4rem); }
+  12%, 82% { opacity: 1; transform: translate(-50%, 0); }
+  100% { opacity: 0; transform: translate(-50%, 0); }
+}
+@media (prefers-reduced-motion: reduce) {
+  @keyframes greet { 0% { opacity: 0; } 12%, 82% { opacity: 1; } 100% { opacity: 0; } }
+}
 
 @media (max-width: 480px) {
   .tree { width: min(72vw, calc((100dvh - var(--reserve, 26rem)) * .833)); }

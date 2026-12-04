@@ -1,8 +1,8 @@
 """Keep the two people's confirmed day plans and shared stores for the day-builder prototype
 (local preview only). Same rules as server/day-plans; keep both in step.
 
-Plans and stores live in memory while the preview server runs. Each person is one of two characters and
-keeps a display name and a plan: the chosen area and snapshots of the cafe and dinner bubbles, so
+Plans and stores live in memory while the preview server runs. Each person holds one of two slots
+with the character they chose and a plan: the chosen area and snapshots of the cafe and dinner bubbles, so
 the other person can see a store that was added from a Tabelog link on another device. The stores
 both people choose from are the ones added from Tabelog links, shared by both.
 """
@@ -10,6 +10,7 @@ import re
 import threading
 
 ROLES = ('reindeer', 'snowman')
+AVATARS = ('reindeer', 'snowman', 'elf', 'gingerbread', 'polarbear', 'tree')
 SCENES = ('cafe', 'dinner')
 MAX_BODY = 16_000
 _ID = re.compile(r'^[A-Za-z0-9_-]{1,80}$')
@@ -54,10 +55,10 @@ def _snapshot(raw, scene):
 
 
 def clean_entry(raw):
-    """Return a normalized {name, plan} for one person, or None when the body is not acceptable."""
-    if not isinstance(raw, dict):
+    """Return a normalized {avatar, plan} for one person, or None when the body is not acceptable."""
+    if not isinstance(raw, dict) or raw.get('avatar') not in AVATARS:
         return None
-    entry = {'name': _text(raw.get('name'), 12) or '', 'plan': None}
+    entry = {'avatar': raw['avatar'], 'plan': None}
     plan = raw.get('plan')
     if plan is None:
         return entry
@@ -78,14 +79,24 @@ def read_plans():
         return dict(_plans)
 
 
+def _avatar(role):
+    entry = _plans.get(role)
+    return (entry.get('avatar') or role) if entry else None
+
+
 def write_plan(role, raw):
-    """Store one person's entry. Returns all plans, or None for an unknown role or a bad body."""
+    """Store one person's entry. Returns (status, plans, error). A slot keeps the character it was
+    taken with, and the other person's character cannot be taken."""
     entry = clean_entry(raw)
     if role not in ROLES or entry is None:
-        return None
+        return 400, read_plans(), '送信内容が正しくありません'
     with _lock:
+        other = next(key for key in ROLES if key != role)
+        held = _avatar(role)
+        if _avatar(other) == entry['avatar'] or (held and held != entry['avatar']):
+            return 409, dict(_plans), '相手が先にキャラクターを選びました。選び直してね'
         _plans[role] = entry
-        return dict(_plans)
+        return 200, dict(_plans), None
 
 
 def _bounded(value, low, high):
