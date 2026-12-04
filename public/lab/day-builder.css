@@ -729,10 +729,11 @@ dialog::backdrop { background: rgba(6, 8, 20, .55); backdrop-filter: blur(3px); 
 .role h2:focus { outline: none; }
 .role-note { margin: 0; font-size: .72rem; color: var(--muted); }
 .role-choices { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .5rem; width: 100%; }
-/* "どっちがあなた？": the whole screen, two stockings with the names hung from a mantelpiece over a
-   fire. たくや's is warm pastel orange and yellow, あかり's a pastel sunset of sky blue and pink
-   (day-builder.js, PEOPLE). They sway slowly; the one tapped hops and lets a few soft lights drift
-   up out of it before the question closes. Only transform and opacity move. */
+/* "どっちがあなた？": the whole screen, a room lit by its fire. Two stockings with the names hang
+   from the mantelpiece (day-builder.js draws the fireplace and the stockings: fireplaceArt,
+   stockingSvg; たくや's warm pastel orange and yellow, あかり's a pastel sunset of sky blue and pink).
+   The flames and the room's glow flicker, the stockings sway; the one tapped hops and lets a few
+   soft lights drift up out of it before the question closes. Only transform and opacity move. */
 .who {
   width: 100%;
   max-width: none;
@@ -741,10 +742,12 @@ dialog::backdrop { background: rgba(6, 8, 20, .55); backdrop-filter: blur(3px); 
   margin: 0;
   padding: 0;
   border: 0;
-  background: linear-gradient(170deg, #0c1529f0, #1b1a33f2 55%, #2a1c2cf5);
-  color: var(--ink);
+  background:
+    repeating-linear-gradient(90deg, #ffe6c805 0 2px, transparent 2px 30px),
+    radial-gradient(ellipse 95% 62% at 50% 92%, #7c3c22 0%, #4c2523 36%, #26171f 68%, #150e17 100%);
+  color: #fff1dc;
 }
-.who::backdrop { background: transparent; backdrop-filter: none; }
+.who::backdrop { background: #150e17; backdrop-filter: none; }
 .who-body {
   position: relative;
   display: flex;
@@ -752,73 +755,79 @@ dialog::backdrop { background: rgba(6, 8, 20, .55); backdrop-filter: blur(3px); 
   align-items: center;
   height: 100%;
   margin: 0;
-  padding: calc(env(safe-area-inset-top, 0px) + 11dvh) 0 0;
+  padding: calc(env(safe-area-inset-top, 0px) + 7dvh) 0 0;
   overflow: hidden;
   text-align: center;
 }
-.who h2 { margin: 0; font-family: var(--serif); font-size: 1.8rem; letter-spacing: .06em; }
+.who h2 { margin: 0; font-family: var(--serif); font-size: 1.8rem; letter-spacing: .06em; text-shadow: 0 0 1.2rem #ff9a4a55; }
 .who h2:focus { outline: none; }
-.who-note { margin: .6rem 0 0; font-size: .8rem; color: var(--muted); }
-.who-stage { position: relative; z-index: 1; width: min(100% - 2.2rem, 26rem); margin-top: 2.6rem; }
-.who-mantel { height: 1.5rem; border-radius: .4rem; background: linear-gradient(180deg, #8a5a3c, #5a3826); box-shadow: 0 .4rem .9rem #0008; }
-/* The garland along the mantelpiece: a row of small lights. */
-.who-mantel::before {
-  content: "";
-  display: block;
-  height: .65rem;
-  margin: -.5rem .7rem 0;
-  background:
-    radial-gradient(circle, #f29bb5 45%, transparent 50%) 0 0 / 2.4rem .65rem repeat-x,
-    radial-gradient(circle, #f4d394 45%, transparent 50%) .6rem 0 / 2.4rem .65rem repeat-x,
-    radial-gradient(circle, #8fd8c4 45%, transparent 50%) 1.2rem 0 / 2.4rem .65rem repeat-x,
-    radial-gradient(circle, #8fc2f4 45%, transparent 50%) 1.8rem 0 / 2.4rem .65rem repeat-x;
+.who-note { margin: .55rem 0 0; font-size: .8rem; color: #e9cfb5; }
+/* The fireplace sits on the floor at the bottom; the art is 360 × 440. */
+.who-scene { position: relative; width: min(100% - .8rem, 26rem); aspect-ratio: 360 / 440; margin-top: auto; }
+.who-art { position: absolute; inset: 0; width: 100%; height: 100%; }
+.who-flames { position: absolute; left: 50%; bottom: 11.5%; width: 26%; height: 21%; transform: translateX(-50%); }
+.who-flame {
+  position: absolute;
+  bottom: 0;
+  border-radius: 50% 50% 46% 46% / 70% 70% 30% 30%;
+  filter: blur(2px);
+  transform-origin: 50% 100%;
+  will-change: transform, opacity;
+  animation: flame-dance var(--d, 1.6s) ease-in-out var(--delay, 0s) infinite alternate;
 }
-.who-choices { display: flex; justify-content: center; gap: 2.4rem; }
+.who-flame.is-outer { left: 12%; width: 76%; height: 100%; background: radial-gradient(ellipse 50% 60% at 50% 75%, #ffb24c 0%, #ff7a32 50%, #ff5a2a00 100%); --d: 1.9s; }
+.who-flame.is-left { left: 6%; width: 40%; height: 62%; background: radial-gradient(ellipse 50% 60% at 50% 75%, #ff9a40, #ff6a2a00); --d: 1.3s; --delay: -.5s; }
+.who-flame.is-right { left: 56%; width: 38%; height: 70%; background: radial-gradient(ellipse 50% 60% at 50% 75%, #ffa848, #ff6a2a00); --d: 1.5s; --delay: -.9s; }
+.who-flame.is-inner { left: 30%; width: 40%; height: 62%; background: radial-gradient(ellipse 50% 60% at 50% 78%, #fff6d0 0%, #ffd27a 45%, #ffb24c00 100%); --d: 1.1s; --delay: -.3s; }
+/* The fire's light over the room, the bricks and the stockings. */
+.who-glow {
+  position: absolute;
+  left: 50%;
+  bottom: -6%;
+  width: 150%;
+  height: 90%;
+  transform: translateX(-50%);
+  background: radial-gradient(ellipse at 50% 78%, #ff9a4a3a 0%, #ff7a3a14 42%, #ff7a3a00 68%);
+  pointer-events: none;
+  animation: fire-glow 4.2s ease-in-out infinite;
+}
+.who-choices { position: absolute; inset: 0; z-index: 1; pointer-events: none; }
 .who-choice {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
+  position: absolute;
+  top: 16.6%;
+  width: 38%;
   padding: 0;
   border: 0;
   background: none;
   color: inherit;
   cursor: pointer;
-  transform-origin: top center;
-  animation: stocking-sway 4.6s ease-in-out infinite alternate;
+  pointer-events: auto;
+  transform-origin: 50% 0;
+  animation: stocking-sway 5.4s ease-in-out infinite alternate;
 }
-.who-choice.is-snowman { animation-duration: 5.2s; animation-delay: -2.4s; }
-.who-choice:focus-visible { outline: 2px solid #fff8; outline-offset: 4px; border-radius: 1rem; }
-.who-hook { width: 2px; height: 1.6rem; background: #d8c7a0; }
-.who-choice svg { display: block; width: min(34vw, 8.8rem); height: auto; filter: drop-shadow(0 .5rem .8rem #0007); }
-.who-choice .who-name { font-family: var(--serif); font-size: 20px; font-weight: 800; text-anchor: middle; }
+.who-choice.is-reindeer { left: 6%; }
+.who-choice.is-snowman { right: 6%; animation-duration: 6.2s; animation-delay: -2.8s; }
+.who-choice:focus-visible { outline: 2px solid #ffe6c8aa; outline-offset: 4px; border-radius: 1rem; }
+.who-choice svg { display: block; width: 100%; height: auto; filter: drop-shadow(0 .6rem .7rem #1008); }
+.who-choice .who-name { font-family: var(--serif); font-size: 19px; font-weight: 800; letter-spacing: .04em; text-anchor: middle; }
 .who-choice.is-picked { animation: stocking-hop .62s cubic-bezier(.3, .7, .4, 1) both; }
 .who-spark {
   position: absolute;
-  top: 3.4rem;
+  top: 17%;
   left: 50%;
   width: .55rem;
   height: .55rem;
   border-radius: 50%;
   background: var(--spark);
-  box-shadow: 0 0 .7rem var(--spark);
+  box-shadow: 0 0 .8rem var(--spark);
   opacity: 0;
   pointer-events: none;
-  animation: stocking-spark 1s ease-out var(--delay) both;
+  animation: stocking-spark 1.05s ease-out var(--delay) both;
 }
-.who-fire { position: absolute; left: 50%; bottom: 0; width: min(78%, 21rem); height: 30dvh; transform: translateX(-50%); border-radius: 50% 50% 0 0 / 34% 34% 0 0; background: linear-gradient(180deg, #6a3e2c, #4a2a1f); box-shadow: inset 0 0 0 .6rem #7c4b35; }
-.who-fire::after {
-  content: "";
-  position: absolute;
-  inset: 22% 18% 0;
-  border-radius: 50% 50% 0 0 / 40% 40% 0 0;
-  background: radial-gradient(ellipse at 50% 95%, #ffd27a, #f2894a 24%, #6b2a1c 55%, #1a0f14 82%);
-  animation: fire-glow 2.8s ease-in-out infinite alternate;
-}
-@keyframes stocking-sway { from { transform: rotate(-3deg); } to { transform: rotate(3deg); } }
+@keyframes stocking-sway { from { transform: rotate(-2.2deg); } to { transform: rotate(2.2deg); } }
 @keyframes stocking-hop {
   0% { transform: rotate(0) translateY(0); }
-  35% { transform: rotate(-4deg) translateY(-1.1rem); }
+  35% { transform: rotate(-4deg) translateY(-1rem); }
   65% { transform: rotate(3deg) translateY(.2rem); }
   100% { transform: rotate(0) translateY(0); }
 }
@@ -829,9 +838,15 @@ dialog::backdrop { background: rgba(6, 8, 20, .55); backdrop-filter: blur(3px); 
   55% { transform: translate(calc(-50% + var(--dx) * .8), calc(var(--dy) * .45)) scale(1); }
   100% { opacity: 0; transform: translate(calc(-50% + var(--dx)), var(--dy)) scale(.7); }
 }
-@keyframes fire-glow { from { opacity: .82; } to { opacity: 1; } }
+@keyframes flame-dance {
+  0% { transform: scale(1, 1) skewX(0); opacity: .92; }
+  30% { transform: scale(.95, 1.08) skewX(2deg); opacity: 1; }
+  65% { transform: scale(1.04, .93) skewX(-3deg); opacity: .86; }
+  100% { transform: scale(.97, 1.05) skewX(1deg); opacity: 1; }
+}
+@keyframes fire-glow { 0%, 100% { opacity: .82; } 22% { opacity: 1; } 38% { opacity: .9; } 61% { opacity: 1; } 80% { opacity: .86; } }
 @media (prefers-reduced-motion: reduce) {
-  .who-choice, .who-choice.is-picked, .who-fire::after { animation: none; }
+  .who-choice, .who-choice.is-picked, .who-flame, .who-glow { animation: none; }
 }
 .role-choice {
   display: grid;

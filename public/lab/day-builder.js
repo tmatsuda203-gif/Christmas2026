@@ -1589,17 +1589,114 @@ function askInDialog(dialog, accept) {
   });
 }
 
-// A stocking with the person's name on its cuff.
+// The fireplace of "どっちがあなた？" (360 × 440): a brick chimney breast with a wooden mantelpiece,
+// a garland of leaves and warm bulbs with a candle at each end, and an arched firebox with logs and
+// embers. The flames and the fire's glow over the room are separate layers, so they can flicker
+// without the drawing being repainted.
+function fireplaceArt() {
+  const leaves = [];
+  for (let x = 10, i = 0; x <= 350; x += 12, i++) {
+    leaves.push(`<ellipse cx="${x}" cy="${i % 2 ? 54 : 51}" rx="10" ry="5.5" transform="rotate(${i % 2 ? 22 : -22} ${x} 52)" fill="${['#2f5d3b', '#24492e', '#3a6b45'][i % 3]}"/>`);
+  }
+  const bulbs = [];
+  for (let x = 26, i = 0; x <= 334; x += 44, i++) {
+    const y = i % 2 ? 58 : 54;
+    bulbs.push(`<circle cx="${x}" cy="${y}" r="12" fill="url(#who-bulb)"/><circle cx="${x}" cy="${y}" r="3.4" fill="${['#ffd98a', '#ffb27a', '#fff0c4'][i % 3]}"/>`);
+  }
+  const candle = x => `<circle cx="${x}" cy="12" r="20" fill="url(#who-bulb)"/>
+    <rect x="${x - 7}" y="18" width="14" height="36" rx="3" fill="url(#who-wax)"/>
+    <path d="M${x} 4Q${x + 5} 12 ${x} 17Q${x - 5} 12 ${x} 4Z" fill="#ffd27a"/>
+    <path d="M${x} 9Q${x + 2} 13 ${x} 16Q${x - 2} 13 ${x} 9Z" fill="#fff6d8"/>`;
+  return `<svg class="who-art" viewBox="0 0 360 440" aria-hidden="true">
+    <defs>
+      <pattern id="who-brick" width="36" height="18" patternUnits="userSpaceOnUse">
+        <rect width="36" height="18" fill="#6e3b2d"/>
+        <rect x="1" y="1" width="16" height="7" fill="#7d4534"/><rect x="19" y="1" width="16" height="7" fill="#74402f"/>
+        <rect x="-8" y="10" width="16" height="7" fill="#784231"/><rect x="10" y="10" width="16" height="7" fill="#83493a"/><rect x="28" y="10" width="16" height="7" fill="#703d2e"/>
+      </pattern>
+      <radialGradient id="who-light" cx=".5" cy=".8" r=".7">
+        <stop offset="0" stop-color="#ffb25c" stop-opacity=".55"/><stop offset=".45" stop-color="#ff8a3c" stop-opacity=".16"/><stop offset="1" stop-color="#ff8a3c" stop-opacity="0"/>
+      </radialGradient>
+      <radialGradient id="who-box" cx=".5" cy=".95" r=".85">
+        <stop offset="0" stop-color="#ffb05a"/><stop offset=".22" stop-color="#d4542a"/><stop offset=".5" stop-color="#4a1a12"/><stop offset="1" stop-color="#120909"/>
+      </radialGradient>
+      <linearGradient id="who-wood" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#9a6640"/><stop offset=".45" stop-color="#7a4a2c"/><stop offset="1" stop-color="#4e2c19"/>
+      </linearGradient>
+      <linearGradient id="who-stone" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#8a7266"/><stop offset="1" stop-color="#4a3a34"/>
+      </linearGradient>
+      <linearGradient id="who-wax" x1="0" y1="0" x2="1" y2="0">
+        <stop offset="0" stop-color="#e8d5b4"/><stop offset=".5" stop-color="#fbf0dc"/><stop offset="1" stop-color="#d9c29c"/>
+      </linearGradient>
+      <radialGradient id="who-bulb"><stop offset="0" stop-color="#ffd98a" stop-opacity=".7"/><stop offset="1" stop-color="#ffd98a" stop-opacity="0"/></radialGradient>
+    </defs>
+    <rect x="22" y="80" width="316" height="324" fill="url(#who-brick)"/>
+    <rect x="22" y="80" width="316" height="324" fill="url(#who-light)"/>
+    <rect x="22" y="80" width="316" height="20" fill="#1a0d0a" opacity=".35"/>
+    <path d="M92 404V262Q92 208 180 208Q268 208 268 262V404Z" fill="#8a6a58"/>
+    <path d="M92 404V262Q92 208 180 208Q268 208 268 262V404Z" fill="url(#who-light)"/>
+    <path d="M104 404V266Q104 222 180 222Q256 222 256 266V404Z" fill="url(#who-box)"/>
+    <ellipse cx="180" cy="392" rx="62" ry="9" fill="#ff7a2e" opacity=".75"/>
+    <ellipse cx="180" cy="392" rx="36" ry="5" fill="#ffd27a" opacity=".85"/>
+    <g transform="rotate(-9 180 384)"><rect x="124" y="377" width="112" height="15" rx="7.5" fill="#5a3420"/><ellipse cx="231" cy="384.5" rx="5" ry="7" fill="#c08a5a"/></g>
+    <g transform="rotate(9 180 384)"><rect x="124" y="377" width="112" height="15" rx="7.5" fill="#4a2a18"/><ellipse cx="129" cy="384.5" rx="5" ry="7" fill="#b07a4a"/></g>
+    <rect x="8" y="402" width="344" height="30" rx="5" fill="url(#who-stone)"/>
+    <rect x="8" y="402" width="344" height="3" rx="1.5" fill="#d8b08a" opacity=".45"/>
+    <rect x="8" y="402" width="344" height="30" rx="5" fill="url(#who-light)"/>
+    ${candle(40)}${candle(320)}
+    <rect x="16" y="80" width="328" height="9" fill="#3e2416"/>
+    <rect x="2" y="58" width="356" height="24" rx="4" fill="url(#who-wood)"/>
+    <path d="M14 66H120M150 72H260M280 64H346" stroke="#5a341e" stroke-width="1" opacity=".55"/>
+    <rect x="2" y="58" width="356" height="3" rx="1.5" fill="#c99566" opacity=".55"/>
+    ${leaves.join('')}
+    ${bulbs.join('')}
+  </svg>
+  <div class="who-flames" aria-hidden="true">
+    <span class="who-flame is-outer"></span><span class="who-flame is-left"></span>
+    <span class="who-flame is-right"></span><span class="who-flame is-inner"></span>
+  </div>
+  <div class="who-glow" aria-hidden="true"></div>`;
+}
+
+// A knitted stocking hung on a brass hook, its name embroidered on the fluffy cuff, a sewn star,
+// patches on the heel and toe, and the fire's light along its underside. The two point their toes
+// outward (たくや's is mirrored), so the fire between them stays in view.
 function stockingSvg(role) {
   const { colors, ink } = PEOPLE[role].stocking;
   const stops = colors.map((color, index) => `<stop offset="${index / (colors.length - 1)}" stop-color="${color}"/>`).join('');
-  const dots = [[50, 70], [72, 92], [48, 118], [76, 140], [104, 182]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="3" fill="#fffaf0"/>`).join('');
-  return `<svg viewBox="0 0 140 226" aria-hidden="true">
-    <defs><linearGradient id="stocking-${role}" x1="0" y1="0" x2="1" y2="1">${stops}</linearGradient></defs>
-    <path d="M28 36H92V130Q92 142 104 150L124 164Q141 177 130 196Q118 214 95 203L46 179Q28 169 28 142Z" fill="url(#stocking-${role})"/>
-    ${dots}
-    <rect x="16" y="4" width="88" height="38" rx="16" fill="#fff7ee"/>
-    <text class="who-name" x="60" y="31" fill="${ink}">${PEOPLE[role].name}</text>
+  const body = 'M28 52H92V146Q92 158 104 166L124 180Q141 193 130 212Q118 230 95 219L46 195Q28 185 28 158Z';
+  const flip = role === ROLE_KEYS[0] ? ' transform="translate(120 0) scale(-1 1)"' : '';
+  const scallops = Array.from({ length: 9 }, (_, i) => `<circle cx="${20 + i * 10}" cy="60" r="6.5"/>`).join('');
+  const fluff = [[26, 34], [44, 40], [70, 33], [92, 41], [36, 55], [84, 56], [60, 58]]
+    .map(([x, y]) => `<circle cx="${x}" cy="${y}" r="2.2" fill="#efe2cf"/>`).join('');
+  return `<svg viewBox="-20 0 160 250" aria-hidden="true">
+    <defs>
+      <linearGradient id="stocking-${role}" x1="0" y1="0" x2="1" y2="1">${stops}</linearGradient>
+      <pattern id="knit-${role}" width="8" height="7" patternUnits="userSpaceOnUse"><path d="M0 0L4 4.5L8 0" fill="none" stroke="#fff" stroke-opacity=".28" stroke-width="1.3"/></pattern>
+      <linearGradient id="shade-${role}" x1="0" y1="0" x2="1" y2="0">
+        <stop offset="0" stop-color="#3c140a" stop-opacity=".26"/><stop offset=".3" stop-color="#3c140a" stop-opacity="0"/>
+        <stop offset=".7" stop-color="#3c140a" stop-opacity="0"/><stop offset="1" stop-color="#3c140a" stop-opacity=".2"/>
+      </linearGradient>
+      <linearGradient id="warm-${role}" x1="0" y1="0" x2="0" y2="1">
+        <stop offset=".55" stop-color="#ffb060" stop-opacity="0"/><stop offset="1" stop-color="#ffb060" stop-opacity=".45"/>
+      </linearGradient>
+    </defs>
+    <path d="M60 2V12Q60 18 54 18" fill="none" stroke="#d9b26a" stroke-width="3.2" stroke-linecap="round"/>
+    <path d="M54 18Q48 22 52 30" fill="none" stroke="${ink}" stroke-opacity=".7" stroke-width="2.4" stroke-linecap="round"/>
+    <g${flip}>
+      <path d="${body}" fill="url(#stocking-${role})"/>
+      <path d="${body}" fill="url(#knit-${role})"/>
+      <path d="M28 150Q28 186 46 195L60 202Q40 182 50 150Z" fill="#fff7ee" opacity=".9"/>
+      <path d="M114 173L124 180Q141 193 130 212Q121 225 104 221Q124 204 114 173Z" fill="#fff7ee" opacity=".9"/>
+      <path d="${body}" fill="url(#shade-${role})"/>
+      <path d="${body}" fill="url(#warm-${role})"/>
+    </g>
+    <path d="M0 -9L2.6 -3L9 -2.8L4 1.4L5.6 8L0 4.4L-5.6 8L-4 1.4L-9 -2.8L-2.6 -3Z" transform="translate(60 112)" fill="${ink}" opacity=".5"/>
+    <ellipse cx="60" cy="68" rx="42" ry="4.5" fill="#1a0a06" opacity=".16"/>
+    <g fill="#fffaf1">${scallops}<rect x="12" y="28" width="96" height="34" rx="15"/></g>
+    ${fluff}
+    <text class="who-name" x="60" y="51" fill="${ink}">${PEOPLE[role].name}</text>
   </svg>`;
 }
 
@@ -1615,12 +1712,13 @@ function sparkFrom(button, color) {
 
 function askWho() {
   const dialog = $('#who');
+  const scene = $('[data-who-scene]', dialog);
+  if (!scene.querySelector('.who-art')) scene.insertAdjacentHTML('afterbegin', fireplaceArt());
   let picked = false;
   $('[data-who-choices]', dialog).replaceChildren(...ROLE_KEYS.map(role => {
     const button = node('button', `who-choice is-${role}`);
     button.value = role;
     button.setAttribute('aria-label', PEOPLE[role].name);
-    button.append(node('span', 'who-hook'));
     button.insertAdjacentHTML('beforeend', stockingSvg(role));
     // The stocking hops and lets its lights out before the question closes.
     button.addEventListener('click', event => {
