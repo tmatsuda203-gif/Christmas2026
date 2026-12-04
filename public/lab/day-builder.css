@@ -745,13 +745,11 @@ dialog::backdrop { background: rgba(6, 8, 20, .55); backdrop-filter: blur(3px); 
   margin: 0;
   padding: 0;
   border: 0;
-  background:
-    linear-gradient(to top, #d9b88f 0, #e2c49c var(--floor-h), #fbf7f0 var(--floor-h), #fbf7f0 calc(var(--floor-h) + .45rem), #e9dccb calc(var(--floor-h) + .45rem), #e9dccb calc(var(--floor-h) + .6rem), transparent calc(var(--floor-h) + .6rem)),
-    repeating-linear-gradient(to top, transparent 0 1.7rem, #b8936a40 1.7rem calc(1.7rem + 1px)) 0 100% / 100% var(--floor-h) no-repeat,
-    radial-gradient(ellipse 80% 55% at 30% 18%, #fff6e6, #f6ecdd 55%, #efe2cf 100%);
+  background: transparent;
+  overflow: hidden;
   color: #5a3b28;
 }
-.who::backdrop { background: #efe2cf; backdrop-filter: none; }
+.who::backdrop { background: transparent; backdrop-filter: none; }
 .who-body {
   position: relative;
   display: flex;
@@ -761,7 +759,19 @@ dialog::backdrop { background: rgba(6, 8, 20, .55); backdrop-filter: blur(3px); 
   margin: 0;
   padding: calc(env(safe-area-inset-top, 0px) + 1.6rem) 0 0;
   overflow: hidden;
+  isolation: isolate;
   text-align: center;
+}
+/* The wall and the floor are part of the room, so they go with it through the window. */
+.who-body::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background:
+    linear-gradient(to top, #d9b88f 0, #e2c49c var(--floor-h), #fbf7f0 var(--floor-h), #fbf7f0 calc(var(--floor-h) + .45rem), #e9dccb calc(var(--floor-h) + .45rem), #e9dccb calc(var(--floor-h) + .6rem), transparent calc(var(--floor-h) + .6rem)),
+    repeating-linear-gradient(to top, transparent 0 1.7rem, #b8936a40 1.7rem calc(1.7rem + 1px)) 0 100% / 100% var(--floor-h) no-repeat,
+    radial-gradient(ellipse 80% 55% at 30% 18%, #fff6e6, #f6ecdd 55%, #efe2cf 100%);
 }
 .who h2 { position: relative; z-index: 2; margin: 0; font-family: var(--serif); font-size: 1.75rem; letter-spacing: .06em; }
 .who h2:focus { outline: none; }
@@ -827,6 +837,57 @@ dialog::backdrop { background: rgba(6, 8, 20, .55); backdrop-filter: blur(3px); 
   pointer-events: none;
   animation: stocking-spark 1.05s ease-out var(--delay) both;
 }
+/* The advent star in the window: a layer of its own, so it can stay behind as one of the night's stars. */
+.who-star {
+  position: absolute;
+  left: 66.25%;
+  top: 9.47%;
+  width: 26%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: radial-gradient(circle, #ffd98ad9 0%, #ffcf7a4d 45%, #ffcf7a00 70%);
+  pointer-events: none;
+}
+.who-star svg, .arrival-star svg { display: block; width: 100%; height: 100%; }
+/* The window's bars and the plant on its sill: a layer of their own, gone before the room reaches
+   the glass, so the way out is clear. */
+.who-panes { position: absolute; left: 61%; top: 8.42%; width: 36%; height: 28.42%; pointer-events: none; }
+.who-panes svg { display: block; width: 100%; height: 100%; }
+/* After a stocking is chosen: the room moves in on the window until its night covers the screen
+   (two thirds of the way), then goes on in while it fades into the page's own night (Santa Claus
+   Village); the window's bars go first, and the star shrinks to a far one. */
+.who.is-leaving .who-body { animation: who-through 1.88s linear .12s forwards; }
+.who.is-leaving .who-body::before,
+.who.is-leaving .who-body > h2,
+.who.is-leaving .who-note,
+.who.is-leaving .who-scene > :not(.who-star, .who-panes) { animation: who-fade 1.88s linear .12s forwards; }
+.who.is-leaving .who-panes { animation: who-panes-off 1.88s ease-out .12s forwards; }
+.who-star.is-free { position: fixed; animation: who-star-go 1.88s linear .12s forwards; }
+.who.is-fading .who-body { animation: who-fade-quick .4s ease forwards; }
+/* The star, left in the night sky over the page, melts into it. */
+.arrival-star {
+  position: fixed;
+  z-index: 40;
+  border-radius: 50%;
+  background: radial-gradient(circle, #ffd98ad9 0%, #ffcf7a4d 45%, #ffcf7a00 70%);
+  pointer-events: none;
+  animation: star-settle 2.8s ease-in-out forwards;
+}
+@keyframes who-through {
+  0% { transform: none; animation-timing-function: cubic-bezier(.55, .05, .7, .45); }
+  66% { transform: translate(var(--dx), var(--dy)) scale(var(--zoom)); animation-timing-function: linear; }
+  100% { transform: translate(var(--dx), var(--dy)) scale(calc(var(--zoom) * 1.35)); }
+}
+@keyframes who-fade { 0%, 66% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes who-panes-off { 0% { opacity: 1; } 45%, 100% { opacity: 0; } }
+@keyframes who-fade-quick { to { opacity: 0; } }
+/* The star keeps the room's place for it (the same two stretches), only growing smaller. */
+@keyframes who-star-go {
+  0% { transform: none; animation-timing-function: cubic-bezier(.55, .05, .7, .45); }
+  66% { transform: translate(var(--sx), var(--sy)) scale(.32); animation-timing-function: linear; }
+  100% { transform: translate(var(--sx2), var(--sy2)) scale(.26); }
+}
+@keyframes star-settle { 0% { opacity: 1; transform: scale(1); } 100% { opacity: 0; transform: scale(.7); } }
 @keyframes stocking-sway { from { transform: rotate(-2deg); } to { transform: rotate(2deg); } }
 @keyframes stocking-hop {
   0% { transform: rotate(0) translateY(0); }
@@ -850,6 +911,7 @@ dialog::backdrop { background: rgba(6, 8, 20, .55); backdrop-filter: blur(3px); 
 @keyframes fire-glow { 0%, 100% { opacity: .82; } 22% { opacity: 1; } 38% { opacity: .9; } 61% { opacity: 1; } 80% { opacity: .86; } }
 @media (prefers-reduced-motion: reduce) {
   .who-choice, .who-choice.is-picked, .who-flame, .who-glow { animation: none; }
+  .arrival-star { animation-duration: .01s; }
 }
 .role-choice {
   display: grid;

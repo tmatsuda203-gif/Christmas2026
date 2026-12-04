@@ -1589,8 +1589,9 @@ function askInDialog(dialog, accept) {
   });
 }
 
-// The room of "どっちがあなた？" (400 × 760): a cream wall with a paper pendant lamp, a window onto
-// a snowy night with a glowing advent star, a wreath, and a white brick fireplace with an oak
+// The room of "どっちがあなた？" (400 × 760): a cream wall with a teapot and a teacup turned down on its saucer on an oak shelf, a window onto
+// Santa Claus Village's night (the page's own background: the northern lights, snowy spruces, a lit
+// cabin) with a glowing advent star, a wreath, and a white brick fireplace with an oak
 // mantelpiece (a garland with small lights, candles, wooden trees and a tomte on it), birch logs
 // in the firebox, a basket of logs and a little potted fir on the oak floor. The flames and the
 // fire's glow are separate layers, so they can flicker without the drawing being repainted.
@@ -1618,11 +1619,8 @@ function fireplaceArt() {
     const t = a * Math.PI / 180;
     wreath.push(`<circle cx="${(200 + 37 * Math.cos(t)).toFixed(1)}" cy="${(252 + 37 * Math.sin(t)).toFixed(1)}" r="2.6" fill="#d9655a"/>`);
   }
-  const star = Array.from({ length: 16 }, (_, i) => {
-    const r = i % 2 ? 8 : 19;
-    const t = (i * 22.5 - 90) * Math.PI / 180;
-    return `${(317 + r * Math.cos(t)).toFixed(1)},${(124 + r * Math.sin(t)).toFixed(1)}`;
-  }).join(' ');
+  const spruce = (x, base, h) => `<path d="M${x} ${base - h}L${x - h * .3} ${base - h * .45}H${x + h * .3}ZM${x} ${base - h * .7}L${x - h * .4} ${base - h * .1}H${x + h * .4}ZM${x} ${base - h * .4}L${x - h * .48} ${base + 2}H${x + h * .48}Z" fill="#12142b"/>
+    <path d="M${x - h * .18} ${base - h * .62}L${x} ${base - h * .72}L${x + h * .18} ${base - h * .62}M${x - h * .26} ${base - h * .3}L${x} ${base - h * .42}L${x + h * .26} ${base - h * .3}" fill="none" stroke="#dfe6f7" stroke-width="1.6" stroke-linecap="round"/>`;
   const candle = (x, h) => `<circle cx="${x}" cy="${356 - h}" r="16" fill="url(#who-bulb)"/>
     <rect x="${x - 5}" y="${360 - h}" width="10" height="${h}" rx="2" fill="url(#who-wax)"/>
     <path d="M${x} ${347 - h}Q${x + 4} ${354 - h} ${x} ${358 - h}Q${x - 4} ${354 - h} ${x} ${347 - h}Z" fill="#ffc861"/>
@@ -1651,34 +1649,53 @@ function fireplaceArt() {
         <stop offset="0" stop-color="#eadcc4"/><stop offset=".5" stop-color="#fdf6ea"/><stop offset="1" stop-color="#dcc9a8"/>
       </linearGradient>
       <linearGradient id="who-night" x1="0" y1="0" x2="0" y2="1">
-        <stop offset="0" stop-color="#2a3b63"/><stop offset="1" stop-color="#55709e"/>
+        <stop offset="0" stop-color="#0c1529"/><stop offset=".6" stop-color="#1b1a33"/><stop offset="1" stop-color="#2c2140"/>
       </linearGradient>
+      <linearGradient id="who-aurora" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#9f8cff" stop-opacity="0"/><stop offset=".45" stop-color="#9f8cff" stop-opacity=".25"/>
+        <stop offset=".8" stop-color="#5ff0b0" stop-opacity=".7"/><stop offset="1" stop-color="#9dffd2" stop-opacity="0"/>
+      </linearGradient>
+      <filter id="who-blur"><feGaussianBlur stdDeviation="3"/></filter>
+      <clipPath id="who-glass"><rect x="261" y="73" width="110" height="182"/></clipPath>
       <radialGradient id="who-bulb"><stop offset="0" stop-color="#ffd98a" stop-opacity=".75"/><stop offset="1" stop-color="#ffd98a" stop-opacity="0"/></radialGradient>
-      <radialGradient id="who-lamp" cx=".5" cy=".3" r=".6"><stop offset="0" stop-color="#ffe7b8" stop-opacity=".8"/><stop offset="1" stop-color="#ffe7b8" stop-opacity="0"/></radialGradient>
-      <radialGradient id="who-starglow"><stop offset="0" stop-color="#ffd98a" stop-opacity=".85"/><stop offset=".45" stop-color="#ffcf7a" stop-opacity=".3"/><stop offset="1" stop-color="#ffcf7a" stop-opacity="0"/></radialGradient>
     </defs>
 
-    <ellipse cx="72" cy="190" rx="110" ry="90" fill="url(#who-lamp)"/>
-    <path d="M72 -400V116" stroke="#7a6656" stroke-width="1.6"/>
-    <path d="M44 150C44 128 57 116 72 116C87 116 100 128 100 150Z" fill="#fbf4e8"/>
-    <path d="M30 164C40 150 104 150 114 164L111 167C100 159 44 159 33 167Z" fill="#fbf4e8"/>
-    <ellipse cx="72" cy="151" rx="28" ry="4" fill="#efe0c8"/>
-    <ellipse cx="72" cy="156" rx="11" ry="4" fill="#fff6dc"/>
+    <rect x="28" y="207" width="114" height="3" rx="1.5" fill="#5a3b28" opacity=".08"/>
+    <rect x="24" y="200" width="122" height="7" rx="1.5" fill="url(#who-oak)"/>
+    <rect x="24" y="200" width="122" height="1.6" rx=".8" fill="#f0d6b0"/>
+    <path d="M47 189C39 187 34 181 30 172L34.5 170.5C38 177 42 181 49 182Z" fill="#f4eee4" stroke="#d6c6b0" stroke-width="1"/>
+    <path d="M80 178C93 177 93 195 80 195" fill="none" stroke="#d6c6b0" stroke-width="6.5" stroke-linecap="round"/>
+    <path d="M80 178C93 177 93 195 80 195" fill="none" stroke="#f4eee4" stroke-width="4.2" stroke-linecap="round"/>
+    <path d="M45 200C38 190 40 172 62 170C84 172 86 190 79 200Z" fill="#fdfaf5" stroke="#d6c6b0" stroke-width="1"/>
+    <path d="M73 172C82 177 84 190 79 200H71C76 190 76 179 73 172Z" fill="#5a3b28" opacity=".07"/>
+    <path d="M42 186Q62 191 82 186" fill="none" stroke="#7f9cba" stroke-width="3"/>
+    ${[[50, 179], [62, 177], [74, 179], [54, 194], [70, 194]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="1.6" fill="#7f9cba"/>`).join('')}
+    <path d="M45 200C42 193 41 186 43 180C45 189 48 196 52 200Z" fill="#5a3b28" opacity=".07"/>
+    <path d="M50 170Q62 159 74 170Z" fill="#f4eee4" stroke="#d6c6b0" stroke-width="1"/>
+    <ellipse cx="62" cy="170" rx="14" ry="3.2" fill="#e9dfd0" stroke="#d6c6b0" stroke-width="1"/>
+    <circle cx="62" cy="160.5" r="3" fill="#7f9cba"/>
+    <ellipse cx="118" cy="199" rx="17" ry="3.6" fill="#f4eee4" stroke="#d6c6b0" stroke-width="1"/>
+    <path d="M127.5 189C135 189 135 196 128.5 196" fill="none" stroke="#d6c6b0" stroke-width="5" stroke-linecap="round"/>
+    <path d="M127.5 189C135 189 135 196 128.5 196" fill="none" stroke="#f4eee4" stroke-width="2.8" stroke-linecap="round"/>
+    <path d="M106 198H130L127 187H109Z" fill="#fdfaf5" stroke="#d6c6b0" stroke-width="1"/>
+    <path d="M107 194H129" stroke="#7f9cba" stroke-width="2.4"/>
+    <ellipse cx="118" cy="187" rx="8" ry="1.6" fill="#e9dfd0" stroke="#d6c6b0" stroke-width="1"/>
 
     <rect x="252" y="64" width="128" height="200" rx="4" fill="#fdfbf7"/>
-    <rect x="261" y="73" width="110" height="182" fill="url(#who-night)"/>
-    <path d="M270 238l9-22 9 22ZM283 240l7-16 7 16ZM346 240l8-20 8 20Z" fill="#33466c"/>
-    <path d="M261 238Q296 222 326 234Q350 242 371 228V255H261Z" fill="#e6edf6"/>
-    ${[[272, 92], [300, 84], [356, 96], [344, 150], [280, 176], [362, 196], [292, 206], [330, 186]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="1.8" fill="#fff" opacity=".85"/>`).join('')}
-    <rect x="314" y="73" width="4" height="182" fill="#fdfbf7"/>
-    <rect x="261" y="160" width="110" height="4" fill="#fdfbf7"/>
-    <circle cx="317" cy="124" r="52" fill="url(#who-starglow)"/>
-    <path d="M317 73V104" stroke="#e9dccb" stroke-width="1.2"/>
-    <polygon points="${star}" fill="#fff0c8"/>
+    <g clip-path="url(#who-glass)">
+      <rect x="261" y="73" width="110" height="182" fill="url(#who-night)"/>
+      <path d="M240 168C268 140 296 176 322 150C344 128 364 156 392 136V112C364 132 344 104 322 126C296 152 268 116 240 144Z" fill="url(#who-aurora)" filter="url(#who-blur)"/>
+      ${[[272, 92], [300, 84], [356, 96], [344, 186], [280, 196], [362, 202], [296, 210]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="1.4" fill="#fff" opacity=".8"/>`).join('')}
+      <path d="M261 228Q300 216 330 226Q352 232 371 222V255H261Z" fill="#c3cdea"/>
+      ${spruce(270, 238, 30)}${spruce(284, 240, 21)}${spruce(358, 236, 28)}${spruce(369, 238, 19)}
+      <circle cx="336" cy="229" r="10" fill="url(#who-bulb)"/>
+      <rect x="325" y="222" width="22" height="14" fill="#2a2238"/>
+      <path d="M321 223L336 211L351 223Z" fill="#dfe6f7"/>
+      <rect x="333" y="226" width="6" height="5" fill="#ffd98a"/>
+      <path d="M261 240Q292 228 318 236Q344 244 371 232V255H261Z" fill="#dfe6f7"/>
+    </g>
     <rect x="244" y="262" width="144" height="9" rx="2" fill="#f4eee5"/>
     <rect x="244" y="271" width="144" height="3" fill="#e2d5c3"/>
-    <path d="M274 262l-3-16h22l-3 16Z" fill="#c9765a"/>
-    <path d="M282 247C276 236 270 232 266 233C272 238 276 242 279 247ZM283 246C284 234 282 226 279 222C286 228 288 236 286 246ZM285 247C292 238 299 236 303 238C297 241 292 244 288 248Z" fill="#628b6b"/>
 
     <path d="M200 160V210" stroke="#d9655a" stroke-width="2"/>
     <circle cx="200" cy="159" r="2" fill="#b9a58c"/>
@@ -1731,7 +1748,79 @@ function fireplaceArt() {
     <span class="who-flame is-outer"></span><span class="who-flame is-left"></span>
     <span class="who-flame is-right"></span><span class="who-flame is-inner"></span>
   </div>
-  <div class="who-glow" aria-hidden="true"></div>`;
+  <div class="who-glow" aria-hidden="true"></div>
+  <div class="who-panes" aria-hidden="true"><svg viewBox="244 64 144 216">
+    <rect x="314" y="73" width="4" height="182" fill="#fdfbf7"/>
+    <rect x="261" y="160" width="110" height="4" fill="#fdfbf7"/>
+    <path d="M317 73V104" stroke="#e9dccb" stroke-width="1.2"/>
+    <path d="M274 262l-3-16h22l-3 16Z" fill="#c9765a"/>
+    <path d="M282 247C276 236 270 232 266 233C272 238 276 242 279 247ZM283 246C284 234 282 226 279 222C286 228 288 236 286 246ZM285 247C292 238 299 236 303 238C297 241 292 244 288 248Z" fill="#628b6b"/>
+  </svg></div>
+  <div class="who-star" aria-hidden="true" data-who-star><svg viewBox="-52 -52 104 104"><polygon points="${ADVENT_STAR}" fill="#fff0c8"/></svg></div>`;
+}
+
+// The advent star's sixteen points, around its middle.
+const ADVENT_STAR = Array.from({ length: 16 }, (_, i) => {
+  const r = i % 2 ? 8 : 19;
+  const t = (i * 22.5 - 90) * Math.PI / 180;
+  return `${(r * Math.cos(t)).toFixed(1)},${(r * Math.sin(t)).toFixed(1)}`;
+}).join(' ');
+// The window's glass in the room's art (400 × 760): its middle and size.
+const WINDOW_GLASS = { x: 316, y: 164, w: 110, h: 182 };
+// How much further in the room goes while it fades, past covering the screen (who-through).
+const THROUGH_WINDOW_ON = 1.35;
+// From a stocking's tap to the night outside, in step with the room's animation (who-through).
+const THROUGH_WINDOW_MS = 2000;
+
+// After a stocking is chosen: in through the window and out into the night, where Santa Claus
+// Village is (the page's own background). The room moves so the glass comes to the middle of the
+// screen and grows until its night covers it, then fades into the page's. The advent star leaves
+// the room and shrinks to a far star; once the question closes it stays over the page a moment
+// and melts into the sky.
+function throughWindow(dialog, role) {
+  const art = $('.who-art', dialog).getBoundingClientRect();
+  const unit = art.width / 400;
+  const glass = { x: art.left + WINDOW_GLASS.x * unit, y: art.top + WINDOW_GLASS.y * unit };
+  const zoom = Math.max(innerWidth / (WINDOW_GLASS.w * unit), innerHeight / (WINDOW_GLASS.h * unit)) * 1.08;
+  const body = $('.who-body', dialog);
+  const box = body.getBoundingClientRect();
+  body.style.transformOrigin = `${glass.x - box.left}px ${glass.y - box.top}px`;
+  dialog.style.setProperty('--dx', `${innerWidth / 2 - glass.x}px`);
+  dialog.style.setProperty('--dy', `${innerHeight / 2 - glass.y}px`);
+  dialog.style.setProperty('--zoom', String(zoom));
+  // The star goes where the zoom takes its place on the screen, getting smaller instead of larger.
+  const star = $('[data-who-star]', dialog);
+  const at = star.getBoundingClientRect();
+  const middle = { x: at.left + at.width / 2, y: at.top + at.height / 2 };
+  const to = scale => `${innerWidth / 2 + scale * (middle.x - glass.x) - middle.x}px`;
+  const down = scale => `${innerHeight / 2 + scale * (middle.y - glass.y) - middle.y}px`;
+  star.style.cssText = `left: ${at.left}px; top: ${at.top}px; width: ${at.width}px; --sx: ${to(zoom)}; --sy: ${down(zoom)};`
+    + ` --sx2: ${to(zoom * THROUGH_WINDOW_ON)}; --sy2: ${down(zoom * THROUGH_WINDOW_ON)}`;
+  star.classList.add('is-free');
+  dialog.append(star);
+  dialog.classList.add('is-leaving');
+  setTimeout(() => {
+    const left = star.getBoundingClientRect();
+    const sky = node('div', 'arrival-star');
+    sky.setAttribute('aria-hidden', 'true');
+    sky.innerHTML = star.innerHTML;
+    sky.style.cssText = `left: ${left.left}px; top: ${left.top}px; width: ${left.width}px; height: ${left.height}px`;
+    sky.addEventListener('animationend', () => sky.remove(), { once: true });
+    document.body.append(sky);
+    dialog.close(role);
+  }, THROUGH_WINDOW_MS);
+}
+
+// The room as it was, for when the question is asked again ("ちがう？").
+function resetWhoRoom(dialog) {
+  dialog.classList.remove('is-leaving', 'is-fading');
+  $('.who-body', dialog).style.transformOrigin = '';
+  const star = $('[data-who-star]', dialog);
+  if (star && !star.closest('.who-scene')) {
+    star.classList.remove('is-free');
+    star.style.cssText = '';
+    $('[data-who-scene]', dialog).append(star);
+  }
 }
 
 // The eight-point star of the Fair Isle band, in stitches around its middle.
@@ -1795,21 +1884,27 @@ function askWho() {
   const dialog = $('#who');
   const scene = $('[data-who-scene]', dialog);
   if (!scene.querySelector('.who-art')) scene.insertAdjacentHTML('afterbegin', fireplaceArt());
+  resetWhoRoom(dialog);
   let picked = false;
   $('[data-who-choices]', dialog).replaceChildren(...ROLE_KEYS.map(role => {
     const button = node('button', `who-choice is-${role}`);
     button.value = role;
     button.setAttribute('aria-label', PEOPLE[role].name);
     button.insertAdjacentHTML('beforeend', stockingSvg(role));
-    // The stocking hops and lets its lights out before the question closes.
+    // The stocking hops and lets its lights out, and the room goes out through the window. With
+    // less motion asked for, the room only fades.
     button.addEventListener('click', event => {
-      if (reduceMotion.matches) return;
       event.preventDefault();
       if (picked) return;
       picked = true;
+      if (reduceMotion.matches) {
+        dialog.classList.add('is-fading');
+        setTimeout(() => dialog.close(role), 400);
+        return;
+      }
       button.classList.add('is-picked');
       sparkFrom(button, PEOPLE[role].stocking.spark);
-      setTimeout(() => dialog.close(role), 760);
+      throughWindow(dialog, role);
     });
     return button;
   }));
@@ -2164,10 +2259,11 @@ async function start() {
   await fetchPlans();
   await shareLocalStores();
   await seedListedStores();
-  // Who is here comes before the tree: asked on a new device, then a hello.
-  await identify();
   state.step = STEPS.find(entry => !stepDone(entry.key))?.key ?? 'area';
+  // The page under the question is ready (its hint shown), as it comes into view through the window.
   renderTree();
+  // Who is here comes before the ornaments: asked on a new device, then a hello.
+  await identify();
   measureObstacles();
   spawnStep();
   renderTree();
