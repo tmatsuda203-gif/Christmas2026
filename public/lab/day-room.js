@@ -1,4 +1,4 @@
-// The room of "どっちがあなた？" (400 × 760): a lived-in Nordic living room on a winter night, its
+// The room of "自分の靴下を選んでね" (400 × 760): a lived-in Nordic living room on a winter night, its
 // things in dusty colors (the wall and the stockings stay clean and bright). Not everything stands
 // quite straight: the picture hangs a little crooked, one Christmas card has fallen against
 // another, the garland sags, a nutcracker lies on the rug where it was dropped, a pair of slippers

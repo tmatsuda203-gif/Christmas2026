@@ -39,7 +39,7 @@ const AUTO_SCENES = ['skate', 'lights'];
 // each person now chooses any character once, and not the other person's.
 const PEOPLE = {
   // call: how the greeting calls them. startsOver: may start the other person over (the axes screen).
-  // stocking: their knitted stocking in "どっちがあなた？": its body, heel and toe, the Fair Isle
+  // stocking: their knitted stocking in "自分の靴下を選んでね": its body, heel and toe, the Fair Isle
   // band's ground, stars and zigzags, the name's thread and the lights that drift out when tapped.
   reindeer: { name: 'たくや', call: 'たくやくん', startsOver: true,
     stocking: { base: '#ffc99a', patch: '#ffdf8a', band: '#fff6e6', motif: '#ef8a4c', zig: '#f2bf4a', ink: '#8a4a1c', spark: '#f6b26b' } },

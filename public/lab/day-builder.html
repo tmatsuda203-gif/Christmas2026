@@ -132,8 +132,15 @@
   </dialog>
   <dialog class="who" id="who" aria-labelledby="who-title">
     <form method="dialog" class="who-body">
-      <h2 id="who-title" tabindex="-1" autofocus>どっちがあなた？</h2>
-      <p class="who-note">自分の靴下をタップしてね</p>
+      <h2 id="who-title" tabindex="-1" autofocus><span class="who-chalk">自分の靴下を選んでね</span><svg class="who-arrow" viewBox="0 0 24 40" aria-hidden="true"><path d="M12.5 3C10.5 13 14 23 12 34"/><path d="M5.5 26.5L12 35L18.5 26"/></svg></h2>
+      <svg class="who-defs" aria-hidden="true">
+        <filter id="who-chalk" x="-5%" y="-20%" width="110%" height="140%">
+          <feTurbulence type="fractalNoise" baseFrequency="1.1 .45" numOctaves="2" seed="4" result="grain"/>
+          <feDisplacementMap in="SourceGraphic" in2="grain" scale="1.8" xChannelSelector="R" yChannelSelector="G" result="rough"/>
+          <feColorMatrix in="grain" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 -2.8 2.25" result="dust"/>
+          <feComposite in="rough" in2="dust" operator="in"/>
+        </filter>
+      </svg>
       <div class="who-scene" data-who-scene>
         <div class="who-choices" data-who-choices></div>
       </div>
