@@ -365,7 +365,7 @@ function renderTree() {
   $('[data-hint]').innerHTML = done ? 'ぜんぶ飾れた！ <strong>確定</strong>すると、ふたりの軸が見られるよ' : hint;
   const finish = $('[data-finish]');
   const mine = state.role ? state.plans[state.role]?.plan : null;
-  finish.hidden = !done;
+  $('[data-finish-bar]').hidden = !done;
   $('.stage').classList.toggle('has-finish', done);
   // No link field on the area step, but its messages still show (a store from the shortcut can
   // arrive on any step).
@@ -394,7 +394,7 @@ function measureObstacles() {
   if (hang > 0) status.style.marginTop = `${Math.ceil(hang)}px`;
   const pad = 8;
   const box = rect => ({ left: rect.left - pad, top: rect.top - pad, right: rect.right + pad, bottom: rect.bottom + pad });
-  const rects = ['.top', '.link-bar', '.status', '[data-finish]:not([hidden])']
+  const rects = ['.top', '.link-bar', '.status', '[data-finish-bar]:not([hidden])']
     .map(selector => document.querySelector(selector))
     .filter(element => element && element.offsetParent !== null)
     .map(element => box(element.getBoundingClientRect()));
@@ -1373,7 +1373,6 @@ function openAreaSheet(areaId) {
     figure.append(img, node('figcaption', '', [entry.alt, entry.event].filter(Boolean).join(' · ')));
     return figure;
   }));
-  gallery.scrollLeft = 0;
   const skate = state.skateOf.get(area.id);
   const lights = state.lightsOf.get(area.id);
   $('[data-sheet-meta]', dialog).textContent = 'エリア';
@@ -1397,7 +1396,19 @@ function openAreaSheet(areaId) {
   link.rel = 'noopener noreferrer';
   buttons.push(link);
   $('[data-sheet-actions]', dialog).replaceChildren(...buttons);
+  showSheet(dialog);
+}
+
+// Every sheet opens at its top, its photos at the first one: a sheet scrolled down (or swiped
+// along) and closed must not leave the next one there. A closed dialog is not laid out, so the
+// scroll can only be set once it is shown; it is also cleared on closing.
+function showSheet(dialog) {
   dialog.showModal();
+  resetSheetScroll(dialog);
+}
+function resetSheetScroll(dialog) {
+  dialog.scrollTop = 0;
+  $('[data-sheet-gallery]', dialog).scrollLeft = 0;
 }
 
 function openSheet(item) {
@@ -1441,7 +1452,7 @@ function openSheet(item) {
     buttons.push(sheetButton('このオーナメントを消す', close(() => removeItem(item))));
   }
   $('[data-sheet-actions]', dialog).replaceChildren(...buttons);
-  dialog.showModal();
+  showSheet(dialog);
 }
 
 // ---- Confirming and the two axes -----------------------------------------------------------------
@@ -1553,7 +1564,7 @@ async function confirmPlan() {
     finish.disabled = false;
     renderTree();
     openAxes(revealIn);
-    announce('確定しました。ふたりの軸を表示します');
+    announce('確定したよ。ふたりの軸を表示するね');
   };
   if (reduceMotion.matches) {
     await saving;
@@ -1648,7 +1659,7 @@ function renderAxes() {
     lane.style.setProperty('--row', ROLES[row.role].color);
     if (!row.stops.length) {
       lane.append(node('p', 'axis-empty', state.online || row.role === state.role
-        ? 'まだツリーを飾っていないよ' : 'まだ届いていないよ（相手の選択はサーバーにつながると見られます）'));
+        ? 'まだツリーを飾っていないよ' : 'まだ届いていないよ（相手の選択は通信が完了すると見られるよ）'));
     }
     let lastY = -Infinity;
     row.stops.forEach(stop => {
@@ -1682,8 +1693,8 @@ function renderAxes() {
   $('[data-axes-clear]').hidden = !(state.role && state.plans[state.role]?.plan);
   const both = rows.every(row => row.stops.length);
   $('[data-axes-note]').innerHTML = both
-    ? (matches.size ? `おそろいが<strong>${matches.size}つ</strong>。♥の玉がふたりとも選んだもの` : 'ふたりの選んだ一日を見くらべてみて')
-    : '相手が確定すると、となりの列に並びます';
+    ? (matches.size ? `おそろいが<strong>${matches.size}つ</strong>。♥の玉がふたりとも選んだもの` : '選んだ一日を見くらべてみて')
+    : '相手が確定すると、となりの列に並ぶよ';
 }
 
 function resetAll() {
@@ -1691,7 +1702,7 @@ function resetAll() {
   state.picks = { cafe: null, dinner: null };
   switchStep('area');
   renderTree();
-  announce('最初からやり直します');
+  announce('最初からやり直すね');
 }
 
 // ---- Battery -------------------------------------------------------------------------------------
@@ -1757,7 +1768,7 @@ async function start() {
   renderTree();
   wake();
 
-  $('[data-reset]').addEventListener('click', resetAll);
+  document.querySelectorAll('[data-reset]').forEach(button => button.addEventListener('click', resetAll));
   $('[data-finish]').addEventListener('click', confirmPlan);
   $('[data-open-axes]').addEventListener('click', () => fetchPlans().then(openAxes));
   $('[data-axes-back]').addEventListener('click', closeAxes);
@@ -1768,6 +1779,7 @@ async function start() {
   });
   $('[data-role-name]').addEventListener('keydown', event => { if (event.key === 'Enter') event.preventDefault(); });
   $('#sheet').addEventListener('click', event => { if (event.target === event.currentTarget) event.currentTarget.close(); });
+  $('#sheet').addEventListener('close', event => resetSheetScroll(event.currentTarget));
 
   const form = $('[data-link-form]');
   const input = $('[data-link-input]');
