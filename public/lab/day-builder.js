@@ -1601,16 +1601,7 @@ const THROUGH_WINDOW_MS = 2000;
 // the room and shrinks to a far star; once the question closes it stays over the page a moment
 // and melts into the sky.
 function throughWindow(dialog, role) {
-  const art = $('.who-art', dialog).getBoundingClientRect();
-  const unit = art.width / 400;
-  const glass = { x: art.left + WINDOW_GLASS.x * unit, y: art.top + WINDOW_GLASS.y * unit };
-  const zoom = Math.max(innerWidth / (WINDOW_GLASS.w * unit), innerHeight / (WINDOW_GLASS.h * unit)) * 1.08;
-  const body = $('.who-body', dialog);
-  const box = body.getBoundingClientRect();
-  body.style.transformOrigin = `${glass.x - box.left}px ${glass.y - box.top}px`;
-  dialog.style.setProperty('--dx', `${innerWidth / 2 - glass.x}px`);
-  dialog.style.setProperty('--dy', `${innerHeight / 2 - glass.y}px`);
-  dialog.style.setProperty('--zoom', String(zoom));
+  const { glass, zoom } = aimAtWindow(dialog);
   // The star goes where the zoom takes its place on the screen, getting smaller instead of larger.
   const star = $('[data-who-star]', dialog);
   const at = star.getBoundingClientRect();
@@ -1634,9 +1625,55 @@ function throughWindow(dialog, role) {
   }, THROUGH_WINDOW_MS);
 }
 
+// Where the window's glass is on the screen and how much the room must grow for the glass to cover
+// it: the room grows from there (--dx, --dy, --zoom: who-in, who-through). Measured with the room
+// standing still.
+function aimAtWindow(dialog) {
+  const art = $('.who-art', dialog).getBoundingClientRect();
+  const unit = art.width / 400;
+  const glass = { x: art.left + WINDOW_GLASS.x * unit, y: art.top + WINDOW_GLASS.y * unit };
+  const zoom = Math.max(innerWidth / (WINDOW_GLASS.w * unit), innerHeight / (WINDOW_GLASS.h * unit)) * 1.08;
+  const body = $('.who-body', dialog);
+  const box = body.getBoundingClientRect();
+  body.style.transformOrigin = `${glass.x - box.left}px ${glass.y - box.top}px`;
+  dialog.style.setProperty('--dx', `${innerWidth / 2 - glass.x}px`);
+  dialog.style.setProperty('--dy', `${innerHeight / 2 - glass.y}px`);
+  dialog.style.setProperty('--zoom', String(zoom));
+  return { glass, zoom };
+}
+
+// The way in, the way out backwards: the room opens on the night seen through its window, which
+// covers the screen, and draws back until the whole room is there (who-in). The stockings wait
+// until it has stopped, so the way out is measured from the room standing still.
+// (The time is only a backstop, in case its end never comes: who-in itself takes 1.1 seconds.)
+const INTO_ROOM_MS = 1400;
+function intoRoom(dialog) {
+  aimAtWindow(dialog);
+  dialog.classList.add('is-entering');
+  const done = () => {
+    clearTimeout(intoRoom.timer);
+    dialog.classList.remove('is-entering');
+  };
+  clearTimeout(intoRoom.timer);
+  intoRoom.timer = setTimeout(done, INTO_ROOM_MS);
+  $('.who-body', dialog).addEventListener('animationend', function ended(event) {
+    if (event.animationName !== 'who-in') return;
+    event.currentTarget.removeEventListener('animationend', ended);
+    done();
+  });
+}
+
+// The fire's light on the stockings goes up and down with its light on the bricks (fire-glow).
+function syncFireLight(dialog) {
+  const lights = dialog.getAnimations?.({ subtree: true }).filter(animation => animation.animationName === 'fire-glow') ?? [];
+  const time = lights[0]?.currentTime ?? 0;
+  for (const light of lights.slice(1)) light.currentTime = time;
+}
+
 // The room as it was, for when the question is asked again ("ちがう？").
 function resetWhoRoom(dialog) {
-  dialog.classList.remove('is-leaving', 'is-fading');
+  clearTimeout(intoRoom.timer);
+  dialog.classList.remove('is-leaving', 'is-fading', 'is-entering');
   $('.who-body', dialog).style.transformOrigin = '';
   const star = $('[data-who-star]', dialog);
   if (star && !star.closest('.who-scene')) {
@@ -1649,6 +1686,58 @@ function resetWhoRoom(dialog) {
 // The eight-point star of the Fair Isle band, in stitches around its middle.
 const KNIT_STAR = [[0, -2], [0, -1], [0, 0], [0, 1], [0, 2], [-2, 0], [-1, 0], [1, 0], [2, 0], [-1, -1], [1, -1], [-1, 1], [1, 1]];
 
+// A stocking's leg and its cuff (viewBox 0 0 124 206): drawn by stockingSvg, and the shape the
+// fire's light falls on (who-firelight, a layer of its own so the drawing is not repainted).
+const STOCKING_BODY = 'M20 46H80V128C80 138 86 144 96 148L104 152C118 158 122 174 116 186C110 198 94 202 80 196L42 178C26 171 19 157 20 140Z';
+const STOCKING_SHAPE = `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 124 206'><path d='${STOCKING_BODY}'/><rect x='10' y='18' width='80' height='32' rx='7'/></svg>`)}")`;
+
+// The names embroidered on the cuffs: kana drawn by hand, one thread line per stroke, each in a
+// 20 x 20 box (y down). Drawn as lines rather than set in a font, so they look sewn by hand like the
+// room around them and show the same on every phone (no font is loaded or needed).
+const NAME_STITCHES = {
+  'く': ['M14 2.5C10.5 5.6 7.6 8.2 5.2 10.4C8.2 13 11.2 15.6 14.6 18.2'],
+  'た': [
+    'M3 6.6C5.8 6.4 8.4 6 11 5.4',
+    'M7.8 2.2C7.2 8 5.6 13.6 2.8 18.2',
+    'M11.2 10.2C13.2 9.7 15.2 9.5 17.2 9.8',
+    'M11 14.2C10.8 16.6 12.4 17.8 15 17.7C16 17.7 17 17.5 18.2 17.1'
+  ],
+  'や': [
+    'M2.6 9.8C7 7.8 12 6.5 15.6 7.1C18.6 7.7 18.6 11.1 16 12.5C15 13 13.7 13.1 12.6 12.8',
+    'M8.6 3.8C9.7 4.9 10.5 6.1 11 7.5',
+    'M5.4 2.6C6.9 8 8.6 13.4 10.4 18.6'
+  ],
+  'あ': [
+    'M4 6.2C7.5 6.1 11 5.7 14.8 5',
+    'M8.6 2.2C8 7.6 8.6 13 10.8 17.6',
+    'M13.8 8.6C11.6 13.6 8 17.4 5.2 16.6C3 16 3.2 13 5.8 11.4C8.8 9.6 13.8 9.4 16.2 11.4C18.6 13.4 17.6 17.2 13 18.6'
+  ],
+  'か': [
+    'M2.6 8.4C6 7.8 9.4 7.2 12 7.1C13.6 7 14.1 8.2 13.9 10C13.6 13 12.8 16 11.1 18C10.6 18.5 9.8 18.1 9 17.4',
+    'M7.8 2.6C7.5 8 6 13.6 3 18.4',
+    'M15.6 6.4C17 8 18 10 18.6 12.2'
+  ],
+  'り': [
+    'M5.6 3.4C5 7 5 10.4 6.2 13.4C6.6 12.4 7.2 11.4 8.1 10.6',
+    'M13.4 2.8C15.4 5.6 15.8 9.6 14.6 13C13.6 15.6 11.4 17.6 8.6 19'
+  ]
+};
+
+// A name sewn across the middle of the cuff (x 10-90, y 18-50) in the person's thread, with a faint
+// sheen along each stroke.
+function embroideredName(name, ink) {
+  const size = 19;
+  const gap = 1.5;
+  const chars = [...name];
+  const left = 50 - (chars.length * size + (chars.length - 1) * gap) / 2;
+  const strokes = chars.map((char, i) => `<g transform="translate(${left + i * (size + gap)} ${34 - size / 2}) scale(${size / 20})">`
+    + `${(NAME_STITCHES[char] ?? []).map(d => `<path d="${d}"/>`).join('')}</g>`).join('');
+  return `<g class="who-name" fill="none" stroke-linecap="round" stroke-linejoin="round">
+      <g stroke="${ink}" stroke-width="2.4">${strokes}</g>
+      <g stroke="#fff" stroke-opacity=".35" stroke-width=".65" transform="translate(-.3 -.35)">${strokes}</g>
+    </g>`;
+}
+
 // A knitted stocking on a brass hook: a ribbed cuff with the name embroidered on it, a Fair Isle
 // band (dots, zigzags, eight-point stars) across the leg, the heel and toe in a second color, and
 // knit stitches all over. Both point their toes to the right. Drawn like the room around them
@@ -1656,7 +1745,7 @@ const KNIT_STAR = [[0, -2], [0, -1], [0, 0], [0, 1], [0, 2], [-2, 0], [-1, 0], [
 // clean, bright colors.
 function stockingSvg(role) {
   const { base, patch, band, motif, zig, ink } = PEOPLE[role].stocking;
-  const body = 'M20 46H80V128C80 138 86 144 96 148L104 152C118 158 122 174 116 186C110 198 94 202 80 196L42 178C26 171 19 157 20 140Z';
+  const body = STOCKING_BODY;
   const stitch = (x, y, color) => `<rect x="${x - 1.5}" y="${y - 1.5}" width="3" height="3" fill="${color}"/>`;
   const zigzag = y => `<path d="M14 ${y}${Array.from({ length: 12 }, (_, i) => `L${20 + i * 6} ${i % 2 ? y : y + 5}`).join('')}" fill="none" stroke="${zig}" stroke-width="2.6"/>`;
   const knitBand = [
@@ -1695,7 +1784,7 @@ function stockingSvg(role) {
     <g clip-path="url(#cuff-${role})" stroke="#ebe0cf" stroke-width="1.4">${ribs}</g>
     <rect x="10" y="18" width="80" height="32" rx="7" fill="none" stroke="#56443a" stroke-opacity=".45" stroke-width="1.1" transform="translate(.9 -.6)"/>
     </g>
-    <text class="who-name" x="50" y="40" fill="${ink}">${PEOPLE[role].name}</text>
+    ${embroideredName(PEOPLE[role].name, ink)}
   </svg>`;
 }
 
@@ -1720,6 +1809,15 @@ function askWho() {
     button.value = role;
     button.setAttribute('aria-label', PEOPLE[role].name);
     button.insertAdjacentHTML('beforeend', stockingSvg(role));
+    const light = node('span', 'who-firelight');
+    light.setAttribute('aria-hidden', 'true');
+    light.style.setProperty('--shape', STOCKING_SHAPE);
+    button.append(light);
+    // The stocking gives a little under the finger as soon as it touches (not only once it lifts).
+    button.addEventListener('pointerdown', () => button.classList.add('is-pressed'));
+    for (const type of ['pointerup', 'pointercancel', 'pointerleave']) {
+      button.addEventListener(type, () => button.classList.remove('is-pressed'));
+    }
     // The stocking hops and lets its lights out, and the room goes out through the window. With
     // less motion asked for, the room only fades.
     button.addEventListener('click', event => {
@@ -1738,6 +1836,8 @@ function askWho() {
     return button;
   }));
   const answer = askInDialog(dialog, value => ROLE_KEYS.includes(value));
+  if (!reduceMotion.matches) intoRoom(dialog);
+  syncFireLight(dialog);
   // The room covers the page now, so the page can be there when the room goes out through the window.
   revealPage();
   return answer;
