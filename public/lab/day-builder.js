@@ -1714,7 +1714,7 @@ function resetAll() {
 // look the same. Snow, stars, meteors and the ornaments' swing only move layers, so they keep
 // their own smooth pace. A scene that has faded out stands still until it is shown again.
 const PACED_ANIMATIONS = new Set([
-  'window-blink', 'shimmer', 'train', 'aurora-wave', 'aurora-ray', 'smoke', 'cabin-flicker',
+  'window-blink', 'shimmer', 'train', 'smoke', 'cabin-flicker',
   'twinkle', 'star-blink', 'target-pulse'
 ]);
 const PACED_FPS = 15;

@@ -198,28 +198,45 @@ function pictureGallery(x) {
 
 // ---- Santa Claus Village (Finland), before an area is chosen ---------------------------------
 
-// Northern lights: a curtain of green rays hanging high in the sky (above the view box, which
-// draws outside itself). Its top edge, its length and its brightness all follow slow, smooth waves,
-// so it reads as one ribbon gently folding; each ray still brightens and fades on its own.
+// Northern lights: a soft curtain high in the sky (above the view box, which draws outside
+// itself), its bright green hem folding in slow waves and its glow fading up into violet. Thin
+// separate rays read on a phone as needles drifting about, so the curtain is drawn as one sheet:
+// slices placed edge to edge, then blurred together, with only broad, soft bands of light in it.
+// It is a picture of its own (auroraLayer), so it can sway without the town being drawn again.
 function aurora() {
   const rand = seeded(81);
-  // About two waves across a phone's width; the length and brightness lag behind the top edge,
-  // so each fold looks lit from within.
-  const top = x => -232 + 40 * Math.sin(x / 46 + .5) + 7 * Math.sin(x / 21);
-  const length = x => 112 + 32 * Math.sin(x / 46 + 2.1);
-  const glow = x => .4 + .26 * Math.sin(x / 46 + 1.3);
-  let rays = '';
-  for (let x = -700; x < 1100; x += 4.4) {
-    const y = top(x) + rand() * 2;
-    rays += `<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="2.6" height="${(length(x) + rand() * 6).toFixed(0)}" rx="1.3" fill="url(#aurora-ray)" opacity="${(glow(x) + rand() * .12).toFixed(2)}" class="ray r${1 + Math.floor(rand() * 3)}"/>`;
+  // The hem: about two folds across a phone's width. The curtain rises from it, taller and
+  // brighter where a fold faces us.
+  const hem = x => -150 + 30 * Math.sin(x / 52 + .5) + 8 * Math.sin(x / 23 + 1.1);
+  const height = x => 100 + 30 * Math.sin(x / 52 + 2.2) + 12 * Math.sin(x / 31);
+  const glow = x => .58 + .22 * Math.sin(x / 52 + 1.4) + .1 * Math.sin(x / 9 + rand() * .4);
+  const slice = 3;
+  let sheet = '';
+  for (let x = -700; x < 1100; x += slice) {
+    const top = hem(x) - height(x);
+    sheet += `<rect x="${x}" y="${top.toFixed(1)}" width="${slice}" height="${height(x).toFixed(1)}" opacity="${glow(x).toFixed(2)}"/>`;
   }
-  // A faint violet hem along the top, drawn as one smooth curve.
-  let hem = `M-700 ${(top(-700) - 4).toFixed(1)}`;
-  for (let x = -695; x <= 1100; x += 5) hem += ` L${x} ${(top(x) - 4).toFixed(1)}`;
-  return `<g class="aurora" opacity=".78">
-    <path d="${hem}" fill="none" stroke="#b49cff" stroke-width="16" stroke-linejoin="round" stroke-linecap="round" opacity=".07"/>
-    ${rays}
+  return `<g fill="url(#aurora-sheet)">
+    <g filter="url(#aurora-haze)" opacity=".45">${sheet}</g>
+    <g filter="url(#aurora-soft)">${sheet}</g>
   </g>`;
+}
+
+const AURORA_DEFS = `<defs>
+  <linearGradient id="aurora-sheet" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0" stop-color="#b9a4ff" stop-opacity="0"/>
+    <stop offset=".35" stop-color="#9f8cff" stop-opacity=".22"/>
+    <stop offset=".7" stop-color="#5ff0b0" stop-opacity=".55"/>
+    <stop offset=".92" stop-color="#9dffd2" stop-opacity=".95"/>
+    <stop offset="1" stop-color="#5ff0b0" stop-opacity="0"/>
+  </linearGradient>
+  <filter id="aurora-soft" filterUnits="userSpaceOnUse" x="-760" y="-360" width="1920" height="320"><feGaussianBlur stdDeviation="3.2"/></filter>
+  <filter id="aurora-haze" filterUnits="userSpaceOnUse" x="-760" y="-360" width="1920" height="320"><feGaussianBlur stdDeviation="14"/></filter>
+</defs>`;
+
+// The aurora as a layer behind Santa Claus Village: the same view box, so it lines up with it.
+function auroraLayer() {
+  return `<div class="skyline-scene skyline-aurora" data-scene="default"><svg viewBox="0 0 400 ${GROUND}" preserveAspectRatio="xMidYMax meet" xmlns="${NS}">${AURORA_DEFS}${aurora()}</svg></div>`;
 }
 
 // The snowfield in front. (A pale band of far hills behind the forest showed through its
@@ -305,7 +322,7 @@ function lanterns() {
 }
 
 function santaVillage() {
-  return aurora() + hills() + forest(71)
+  return hills() + forest(71)
     + cabin(18, 62, 30, { tower: true }) + cabin(318, 34, 20) + cabin(356, 30, 17)
     + reindeer(300, .8, -1) + reindeer(96, .7) + lanterns();
 }
@@ -320,7 +337,7 @@ function town(seed, keep = []) {
 }
 
 const SCENES = {
-  // Before an area is on the star: Santa Claus Village under the northern lights.
+  // Before an area is on the star: Santa Claus Village (under the northern lights, auroraLayer).
   default: santaVillage,
   roppongi: () => {
     const rand = seeded(21);
@@ -346,7 +363,6 @@ const SCENES = {
 
 const DEFS = `<defs>
   <linearGradient id="tower" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffb56b"/><stop offset=".6" stop-color="#ff7a3a"/><stop offset="1" stop-color="#c94f2a"/></linearGradient>
-  <linearGradient id="aurora-ray" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#c7b2ff" stop-opacity=".5"/><stop offset=".12" stop-color="#8dffc8" stop-opacity=".95"/><stop offset=".45" stop-color="#4fe6a0" stop-opacity=".5"/><stop offset="1" stop-color="#2fbf8a" stop-opacity="0"/></linearGradient>
   <linearGradient id="snow-ground" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#eef3ff"/><stop offset="1" stop-color="#aebbe0"/></linearGradient>
   <linearGradient id="water" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1d2350"/><stop offset="1" stop-color="#0e1028"/></linearGradient>
   <linearGradient id="rainbow" x1="0" x2="1"><stop offset="0" stop-color="#ff9ad5"/><stop offset=".33" stop-color="#ffe08a"/><stop offset=".66" stop-color="#9fe8c9"/><stop offset="1" stop-color="#9fc3ff"/></linearGradient>
@@ -355,7 +371,7 @@ const DEFS = `<defs>
 
 export function buildSkylines(container) {
   const ids = Object.keys(SCENES);
-  container.innerHTML = ids.map(id => `<svg class="skyline-scene" data-scene="${id}" viewBox="0 0 400 ${GROUND}" preserveAspectRatio="xMidYMax meet" xmlns="${NS}">${id === 'default' ? DEFS : ''}${SCENES[id]()}</svg>`).join('');
+  container.innerHTML = auroraLayer() + ids.map(id => `<svg class="skyline-scene" data-scene="${id}" viewBox="0 0 400 ${GROUND}" preserveAspectRatio="xMidYMax meet" xmlns="${NS}">${id === 'default' ? DEFS : ''}${SCENES[id]()}</svg>`).join('');
   showSkyline(container, null);
 }
 
