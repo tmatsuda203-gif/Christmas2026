@@ -4,6 +4,7 @@
 import { WALK_MAPS } from '../js/walk-map/walk-maps.js';
 import { buildSkylines, showSkyline } from './day-skyline.js';
 import { blowBlizzard } from './day-blizzard.js';
+import { fireplaceArt, WINDOW_GLASS } from './day-room.js';
 
 const BASE = new URL('../', location.href);
 const CUSTOM_KEY = 'christmas2026-day-builder-custom-v1';
@@ -1589,184 +1590,6 @@ function askInDialog(dialog, accept) {
   });
 }
 
-// The room of "どっちがあなた？" (400 × 760): a cream wall with a teapot and a teacup turned down on its saucer on an oak shelf, a window onto
-// Santa Claus Village's night (the page's own background: the northern lights, snowy spruces, a lit
-// cabin) with a glowing advent star, a wreath, and a white brick fireplace with an oak
-// mantelpiece (a garland with small lights, candles, wooden trees and a tomte on it), birch logs
-// in the firebox, a basket of logs and a little potted fir on the oak floor. The flames and the
-// fire's glow are separate layers, so they can flicker without the drawing being repainted.
-function fireplaceArt() {
-  const parts = [];
-  // The garland along the mantelpiece: fir sprigs, rounder eucalyptus leaves and small warm lights.
-  for (let x = 44, i = 0; x <= 356; x += 8, i++) {
-    parts.push(i % 3 === 1
-      ? `<circle cx="${x}" cy="${369 + (i % 2) * 2}" r="4.4" fill="#a3bba8"/>`
-      : `<ellipse cx="${x}" cy="${368 + (i % 2) * 3}" rx="8" ry="3.4" transform="rotate(${i % 2 ? 26 : -26} ${x} 370)" fill="${i % 2 ? '#4d7559' : '#628b6b'}"/>`);
-  }
-  for (let x = 52; x <= 350; x += 23) parts.push(`<circle cx="${x}" cy="370" r="7" fill="url(#who-bulb)"/><circle cx="${x}" cy="370" r="1.9" fill="#fff1c4"/>`);
-  const garland = parts.join('');
-  // The wreath: two rings of leaves, berries and a bow, hung on a ribbon.
-  const wreath = [];
-  for (let a = 0; a < 360; a += 15) {
-    for (const [r, shift, color] of [[40, 0, '#4d7559'], [33, 7.5, '#6f9a78']]) {
-      const t = (a + shift) * Math.PI / 180;
-      const x = (200 + r * Math.cos(t)).toFixed(1);
-      const y = (252 + r * Math.sin(t)).toFixed(1);
-      wreath.push(`<ellipse cx="${x}" cy="${y}" rx="10" ry="4.6" transform="rotate(${a + shift + 70} ${x} ${y})" fill="${color}"/>`);
-    }
-  }
-  for (const a of [20, 65, 110, 160, 205, 250, 320]) {
-    const t = a * Math.PI / 180;
-    wreath.push(`<circle cx="${(200 + 37 * Math.cos(t)).toFixed(1)}" cy="${(252 + 37 * Math.sin(t)).toFixed(1)}" r="2.6" fill="#d9655a"/>`);
-  }
-  const spruce = (x, base, h) => `<path d="M${x} ${base - h}L${x - h * .3} ${base - h * .45}H${x + h * .3}ZM${x} ${base - h * .7}L${x - h * .4} ${base - h * .1}H${x + h * .4}ZM${x} ${base - h * .4}L${x - h * .48} ${base + 2}H${x + h * .48}Z" fill="#12142b"/>
-    <path d="M${x - h * .18} ${base - h * .62}L${x} ${base - h * .72}L${x + h * .18} ${base - h * .62}M${x - h * .26} ${base - h * .3}L${x} ${base - h * .42}L${x + h * .26} ${base - h * .3}" fill="none" stroke="#dfe6f7" stroke-width="1.6" stroke-linecap="round"/>`;
-  const candle = (x, h) => `<circle cx="${x}" cy="${356 - h}" r="16" fill="url(#who-bulb)"/>
-    <rect x="${x - 5}" y="${360 - h}" width="10" height="${h}" rx="2" fill="url(#who-wax)"/>
-    <path d="M${x} ${347 - h}Q${x + 4} ${354 - h} ${x} ${358 - h}Q${x - 4} ${354 - h} ${x} ${347 - h}Z" fill="#ffc861"/>
-    <ellipse cx="${x}" cy="361" rx="9" ry="3" fill="#c9a25a"/><rect x="${x - 6}" y="358" width="12" height="4" rx="1.5" fill="#d8b36a"/>`;
-  const birch = (y, rotate, end) => `<g transform="rotate(${rotate} 200 ${y})">
-    <rect x="146" y="${y - 7}" width="108" height="14" rx="7" fill="#efe9df"/>
-    <path d="M160 ${y - 3}h7M182 ${y + 2}h10M206 ${y - 4}h6M226 ${y + 1}h9" stroke="#4a443e" stroke-width="2" stroke-linecap="round"/>
-    <ellipse cx="${end}" cy="${y}" rx="4.5" ry="7" fill="#d9be93"/></g>`;
-  return `<svg class="who-art" viewBox="0 0 400 760" aria-hidden="true">
-    <defs>
-      <pattern id="who-brick" width="30" height="14" patternUnits="userSpaceOnUse">
-        <rect width="30" height="14" fill="#ddd2c4"/>
-        <rect x=".8" y=".8" width="13.4" height="5.6" rx="1" fill="#f6f1ea"/><rect x="15.8" y=".8" width="13.4" height="5.6" rx="1" fill="#f1ebe2"/>
-        <rect x="-6.7" y="7.6" width="13.4" height="5.6" rx="1" fill="#f3ede5"/><rect x="8.3" y="7.6" width="13.4" height="5.6" rx="1" fill="#f8f4ee"/><rect x="23.3" y="7.6" width="13.4" height="5.6" rx="1" fill="#efe8de"/>
-      </pattern>
-      <radialGradient id="who-light" cx=".5" cy=".82" r=".62">
-        <stop offset="0" stop-color="#ffb25c" stop-opacity=".45"/><stop offset=".5" stop-color="#ff9a4c" stop-opacity=".12"/><stop offset="1" stop-color="#ff9a4c" stop-opacity="0"/>
-      </radialGradient>
-      <radialGradient id="who-box" cx=".5" cy="1" r=".95">
-        <stop offset="0" stop-color="#ffb05a"/><stop offset=".2" stop-color="#c8502a"/><stop offset=".48" stop-color="#3a1a14"/><stop offset="1" stop-color="#1c1513"/>
-      </radialGradient>
-      <linearGradient id="who-oak" x1="0" y1="0" x2="0" y2="1">
-        <stop offset="0" stop-color="#e2bf92"/><stop offset=".55" stop-color="#d1a774"/><stop offset="1" stop-color="#b98a58"/>
-      </linearGradient>
-      <linearGradient id="who-wax" x1="0" y1="0" x2="1" y2="0">
-        <stop offset="0" stop-color="#eadcc4"/><stop offset=".5" stop-color="#fdf6ea"/><stop offset="1" stop-color="#dcc9a8"/>
-      </linearGradient>
-      <linearGradient id="who-night" x1="0" y1="0" x2="0" y2="1">
-        <stop offset="0" stop-color="#0c1529"/><stop offset=".6" stop-color="#1b1a33"/><stop offset="1" stop-color="#2c2140"/>
-      </linearGradient>
-      <linearGradient id="who-aurora" x1="0" y1="0" x2="0" y2="1">
-        <stop offset="0" stop-color="#9f8cff" stop-opacity="0"/><stop offset=".45" stop-color="#9f8cff" stop-opacity=".25"/>
-        <stop offset=".8" stop-color="#5ff0b0" stop-opacity=".7"/><stop offset="1" stop-color="#9dffd2" stop-opacity="0"/>
-      </linearGradient>
-      <filter id="who-blur"><feGaussianBlur stdDeviation="3"/></filter>
-      <clipPath id="who-glass"><rect x="261" y="73" width="110" height="182"/></clipPath>
-      <radialGradient id="who-bulb"><stop offset="0" stop-color="#ffd98a" stop-opacity=".75"/><stop offset="1" stop-color="#ffd98a" stop-opacity="0"/></radialGradient>
-    </defs>
-
-    <rect x="28" y="207" width="114" height="3" rx="1.5" fill="#5a3b28" opacity=".08"/>
-    <rect x="24" y="200" width="122" height="7" rx="1.5" fill="url(#who-oak)"/>
-    <rect x="24" y="200" width="122" height="1.6" rx=".8" fill="#f0d6b0"/>
-    <path d="M47 189C39 187 34 181 30 172L34.5 170.5C38 177 42 181 49 182Z" fill="#f4eee4" stroke="#d6c6b0" stroke-width="1"/>
-    <path d="M80 178C93 177 93 195 80 195" fill="none" stroke="#d6c6b0" stroke-width="6.5" stroke-linecap="round"/>
-    <path d="M80 178C93 177 93 195 80 195" fill="none" stroke="#f4eee4" stroke-width="4.2" stroke-linecap="round"/>
-    <path d="M45 200C38 190 40 172 62 170C84 172 86 190 79 200Z" fill="#fdfaf5" stroke="#d6c6b0" stroke-width="1"/>
-    <path d="M73 172C82 177 84 190 79 200H71C76 190 76 179 73 172Z" fill="#5a3b28" opacity=".07"/>
-    <path d="M42 186Q62 191 82 186" fill="none" stroke="#7f9cba" stroke-width="3"/>
-    ${[[50, 179], [62, 177], [74, 179], [54, 194], [70, 194]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="1.6" fill="#7f9cba"/>`).join('')}
-    <path d="M45 200C42 193 41 186 43 180C45 189 48 196 52 200Z" fill="#5a3b28" opacity=".07"/>
-    <path d="M50 170Q62 159 74 170Z" fill="#f4eee4" stroke="#d6c6b0" stroke-width="1"/>
-    <ellipse cx="62" cy="170" rx="14" ry="3.2" fill="#e9dfd0" stroke="#d6c6b0" stroke-width="1"/>
-    <circle cx="62" cy="160.5" r="3" fill="#7f9cba"/>
-    <ellipse cx="118" cy="199" rx="17" ry="3.6" fill="#f4eee4" stroke="#d6c6b0" stroke-width="1"/>
-    <path d="M127.5 189C135 189 135 196 128.5 196" fill="none" stroke="#d6c6b0" stroke-width="5" stroke-linecap="round"/>
-    <path d="M127.5 189C135 189 135 196 128.5 196" fill="none" stroke="#f4eee4" stroke-width="2.8" stroke-linecap="round"/>
-    <path d="M106 198H130L127 187H109Z" fill="#fdfaf5" stroke="#d6c6b0" stroke-width="1"/>
-    <path d="M107 194H129" stroke="#7f9cba" stroke-width="2.4"/>
-    <ellipse cx="118" cy="187" rx="8" ry="1.6" fill="#e9dfd0" stroke="#d6c6b0" stroke-width="1"/>
-
-    <rect x="252" y="64" width="128" height="200" rx="4" fill="#fdfbf7"/>
-    <g clip-path="url(#who-glass)">
-      <rect x="261" y="73" width="110" height="182" fill="url(#who-night)"/>
-      <path d="M240 168C268 140 296 176 322 150C344 128 364 156 392 136V112C364 132 344 104 322 126C296 152 268 116 240 144Z" fill="url(#who-aurora)" filter="url(#who-blur)"/>
-      ${[[272, 92], [300, 84], [356, 96], [344, 186], [280, 196], [362, 202], [296, 210]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="1.4" fill="#fff" opacity=".8"/>`).join('')}
-      <path d="M261 228Q300 216 330 226Q352 232 371 222V255H261Z" fill="#c3cdea"/>
-      ${spruce(270, 238, 30)}${spruce(284, 240, 21)}${spruce(358, 236, 28)}${spruce(369, 238, 19)}
-      <circle cx="336" cy="229" r="10" fill="url(#who-bulb)"/>
-      <rect x="325" y="222" width="22" height="14" fill="#2a2238"/>
-      <path d="M321 223L336 211L351 223Z" fill="#dfe6f7"/>
-      <rect x="333" y="226" width="6" height="5" fill="#ffd98a"/>
-      <path d="M261 240Q292 228 318 236Q344 244 371 232V255H261Z" fill="#dfe6f7"/>
-    </g>
-    <rect x="244" y="262" width="144" height="9" rx="2" fill="#f4eee5"/>
-    <rect x="244" y="271" width="144" height="3" fill="#e2d5c3"/>
-
-    <path d="M200 160V210" stroke="#d9655a" stroke-width="2"/>
-    <circle cx="200" cy="159" r="2" fill="#b9a58c"/>
-    ${wreath.join('')}
-    <path d="M200 292C190 284 182 286 184 293C186 299 194 297 200 292ZM200 292C210 284 218 286 216 293C214 299 206 297 200 292ZM198 292L190 310M202 292L210 310" fill="#e07a6a" stroke="#e07a6a" stroke-width="3" stroke-linecap="round"/>
-
-    <rect x="64" y="392" width="272" height="308" fill="url(#who-brick)"/>
-    <rect x="64" y="392" width="272" height="308" fill="url(#who-light)"/>
-    <rect x="64" y="392" width="272" height="14" fill="#8a6a52" opacity=".12"/>
-    <path d="M128 700V582Q128 528 200 528Q272 528 272 582V700Z" fill="#e6ddd0"/>
-    <path d="M140 700V586Q140 542 200 542Q260 542 260 586V700Z" fill="url(#who-box)"/>
-    <ellipse cx="200" cy="690" rx="52" ry="7" fill="#ff7a2e" opacity=".7"/>
-    ${birch(682, -7, 250)}${birch(682, 7, 150)}
-    <rect x="104" y="696" width="192" height="12" rx="2" fill="#cfc9c1"/>
-    <rect x="104" y="696" width="192" height="2.5" fill="#e9e4dd"/>
-    <clipPath id="who-rug"><path d="M98 714H302L326 758H74Z"/></clipPath>
-    <path d="M98 714H302L326 758H74Z" fill="#f4ede1"/>
-    <g clip-path="url(#who-rug)">
-      <rect x="60" y="721" width="280" height="4" fill="#d9776a" opacity=".75"/>
-      <rect x="60" y="729" width="280" height="2" fill="#7f9cba" opacity=".8"/>
-      <rect x="60" y="737" width="280" height="6" fill="#e9c98f" opacity=".8"/>
-      <rect x="60" y="747" width="280" height="2" fill="#7f9cba" opacity=".8"/>
-      <rect x="60" y="752" width="280" height="4" fill="#d9776a" opacity=".75"/>
-    </g>
-    <path d="M${Array.from({ length: 26 }, (_, i) => `${78 + i * 9.6} 758v4`).join('M')}" stroke="#e6dccb" stroke-width="1.4"/>
-
-    <rect x="48" y="388" width="304" height="7" fill="#a87d52"/>
-    <rect x="40" y="372" width="320" height="18" rx="3" fill="url(#who-oak)"/>
-    <rect x="40" y="372" width="320" height="2.5" rx="1" fill="#f0d6b0"/>
-    ${candle(66, 34)}${candle(84, 22)}
-    <path d="M298 360l11-34 11 34ZM316 360l8-24 8 24Z" fill="#e2c39a"/>
-    <path d="M309 326v34M324 336v24" stroke="#c9a676" stroke-width="1"/>
-    <path d="M336 360c0-14 4-22 10-22s10 8 10 22Z" fill="#9aabbf"/>
-    <path d="M335 340L346 304L357 340Z" fill="#d9655a"/>
-    <path d="M337 340c2 10 16 10 18 0c-4 3-14 3-18 0Z" fill="#fbf7f0"/>
-    <circle cx="346" cy="341" r="3" fill="#f3b99a"/>
-    ${garland}
-
-    <path d="M12 660H62L58 704H16Z" fill="#c99c6a"/>
-    <path d="M14 672H60M15 684H59M16 696H58" stroke="#a87a4a" stroke-width="2"/>
-    <g transform="rotate(-12 30 652)"><rect x="20" y="636" width="13" height="30" rx="6.5" fill="#efe9df"/><path d="M24 644v4M29 654v5" stroke="#4a443e" stroke-width="2" stroke-linecap="round"/></g>
-    <g transform="rotate(10 46 652)"><rect x="38" y="632" width="13" height="34" rx="6.5" fill="#f3eee6"/><path d="M42 640v5M47 652v4" stroke="#4a443e" stroke-width="2" stroke-linecap="round"/></g>
-    <path d="M366 596L346 640H386ZM366 618L341 664H391ZM366 640L337 684H395Z" fill="#4d7559"/>
-    <path d="M366 606L352 640M366 628L348 664M366 650L345 684" stroke="#628b6b" stroke-width="3" stroke-linecap="round"/>
-    <path d="M366 588l2.4 5 5.4.6-4 3.6 1.2 5.3-5-2.8-5 2.8 1.2-5.3-4-3.6 5.4-.6Z" fill="#e8b64a"/>
-    <path d="M350 684H382L378 704H354Z" fill="#f4efe8"/>
-    <rect x="348" y="682" width="36" height="5" rx="2" fill="#e7dfd3"/>
-  </svg>
-  <div class="who-flames" aria-hidden="true">
-    <span class="who-flame is-outer"></span><span class="who-flame is-left"></span>
-    <span class="who-flame is-right"></span><span class="who-flame is-inner"></span>
-  </div>
-  <div class="who-glow" aria-hidden="true"></div>
-  <div class="who-panes" aria-hidden="true"><svg viewBox="244 64 144 216">
-    <rect x="314" y="73" width="4" height="182" fill="#fdfbf7"/>
-    <rect x="261" y="160" width="110" height="4" fill="#fdfbf7"/>
-    <path d="M317 73V104" stroke="#e9dccb" stroke-width="1.2"/>
-    <path d="M274 262l-3-16h22l-3 16Z" fill="#c9765a"/>
-    <path d="M282 247C276 236 270 232 266 233C272 238 276 242 279 247ZM283 246C284 234 282 226 279 222C286 228 288 236 286 246ZM285 247C292 238 299 236 303 238C297 241 292 244 288 248Z" fill="#628b6b"/>
-  </svg></div>
-  <div class="who-star" aria-hidden="true" data-who-star><svg viewBox="-52 -52 104 104"><polygon points="${ADVENT_STAR}" fill="#fff0c8"/></svg></div>`;
-}
-
-// The advent star's sixteen points, around its middle.
-const ADVENT_STAR = Array.from({ length: 16 }, (_, i) => {
-  const r = i % 2 ? 8 : 19;
-  const t = (i * 22.5 - 90) * Math.PI / 180;
-  return `${(r * Math.cos(t)).toFixed(1)},${(r * Math.sin(t)).toFixed(1)}`;
-}).join(' ');
-// The window's glass in the room's art (400 × 760): its middle and size.
-const WINDOW_GLASS = { x: 316, y: 164, w: 110, h: 182 };
 // How much further in the room goes while it fades, past covering the screen (who-through).
 const THROUGH_WINDOW_ON = 1.35;
 // From a stocking's tap to the night outside, in step with the room's animation (who-through).
@@ -1828,7 +1651,9 @@ const KNIT_STAR = [[0, -2], [0, -1], [0, 0], [0, 1], [0, 2], [-2, 0], [-1, 0], [
 
 // A knitted stocking on a brass hook: a ribbed cuff with the name embroidered on it, a Fair Isle
 // band (dots, zigzags, eight-point stars) across the leg, the heel and toe in a second color, and
-// knit stitches all over. Both point their toes to the right.
+// knit stitches all over. Both point their toes to the right. Drawn like the room around them
+// (day-room.js), warped a little by hand with a brown line a little off the fill, but in their own
+// clean, bright colors.
 function stockingSvg(role) {
   const { base, patch, band, motif, zig, ink } = PEOPLE[role].stocking;
   const body = 'M20 46H80V128C80 138 86 144 96 148L104 152C118 158 122 174 116 186C110 198 94 202 80 196L42 178C26 171 19 157 20 140Z';
@@ -1853,6 +1678,7 @@ function stockingSvg(role) {
         <stop offset=".78" stop-color="#5a3b28" stop-opacity="0"/><stop offset="1" stop-color="#5a3b28" stop-opacity=".14"/>
       </linearGradient>
     </defs>
+    <g filter="url(#who-hand)">
     <path d="${body}" fill="${base}"/>
     <g clip-path="url(#leg-${role})">
       ${knitBand}
@@ -1864,8 +1690,11 @@ function stockingSvg(role) {
     </g>
     <path d="M30 1V7C30 11 27 12 25 11" fill="none" stroke="#c9a25a" stroke-width="2.4" stroke-linecap="round"/>
     <path d="M25 10C19 12 18 18 21 22" fill="none" stroke="${patch}" stroke-width="3" stroke-linecap="round"/>
+    <path d="${body}" fill="none" stroke="#56443a" stroke-opacity=".5" stroke-width="1.2" transform="translate(.9 -.6)"/>
     <rect x="10" y="18" width="80" height="32" rx="7" fill="#fffaf2"/>
     <g clip-path="url(#cuff-${role})" stroke="#ebe0cf" stroke-width="1.4">${ribs}</g>
+    <rect x="10" y="18" width="80" height="32" rx="7" fill="none" stroke="#56443a" stroke-opacity=".45" stroke-width="1.1" transform="translate(.9 -.6)"/>
+    </g>
     <text class="who-name" x="50" y="40" fill="${ink}">${PEOPLE[role].name}</text>
   </svg>`;
 }

@@ -729,12 +729,13 @@ dialog::backdrop { background: rgba(6, 8, 20, .55); backdrop-filter: blur(3px); 
 .role h2:focus { outline: none; }
 .role-note { margin: 0; font-size: .72rem; color: var(--muted); }
 .role-choices { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .5rem; width: 100%; }
-/* "どっちがあなた？": the whole screen, a bright Nordic living room. Two knitted stockings with the
-   names hang from the mantelpiece of a white brick fireplace (day-builder.js draws the room and the
-   stockings: fireplaceArt, stockingSvg; たくや's pastel orange and yellow, あかり's pastel sky blue
-   and pink). The flames and their glow flicker, the stockings sway; the one tapped hops and lets a
-   few soft lights drift up out of it before the question closes. Only transform and opacity move.
-   The room's art is 400 × 760, at the bottom; the wall and the oak floor go on past it. */
+/* "どっちがあなた？": the whole screen, a lived-in Nordic living room in dusty colors. Two knitted
+   stockings with the names hang from the mantelpiece of a whitewashed brick fireplace (day-room.js
+   draws the room: fireplaceArt; day-builder.js the stockings: stockingSvg; たくや's pastel orange
+   and yellow, あかり's pastel sky blue and pink). The flames and their glow flicker, the stockings
+   sway; the one tapped hops and lets a few soft lights drift up out of it before the question
+   closes. Only transform and opacity move. The room's art is 400 × 760, at the bottom; the
+   cream wall (clean and bright, unlike the room's dusty things) and the oak floor go on past it. */
 .who {
   --scene-w: min(100vw, 30rem, calc((100dvh - 6.5rem) * 400 / 760));
   --floor-h: calc(var(--scene-w) * 64 / 400);
@@ -769,8 +770,8 @@ dialog::backdrop { background: rgba(6, 8, 20, .55); backdrop-filter: blur(3px); 
   inset: 0;
   z-index: -1;
   background:
-    linear-gradient(to top, #d9b88f 0, #e2c49c var(--floor-h), #fbf7f0 var(--floor-h), #fbf7f0 calc(var(--floor-h) + .45rem), #e9dccb calc(var(--floor-h) + .45rem), #e9dccb calc(var(--floor-h) + .6rem), transparent calc(var(--floor-h) + .6rem)),
-    repeating-linear-gradient(to top, transparent 0 1.7rem, #b8936a40 1.7rem calc(1.7rem + 1px)) 0 100% / 100% var(--floor-h) no-repeat,
+    linear-gradient(to top, #c8a87f 0, #d3b48c var(--floor-h), #fbf7f0 var(--floor-h), #fbf7f0 calc(var(--floor-h) + .45rem), #e2d4c0 calc(var(--floor-h) + .45rem), #e2d4c0 calc(var(--floor-h) + .6rem), transparent calc(var(--floor-h) + .6rem)),
+    repeating-linear-gradient(to top, transparent 0 1.7rem, #9a785640 1.7rem calc(1.7rem + 1px)) 0 100% / 100% var(--floor-h) no-repeat,
     radial-gradient(ellipse 80% 55% at 30% 18%, #fff6e6, #f6ecdd 55%, #efe2cf 100%);
 }
 .who h2 { position: relative; z-index: 2; margin: 0; font-family: var(--serif); font-size: 1.75rem; letter-spacing: .06em; }
@@ -849,9 +850,9 @@ dialog::backdrop { background: rgba(6, 8, 20, .55); backdrop-filter: blur(3px); 
   pointer-events: none;
 }
 .who-star svg, .arrival-star svg { display: block; width: 100%; height: 100%; }
-/* The window's bars and the plant on its sill: a layer of their own, gone before the room reaches
-   the glass, so the way out is clear. */
-.who-panes { position: absolute; left: 61%; top: 8.42%; width: 36%; height: 28.42%; pointer-events: none; }
+/* The window's bars, its curtain and the plant on its sill (viewBox 240 48 156 232 of the room): a
+   layer of their own, gone before the room reaches the glass, so the way out is clear. */
+.who-panes { position: absolute; left: 60%; top: 6.316%; width: 39%; height: 30.526%; pointer-events: none; }
 .who-panes svg { display: block; width: 100%; height: 100%; }
 /* After a stocking is chosen: the room moves in on the window until its night covers the screen
    (two thirds of the way), then goes on in while it fades into the page's own night (Santa Claus
