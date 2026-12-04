@@ -60,7 +60,9 @@ const state = {
   step: 'area', bubbles: [], pending: null, drag: null, suppressClickUntil: 0, advanceTimer: 0,
   obstacles: [], blockers: [], layout: '',
   // Ids of the area pages' listed stores the server has already received (see seedListedStores).
-  seeded: []
+  seeded: [],
+  // The area pages' listed stores (day-stores.json), and their chosen photos by store id.
+  listed: [], listedPhotos: new Map()
 };
 
 function node(tag, className, text) {
@@ -1134,10 +1136,13 @@ async function readStore(link) {
   return { url: link.url, name: link.name, address: link.address, photo: '', rating: null, cuisine: '', comment: '', ...place, unread: reason };
 }
 
+// A listed store shows the photo chosen for it now, even when the shared copy was sent with an
+// older one; a photo on this site (media/...) is read from the site's root.
 function customItem(entry) {
+  const photo = state.listedPhotos.get(entry.id) || entry.photo;
   return {
     id: entry.id, custom: true, scene: entry.scene, area: entry.area, url: entry.url,
-    name: entry.name, label: shortLabel(entry.name), photo: entry.photo, rating: entry.rating ?? null,
+    name: entry.name, label: shortLabel(entry.name), photo: photo ? new URL(photo, BASE).href : '', rating: entry.rating ?? null,
     place: entry.cuisine, line: entry.comment, km: entry.km,
     facts: [
       entry.rating ? `食べログ ${entry.rating.toFixed(2)}` : '', entry.address,
@@ -1190,12 +1195,17 @@ async function changeStores(body) {
 // The cafes and dinners listed on the area pages, read from Tabelog on a PC (Tabelog refuses this
 // site's server) by scripts/build_day_stores.py. Each is sent to the shared stores once: the server
 // remembers which, so one that someone removed does not come back.
-async function seedListedStores() {
-  if (!state.online) return;
+async function loadListedStores() {
   const listed = await fetch(new URL('lab/day-stores.json', BASE), { cache: 'no-store' })
     .then(response => (response.ok ? response.json() : [])).catch(() => []);
+  state.listed = Array.isArray(listed) ? listed.filter(store => store?.id) : [];
+  state.listedPhotos = new Map(state.listed.filter(store => typeof store.photo === 'string').map(store => [store.id, store.photo]));
+}
+
+async function seedListedStores() {
+  if (!state.online) return;
   const done = new Set(state.seeded);
-  const fresh = (Array.isArray(listed) ? listed : []).filter(store => store?.id && !done.has(store.id) && state.areaById.has(store.area));
+  const fresh = state.listed.filter(store => !done.has(store.id) && state.areaById.has(store.area));
   // With the distance from the nearest station of the store's own area, as for a pasted store.
   const withStation = store => {
     const near = Number.isFinite(store.lat) && Number.isFinite(store.lng)
@@ -1764,7 +1774,9 @@ async function start() {
     return;
   }
   buildTree();
-  // The shared stores come with the plans, before the first ornaments are hung.
+  // The shared stores come with the plans, before the first ornaments are hung (with the listed
+  // stores' chosen photos already known).
+  await loadListedStores();
   await fetchPlans();
   await shareLocalStores();
   await seedListedStores();

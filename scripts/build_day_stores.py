@@ -11,6 +11,9 @@ A card with store links but none on Tabelog is looked up with Tabelog's keyword 
 is kept only when it lies within the area's walk-map bounds (about 1 km around them). Cards without
 store links (a "warm drink" note, say) are not stores and are left out.
 Only a store's top page is read, a few seconds apart. Reviews and prices are not kept.
+The ornament photo is Tabelog's main photo of the store, which is often the room or the front, unless
+scripts/day_store_photos.json names a better one (a food photo chosen by eye from the area page's
+card or its collected store photos, public/content/store-photos.json).
 
     py -3 scripts/build_day_stores.py            # read every listed store
     py -3 scripts/build_day_stores.py --dry-run  # list what would be read, without reading
@@ -31,6 +34,7 @@ ROOT = Path(__file__).resolve().parents[1]
 CONTENT = ROOT / 'public' / 'content'
 OUTPUT = ROOT / 'public' / 'lab' / 'day-stores.json'
 WALK_MAPS = ROOT / 'public' / 'js' / 'walk-map' / 'walk-maps.js'
+PHOTO_PICKS = ROOT / 'scripts' / 'day_store_photos.json'
 SEARCH_URL = 'https://tabelog.com/tokyo/rstLst/?sw={}'
 MARGIN_DEGREES = 0.009  # about 1 km
 AREAS = ('roppongi', 'futakotamagawa', 'jingugaien', 'marunouchi', 'tatsumi-odaiba')
@@ -99,9 +103,19 @@ def read_store(url, opener=urlopen):
     return store
 
 
+def photo_picks():
+    """The chosen ornament photos, {store id: path under public/}; each must exist."""
+    picks = json.loads(PHOTO_PICKS.read_text(encoding='utf-8')) if PHOTO_PICKS.exists() else {}
+    for store_id, src in picks.items():
+        if not (ROOT / 'public' / src).is_file():
+            raise FileNotFoundError(f'{PHOTO_PICKS.name}: {store_id} の写真 {src} がありません')
+    return picks
+
+
 def build(dry_run=False, pause=PAUSE_SECONDS, opener=urlopen, log=print):
     stores, seen, missing, searched = [], set(), [], []
     bounds = area_bounds()
+    picks = photo_picks()
     reads = 0
     for area in AREAS:
         html = (CONTENT / f'{area}.html').read_text(encoding='utf-8')
@@ -147,7 +161,7 @@ def build(dry_run=False, pause=PAUSE_SECONDS, opener=urlopen, log=print):
                 searched.append(f'{area} {name} → 食べログ「{data["name"]}」 {url}')
             stores.append({
                 'id': store_id, 'url': url, 'name': name or data['name'], 'scene': scene, 'area': area,
-                'photo': data['photo'], 'rating': data['rating'], 'cuisine': data['cuisine'],
+                'photo': picks.get(store_id, data['photo']), 'rating': data['rating'], 'cuisine': data['cuisine'],
                 'comment': data['comment'], 'address': data['address'], 'lat': data['lat'], 'lng': data['lng'],
             })
             log(f'{area:15} {scene:6} {stores[-1]["name"]} ★{data["rating"]} {"写真あり" if data["photo"] else "写真なし"}')
