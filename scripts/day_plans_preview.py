@@ -81,7 +81,7 @@ def read_plans():
 
 def _avatar(role):
     entry = _plans.get(role)
-    return (entry.get('avatar') or role) if entry else None
+    return entry.get('avatar') if entry else None
 
 
 def write_plan(role, raw):

@@ -438,8 +438,8 @@ async function checkDayBuilderApis() {
   applyDayPlan(before, { role: 'reindeer', avatar: 'tree' });
   assert.equal(before.reindeer, null, 'Plans are replaced, never mutated');
   const legacy = { reindeer: null, snowman: { name: 'ゆき', plan: null } };
-  assert.equal(applyDayPlan(legacy, { role: 'reindeer', avatar: 'snowman' }).status, 409, "A plan saved before characters holds its slot's");
-  assert.equal(applyDayPlan(legacy, { role: 'snowman', avatar: 'snowman' }).status, 200);
+  assert.equal(applyDayPlan(legacy, { role: 'reindeer', avatar: 'snowman' }).status, 200, 'A plan saved before characters holds none');
+  assert.equal(applyDayPlan(legacy, { role: 'snowman', avatar: 'tree' }).status, 200, 'Its person chooses one');
 
   // The shared stores: added from Tabelog links, seen and removed by both people.
   const shop = n => ({ id: `tabelog-1318${String(n).padStart(4, '0')}`, url: `https://tabelog.com/tokyo/A1307/A130701/1318${String(n).padStart(4, '0')}/`,

@@ -725,6 +725,8 @@ dialog::backdrop { background: rgba(6, 8, 20, .55); backdrop-filter: blur(3px); 
 .role { width: min(100% - 1.5rem, 24rem); padding: 0; border: 1px solid var(--glass-line); border-radius: 1.4rem; background: #1b1930f5; }
 .role-body { display: grid; justify-items: center; gap: .7rem; margin: 0; padding: 1.4rem 1.2rem 1rem; text-align: center; }
 .role h2 { margin: 0; font-family: var(--serif); font-size: 1.3rem; }
+/* The heading takes the focus when a question opens, so no choice starts out ringed. */
+.role h2:focus { outline: none; }
 .role-note { margin: 0; font-size: .72rem; color: var(--muted); }
 .role-choices { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .5rem; width: 100%; }
 /* The two people: warm pastel orange and yellow for たくや, a pastel sunset of sky blue and pink for あかり. */

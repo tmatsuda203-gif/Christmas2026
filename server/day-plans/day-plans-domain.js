@@ -4,7 +4,8 @@
 // Each person holds one of two slots with the character they chose and a plan: the chosen area and
 // snapshots of the cafe and dinner stores, so the other person can see a store that was added
 // from a Tabelog link on another device. The slot names come from the first two characters; an
-// entry saved before characters could be chosen has no avatar and shows its slot's character.
+// entry saved before characters could be chosen has no avatar: it holds none, and its person is
+// asked for one (their plan is sent back with it).
 export const DAY_PLAN_ROLES = ['reindeer', 'snowman'];
 export const DAY_PLAN_AVATARS = ['reindeer', 'snowman', 'elf', 'gingerbread', 'polarbear', 'tree'];
 export const DAY_PLAN_MAX_BODY = 16000;
@@ -55,7 +56,7 @@ export function cleanDayPlanEntry(raw) {
   return entry;
 }
 
-export const dayPlanAvatar = (plans, role) => plans?.[role] ? plans[role].avatar ?? role : null;
+export const dayPlanAvatar = (plans, role) => plans?.[role]?.avatar ?? null;
 
 // Replace one person's entry. The body is { role, avatar, plan }. A slot keeps the character it
 // was taken with, and the other person's character cannot be taken: two new devices choosing at

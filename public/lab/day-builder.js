@@ -100,11 +100,10 @@ const sceneOf = key => SCENES.find(scene => scene.key === key);
 const stepOf = key => STEPS.find(step => step.key === key);
 const otherRole = role => ROLE_KEYS.find(key => key !== role);
 // A person's character, kept with them on the server: null until they choose one (a plan saved
-// before characters could be chosen has none and shows its key's character).
+// before characters could be chosen has none, and its person is asked).
 function avatarOf(role) {
-  const entry = state.plans[role];
-  if (!entry) return null;
-  return AVATAR_KEYS.includes(entry.avatar) ? entry.avatar : role;
+  const avatar = state.plans[role]?.avatar;
+  return AVATAR_KEYS.includes(avatar) ? avatar : null;
 }
 const avatarImage = avatar => image(new URL(`media/characters/${avatar}.svg`, BASE).href);
 
@@ -1623,9 +1622,10 @@ async function identify() {
     state.role = await askWho();
     localStorage.setItem(ROLE_KEY, state.role);
   }
-  while (!state.plans[state.role]) {
+  while (!avatarOf(state.role)) {
     const avatar = await askAvatar();
-    if (await savePlan({ avatar, plan: null })) break;
+    // A plan saved before characters could be chosen is kept.
+    if (await savePlan({ avatar, plan: state.plans[state.role]?.plan ?? null })) break;
     alert(`${PEOPLE[otherRole(state.role)].name}が先にそのキャラクターを選びました。選び直してね`);
   }
   renderTree();

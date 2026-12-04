@@ -54,6 +54,11 @@ class DayPlansTests(unittest.TestCase):
         self.assertEqual(write_plan('snowman', {'avatar': 'tree', 'plan': None})[0], 409, 'A slot keeps its character')
         self.assertEqual(write_plan('reindeer', {'avatar': 'tree', 'plan': None})[0], 200)
 
+    def test_plans_saved_before_characters_hold_none(self):
+        day_plans_preview._plans['snowman'] = {'name': 'ゆき', 'plan': None}
+        self.assertEqual(write_plan('reindeer', {'avatar': 'snowman', 'plan': None})[0], 200)
+        self.assertEqual(write_plan('snowman', {'avatar': 'tree', 'plan': None})[0], 200)
+
     def test_stores_are_shared_checked_and_limited(self):
         def shop(n, scene='cafe'):
             return {'id': 'tabelog-1318{:04d}'.format(n), 'url': 'https://tabelog.com/tokyo/A1307/A130701/1318{:04d}/'.format(n),
