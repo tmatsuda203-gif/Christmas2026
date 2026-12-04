@@ -28,6 +28,7 @@ const CURL_GROW = .1;           // how fast the spiral widens, per radian
 const BAND = 1.85;              // the wall of snow, in screen widths
 const EDGE = .38;               // its soft, billowing sides, in screen widths
 const COVER = .43;              // the page changes here (gust progress), in the middle of the white-out
+const HOLD_MAX = 8;             // the white-out waits at most this long (seconds) for the save
 const BLOW = .07;               // the tree starts to give way to the wind
 const FOG = [238, 243, 255];
 const FOG_SCALE = .25;          // the wall is soft: drawn small, then laid over the screen
@@ -285,14 +286,21 @@ export function blowBlizzard({ ready = Promise.resolve(), onCover = () => {} } =
       const dt = real * (clock >= DURATION ? 1 : TEMPO);
       last = now;
       seconds += dt;
-      const holding = !covered && clock >= COVER * DURATION && !isReady && waited < 8;
-      if (holding) waited += real; else clock += dt * 1000;
+      // The gust stops at the change of page until the plan is saved (or the wait runs out). It
+      // is held where it would cross that point, so it can never step past it in one frame.
+      const mayCover = isReady || waited >= HOLD_MAX;
+      if (!covered && !mayCover && clock + dt * 1000 >= COVER * DURATION) {
+        clock = COVER * DURATION;
+        waited += real;
+      } else {
+        clock += dt * 1000;
+      }
       const u = Math.min(1, clock / DURATION);
       if (!blown && u >= BLOW) {
         blown = true;
         document.body.classList.add('is-gust');
       }
-      if (!covered && u >= COVER) {
+      if (!covered && mayCover && clock >= COVER * DURATION) {
         covered = true;
         document.body.classList.remove('is-gust');
         onCover({ revealIn: Math.round(REVEAL_AT / TEMPO) });

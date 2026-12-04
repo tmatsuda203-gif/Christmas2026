@@ -1573,7 +1573,14 @@ async function confirmPlan() {
   }
   // A blizzard blows the tree away; the axes take its place in the white-out (once the plan is
   // saved: the snow holds until then) and come out of the snow as it passes.
-  await blowBlizzard({ ready: saving, onCover: ({ revealIn }) => show(revealIn) });
+  let shown = false;
+  // A save slower than the snow's longest wait arrives after the axes are up: draw them again.
+  saving.then(() => {
+    if (!shown) return;
+    renderTree();
+    if (!$('[data-axes]').hidden) renderAxes();
+  });
+  await blowBlizzard({ ready: saving, onCover: ({ revealIn }) => { shown = true; show(revealIn); } });
 }
 
 // revealIn: after a blizzard, the axes come out of the snow from the left once it has passed.
