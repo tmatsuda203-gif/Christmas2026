@@ -729,12 +729,15 @@ dialog::backdrop { background: rgba(6, 8, 20, .55); backdrop-filter: blur(3px); 
 .role h2:focus { outline: none; }
 .role-note { margin: 0; font-size: .72rem; color: var(--muted); }
 .role-choices { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .5rem; width: 100%; }
-/* "どっちがあなた？": the whole screen, a room lit by its fire. Two stockings with the names hang
-   from the mantelpiece (day-builder.js draws the fireplace and the stockings: fireplaceArt,
-   stockingSvg; たくや's warm pastel orange and yellow, あかり's a pastel sunset of sky blue and pink).
-   The flames and the room's glow flicker, the stockings sway; the one tapped hops and lets a few
-   soft lights drift up out of it before the question closes. Only transform and opacity move. */
+/* "どっちがあなた？": the whole screen, a bright Nordic living room. Two knitted stockings with the
+   names hang from the mantelpiece of a white brick fireplace (day-builder.js draws the room and the
+   stockings: fireplaceArt, stockingSvg; たくや's pastel orange and yellow, あかり's pastel sky blue
+   and pink). The flames and their glow flicker, the stockings sway; the one tapped hops and lets a
+   few soft lights drift up out of it before the question closes. Only transform and opacity move.
+   The room's art is 400 × 760, at the bottom; the wall and the oak floor go on past it. */
 .who {
+  --scene-w: min(100vw, 30rem, calc((100dvh - 6.5rem) * 400 / 760));
+  --floor-h: calc(var(--scene-w) * 64 / 400);
   width: 100%;
   max-width: none;
   height: 100%;
@@ -743,11 +746,12 @@ dialog::backdrop { background: rgba(6, 8, 20, .55); backdrop-filter: blur(3px); 
   padding: 0;
   border: 0;
   background:
-    repeating-linear-gradient(90deg, #ffe6c805 0 2px, transparent 2px 30px),
-    radial-gradient(ellipse 95% 62% at 50% 92%, #7c3c22 0%, #4c2523 36%, #26171f 68%, #150e17 100%);
-  color: #fff1dc;
+    linear-gradient(to top, #d9b88f 0, #e2c49c var(--floor-h), #fbf7f0 var(--floor-h), #fbf7f0 calc(var(--floor-h) + .45rem), #e9dccb calc(var(--floor-h) + .45rem), #e9dccb calc(var(--floor-h) + .6rem), transparent calc(var(--floor-h) + .6rem)),
+    repeating-linear-gradient(to top, transparent 0 1.7rem, #b8936a40 1.7rem calc(1.7rem + 1px)) 0 100% / 100% var(--floor-h) no-repeat,
+    radial-gradient(ellipse 80% 55% at 30% 18%, #fff6e6, #f6ecdd 55%, #efe2cf 100%);
+  color: #5a3b28;
 }
-.who::backdrop { background: #150e17; backdrop-filter: none; }
+.who::backdrop { background: #efe2cf; backdrop-filter: none; }
 .who-body {
   position: relative;
   display: flex;
@@ -755,17 +759,16 @@ dialog::backdrop { background: rgba(6, 8, 20, .55); backdrop-filter: blur(3px); 
   align-items: center;
   height: 100%;
   margin: 0;
-  padding: calc(env(safe-area-inset-top, 0px) + 7dvh) 0 0;
+  padding: calc(env(safe-area-inset-top, 0px) + 1.6rem) 0 0;
   overflow: hidden;
   text-align: center;
 }
-.who h2 { margin: 0; font-family: var(--serif); font-size: 1.8rem; letter-spacing: .06em; text-shadow: 0 0 1.2rem #ff9a4a55; }
+.who h2 { position: relative; z-index: 2; margin: 0; font-family: var(--serif); font-size: 1.75rem; letter-spacing: .06em; }
 .who h2:focus { outline: none; }
-.who-note { margin: .55rem 0 0; font-size: .8rem; color: #e9cfb5; }
-/* The fireplace sits on the floor at the bottom; the art is 360 × 440. */
-.who-scene { position: relative; width: min(100% - .8rem, 26rem); aspect-ratio: 360 / 440; margin-top: auto; }
-.who-art { position: absolute; inset: 0; width: 100%; height: 100%; }
-.who-flames { position: absolute; left: 50%; bottom: 11.5%; width: 26%; height: 21%; transform: translateX(-50%); }
+.who-note { position: relative; z-index: 2; margin: .45rem 0 0; font-size: .8rem; color: #8a6a52; }
+.who-scene { position: relative; width: var(--scene-w); aspect-ratio: 400 / 760; margin-top: auto; }
+.who-art { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.who-flames { position: absolute; left: 50%; bottom: 9.6%; width: 22%; height: 11%; transform: translateX(-50%); }
 .who-flame {
   position: absolute;
   bottom: 0;
@@ -779,42 +782,42 @@ dialog::backdrop { background: rgba(6, 8, 20, .55); backdrop-filter: blur(3px); 
 .who-flame.is-left { left: 6%; width: 40%; height: 62%; background: radial-gradient(ellipse 50% 60% at 50% 75%, #ff9a40, #ff6a2a00); --d: 1.3s; --delay: -.5s; }
 .who-flame.is-right { left: 56%; width: 38%; height: 70%; background: radial-gradient(ellipse 50% 60% at 50% 75%, #ffa848, #ff6a2a00); --d: 1.5s; --delay: -.9s; }
 .who-flame.is-inner { left: 30%; width: 40%; height: 62%; background: radial-gradient(ellipse 50% 60% at 50% 78%, #fff6d0 0%, #ffd27a 45%, #ffb24c00 100%); --d: 1.1s; --delay: -.3s; }
-/* The fire's light over the room, the bricks and the stockings. */
+/* The fire's light on the bricks and the hearth. */
 .who-glow {
   position: absolute;
   left: 50%;
-  bottom: -6%;
-  width: 150%;
-  height: 90%;
+  bottom: 2%;
+  width: 90%;
+  height: 34%;
   transform: translateX(-50%);
-  background: radial-gradient(ellipse at 50% 78%, #ff9a4a3a 0%, #ff7a3a14 42%, #ff7a3a00 68%);
+  background: radial-gradient(ellipse at 50% 80%, #ffa04a33 0%, #ff8a3a12 45%, #ff8a3a00 70%);
   pointer-events: none;
   animation: fire-glow 4.2s ease-in-out infinite;
 }
 .who-choices { position: absolute; inset: 0; z-index: 1; pointer-events: none; }
 .who-choice {
   position: absolute;
-  top: 16.6%;
-  width: 38%;
+  top: 50.6%;
+  width: 27%;
   padding: 0;
   border: 0;
   background: none;
   color: inherit;
   cursor: pointer;
   pointer-events: auto;
-  transform-origin: 50% 0;
+  transform-origin: 24% 0;
   animation: stocking-sway 5.4s ease-in-out infinite alternate;
 }
-.who-choice.is-reindeer { left: 6%; }
-.who-choice.is-snowman { right: 6%; animation-duration: 6.2s; animation-delay: -2.8s; }
-.who-choice:focus-visible { outline: 2px solid #ffe6c8aa; outline-offset: 4px; border-radius: 1rem; }
-.who-choice svg { display: block; width: 100%; height: auto; filter: drop-shadow(0 .6rem .7rem #1008); }
-.who-choice .who-name { font-family: var(--serif); font-size: 19px; font-weight: 800; letter-spacing: .04em; text-anchor: middle; }
+.who-choice.is-reindeer { left: 19%; }
+.who-choice.is-snowman { left: 53%; animation-duration: 6.2s; animation-delay: -2.8s; }
+.who-choice:focus-visible { outline: 2px solid #8a6a52; outline-offset: 4px; border-radius: .8rem; }
+.who-choice svg { display: block; width: 100%; height: auto; filter: drop-shadow(0 .4rem .45rem #5a3b2833); }
+.who-choice .who-name { font-family: var(--serif); font-size: 17px; font-weight: 800; letter-spacing: .04em; text-anchor: middle; }
 .who-choice.is-picked { animation: stocking-hop .62s cubic-bezier(.3, .7, .4, 1) both; }
 .who-spark {
   position: absolute;
-  top: 17%;
-  left: 50%;
+  top: 16%;
+  left: 40%;
   width: .55rem;
   height: .55rem;
   border-radius: 50%;
@@ -824,7 +827,7 @@ dialog::backdrop { background: rgba(6, 8, 20, .55); backdrop-filter: blur(3px); 
   pointer-events: none;
   animation: stocking-spark 1.05s ease-out var(--delay) both;
 }
-@keyframes stocking-sway { from { transform: rotate(-2.2deg); } to { transform: rotate(2.2deg); } }
+@keyframes stocking-sway { from { transform: rotate(-2deg); } to { transform: rotate(2deg); } }
 @keyframes stocking-hop {
   0% { transform: rotate(0) translateY(0); }
   35% { transform: rotate(-4deg) translateY(-1rem); }

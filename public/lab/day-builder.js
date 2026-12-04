@@ -38,12 +38,12 @@ const AUTO_SCENES = ['skate', 'lights'];
 // each person now chooses any character once, and not the other person's.
 const PEOPLE = {
   // call: how the greeting calls them. startsOver: may start the other person over (the axes screen).
-  // stocking: their stocking in "どっちがあなた？" (top-left to bottom-right), its name's color and
-  // the lights that drift out of it when tapped.
+  // stocking: their knitted stocking in "どっちがあなた？": its body, heel and toe, the Fair Isle
+  // band's ground, stars and zigzags, the name's thread and the lights that drift out when tapped.
   reindeer: { name: 'たくや', call: 'たくやくん', startsOver: true,
-    stocking: { colors: ['#ffc49c', '#ffd9a0', '#fff0a8'], ink: '#7a4216', spark: '#ffe6a0' } },
+    stocking: { base: '#ffc99a', patch: '#ffdf8a', band: '#fff6e6', motif: '#ef8a4c', zig: '#f2bf4a', ink: '#8a4a1c', spark: '#f6b26b' } },
   snowman: { name: 'あかり', call: 'あかりちゃん',
-    stocking: { colors: ['#a6dbf6', '#d3c6f0', '#f9b8d2'], ink: '#5a3570', spark: '#fbc6dc' } }
+    stocking: { base: '#a9d6f2', patch: '#f7b6cf', band: '#fdf6f9', motif: '#e27fa8', zig: '#6fa8d8', ink: '#5d4a8c', spark: '#f29bbd' } }
 };
 const ROLE_KEYS = Object.keys(PEOPLE);
 const AVATARS = {
@@ -1589,68 +1589,143 @@ function askInDialog(dialog, accept) {
   });
 }
 
-// The fireplace of "どっちがあなた？" (360 × 440): a brick chimney breast with a wooden mantelpiece,
-// a garland of leaves and warm bulbs with a candle at each end, and an arched firebox with logs and
-// embers. The flames and the fire's glow over the room are separate layers, so they can flicker
-// without the drawing being repainted.
+// The room of "どっちがあなた？" (400 × 760): a cream wall with a paper pendant lamp, a window onto
+// a snowy night with a glowing advent star, a wreath, and a white brick fireplace with an oak
+// mantelpiece (a garland with small lights, candles, wooden trees and a tomte on it), birch logs
+// in the firebox, a basket of logs and a little potted fir on the oak floor. The flames and the
+// fire's glow are separate layers, so they can flicker without the drawing being repainted.
 function fireplaceArt() {
-  const leaves = [];
-  for (let x = 10, i = 0; x <= 350; x += 12, i++) {
-    leaves.push(`<ellipse cx="${x}" cy="${i % 2 ? 54 : 51}" rx="10" ry="5.5" transform="rotate(${i % 2 ? 22 : -22} ${x} 52)" fill="${['#2f5d3b', '#24492e', '#3a6b45'][i % 3]}"/>`);
+  const parts = [];
+  // The garland along the mantelpiece: fir sprigs, rounder eucalyptus leaves and small warm lights.
+  for (let x = 44, i = 0; x <= 356; x += 8, i++) {
+    parts.push(i % 3 === 1
+      ? `<circle cx="${x}" cy="${369 + (i % 2) * 2}" r="4.4" fill="#a3bba8"/>`
+      : `<ellipse cx="${x}" cy="${368 + (i % 2) * 3}" rx="8" ry="3.4" transform="rotate(${i % 2 ? 26 : -26} ${x} 370)" fill="${i % 2 ? '#4d7559' : '#628b6b'}"/>`);
   }
-  const bulbs = [];
-  for (let x = 26, i = 0; x <= 334; x += 44, i++) {
-    const y = i % 2 ? 58 : 54;
-    bulbs.push(`<circle cx="${x}" cy="${y}" r="12" fill="url(#who-bulb)"/><circle cx="${x}" cy="${y}" r="3.4" fill="${['#ffd98a', '#ffb27a', '#fff0c4'][i % 3]}"/>`);
+  for (let x = 52; x <= 350; x += 23) parts.push(`<circle cx="${x}" cy="370" r="7" fill="url(#who-bulb)"/><circle cx="${x}" cy="370" r="1.9" fill="#fff1c4"/>`);
+  const garland = parts.join('');
+  // The wreath: two rings of leaves, berries and a bow, hung on a ribbon.
+  const wreath = [];
+  for (let a = 0; a < 360; a += 15) {
+    for (const [r, shift, color] of [[40, 0, '#4d7559'], [33, 7.5, '#6f9a78']]) {
+      const t = (a + shift) * Math.PI / 180;
+      const x = (200 + r * Math.cos(t)).toFixed(1);
+      const y = (252 + r * Math.sin(t)).toFixed(1);
+      wreath.push(`<ellipse cx="${x}" cy="${y}" rx="10" ry="4.6" transform="rotate(${a + shift + 70} ${x} ${y})" fill="${color}"/>`);
+    }
   }
-  const candle = x => `<circle cx="${x}" cy="12" r="20" fill="url(#who-bulb)"/>
-    <rect x="${x - 7}" y="18" width="14" height="36" rx="3" fill="url(#who-wax)"/>
-    <path d="M${x} 4Q${x + 5} 12 ${x} 17Q${x - 5} 12 ${x} 4Z" fill="#ffd27a"/>
-    <path d="M${x} 9Q${x + 2} 13 ${x} 16Q${x - 2} 13 ${x} 9Z" fill="#fff6d8"/>`;
-  return `<svg class="who-art" viewBox="0 0 360 440" aria-hidden="true">
+  for (const a of [20, 65, 110, 160, 205, 250, 320]) {
+    const t = a * Math.PI / 180;
+    wreath.push(`<circle cx="${(200 + 37 * Math.cos(t)).toFixed(1)}" cy="${(252 + 37 * Math.sin(t)).toFixed(1)}" r="2.6" fill="#d9655a"/>`);
+  }
+  const star = Array.from({ length: 16 }, (_, i) => {
+    const r = i % 2 ? 8 : 19;
+    const t = (i * 22.5 - 90) * Math.PI / 180;
+    return `${(317 + r * Math.cos(t)).toFixed(1)},${(124 + r * Math.sin(t)).toFixed(1)}`;
+  }).join(' ');
+  const candle = (x, h) => `<circle cx="${x}" cy="${356 - h}" r="16" fill="url(#who-bulb)"/>
+    <rect x="${x - 5}" y="${360 - h}" width="10" height="${h}" rx="2" fill="url(#who-wax)"/>
+    <path d="M${x} ${347 - h}Q${x + 4} ${354 - h} ${x} ${358 - h}Q${x - 4} ${354 - h} ${x} ${347 - h}Z" fill="#ffc861"/>
+    <ellipse cx="${x}" cy="361" rx="9" ry="3" fill="#c9a25a"/><rect x="${x - 6}" y="358" width="12" height="4" rx="1.5" fill="#d8b36a"/>`;
+  const birch = (y, rotate, end) => `<g transform="rotate(${rotate} 200 ${y})">
+    <rect x="146" y="${y - 7}" width="108" height="14" rx="7" fill="#efe9df"/>
+    <path d="M160 ${y - 3}h7M182 ${y + 2}h10M206 ${y - 4}h6M226 ${y + 1}h9" stroke="#4a443e" stroke-width="2" stroke-linecap="round"/>
+    <ellipse cx="${end}" cy="${y}" rx="4.5" ry="7" fill="#d9be93"/></g>`;
+  return `<svg class="who-art" viewBox="0 0 400 760" aria-hidden="true">
     <defs>
-      <pattern id="who-brick" width="36" height="18" patternUnits="userSpaceOnUse">
-        <rect width="36" height="18" fill="#6e3b2d"/>
-        <rect x="1" y="1" width="16" height="7" fill="#7d4534"/><rect x="19" y="1" width="16" height="7" fill="#74402f"/>
-        <rect x="-8" y="10" width="16" height="7" fill="#784231"/><rect x="10" y="10" width="16" height="7" fill="#83493a"/><rect x="28" y="10" width="16" height="7" fill="#703d2e"/>
+      <pattern id="who-brick" width="30" height="14" patternUnits="userSpaceOnUse">
+        <rect width="30" height="14" fill="#ddd2c4"/>
+        <rect x=".8" y=".8" width="13.4" height="5.6" rx="1" fill="#f6f1ea"/><rect x="15.8" y=".8" width="13.4" height="5.6" rx="1" fill="#f1ebe2"/>
+        <rect x="-6.7" y="7.6" width="13.4" height="5.6" rx="1" fill="#f3ede5"/><rect x="8.3" y="7.6" width="13.4" height="5.6" rx="1" fill="#f8f4ee"/><rect x="23.3" y="7.6" width="13.4" height="5.6" rx="1" fill="#efe8de"/>
       </pattern>
-      <radialGradient id="who-light" cx=".5" cy=".8" r=".7">
-        <stop offset="0" stop-color="#ffb25c" stop-opacity=".55"/><stop offset=".45" stop-color="#ff8a3c" stop-opacity=".16"/><stop offset="1" stop-color="#ff8a3c" stop-opacity="0"/>
+      <radialGradient id="who-light" cx=".5" cy=".82" r=".62">
+        <stop offset="0" stop-color="#ffb25c" stop-opacity=".45"/><stop offset=".5" stop-color="#ff9a4c" stop-opacity=".12"/><stop offset="1" stop-color="#ff9a4c" stop-opacity="0"/>
       </radialGradient>
-      <radialGradient id="who-box" cx=".5" cy=".95" r=".85">
-        <stop offset="0" stop-color="#ffb05a"/><stop offset=".22" stop-color="#d4542a"/><stop offset=".5" stop-color="#4a1a12"/><stop offset="1" stop-color="#120909"/>
+      <radialGradient id="who-box" cx=".5" cy="1" r=".95">
+        <stop offset="0" stop-color="#ffb05a"/><stop offset=".2" stop-color="#c8502a"/><stop offset=".48" stop-color="#3a1a14"/><stop offset="1" stop-color="#1c1513"/>
       </radialGradient>
-      <linearGradient id="who-wood" x1="0" y1="0" x2="0" y2="1">
-        <stop offset="0" stop-color="#9a6640"/><stop offset=".45" stop-color="#7a4a2c"/><stop offset="1" stop-color="#4e2c19"/>
-      </linearGradient>
-      <linearGradient id="who-stone" x1="0" y1="0" x2="0" y2="1">
-        <stop offset="0" stop-color="#8a7266"/><stop offset="1" stop-color="#4a3a34"/>
+      <linearGradient id="who-oak" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#e2bf92"/><stop offset=".55" stop-color="#d1a774"/><stop offset="1" stop-color="#b98a58"/>
       </linearGradient>
       <linearGradient id="who-wax" x1="0" y1="0" x2="1" y2="0">
-        <stop offset="0" stop-color="#e8d5b4"/><stop offset=".5" stop-color="#fbf0dc"/><stop offset="1" stop-color="#d9c29c"/>
+        <stop offset="0" stop-color="#eadcc4"/><stop offset=".5" stop-color="#fdf6ea"/><stop offset="1" stop-color="#dcc9a8"/>
       </linearGradient>
-      <radialGradient id="who-bulb"><stop offset="0" stop-color="#ffd98a" stop-opacity=".7"/><stop offset="1" stop-color="#ffd98a" stop-opacity="0"/></radialGradient>
+      <linearGradient id="who-night" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#2a3b63"/><stop offset="1" stop-color="#55709e"/>
+      </linearGradient>
+      <radialGradient id="who-bulb"><stop offset="0" stop-color="#ffd98a" stop-opacity=".75"/><stop offset="1" stop-color="#ffd98a" stop-opacity="0"/></radialGradient>
+      <radialGradient id="who-lamp" cx=".5" cy=".3" r=".6"><stop offset="0" stop-color="#ffe7b8" stop-opacity=".8"/><stop offset="1" stop-color="#ffe7b8" stop-opacity="0"/></radialGradient>
+      <radialGradient id="who-starglow"><stop offset="0" stop-color="#ffd98a" stop-opacity=".85"/><stop offset=".45" stop-color="#ffcf7a" stop-opacity=".3"/><stop offset="1" stop-color="#ffcf7a" stop-opacity="0"/></radialGradient>
     </defs>
-    <rect x="22" y="80" width="316" height="324" fill="url(#who-brick)"/>
-    <rect x="22" y="80" width="316" height="324" fill="url(#who-light)"/>
-    <rect x="22" y="80" width="316" height="20" fill="#1a0d0a" opacity=".35"/>
-    <path d="M92 404V262Q92 208 180 208Q268 208 268 262V404Z" fill="#8a6a58"/>
-    <path d="M92 404V262Q92 208 180 208Q268 208 268 262V404Z" fill="url(#who-light)"/>
-    <path d="M104 404V266Q104 222 180 222Q256 222 256 266V404Z" fill="url(#who-box)"/>
-    <ellipse cx="180" cy="392" rx="62" ry="9" fill="#ff7a2e" opacity=".75"/>
-    <ellipse cx="180" cy="392" rx="36" ry="5" fill="#ffd27a" opacity=".85"/>
-    <g transform="rotate(-9 180 384)"><rect x="124" y="377" width="112" height="15" rx="7.5" fill="#5a3420"/><ellipse cx="231" cy="384.5" rx="5" ry="7" fill="#c08a5a"/></g>
-    <g transform="rotate(9 180 384)"><rect x="124" y="377" width="112" height="15" rx="7.5" fill="#4a2a18"/><ellipse cx="129" cy="384.5" rx="5" ry="7" fill="#b07a4a"/></g>
-    <rect x="8" y="402" width="344" height="30" rx="5" fill="url(#who-stone)"/>
-    <rect x="8" y="402" width="344" height="3" rx="1.5" fill="#d8b08a" opacity=".45"/>
-    <rect x="8" y="402" width="344" height="30" rx="5" fill="url(#who-light)"/>
-    ${candle(40)}${candle(320)}
-    <rect x="16" y="80" width="328" height="9" fill="#3e2416"/>
-    <rect x="2" y="58" width="356" height="24" rx="4" fill="url(#who-wood)"/>
-    <path d="M14 66H120M150 72H260M280 64H346" stroke="#5a341e" stroke-width="1" opacity=".55"/>
-    <rect x="2" y="58" width="356" height="3" rx="1.5" fill="#c99566" opacity=".55"/>
-    ${leaves.join('')}
-    ${bulbs.join('')}
+
+    <ellipse cx="72" cy="190" rx="110" ry="90" fill="url(#who-lamp)"/>
+    <path d="M72 -400V116" stroke="#7a6656" stroke-width="1.6"/>
+    <path d="M44 150C44 128 57 116 72 116C87 116 100 128 100 150Z" fill="#fbf4e8"/>
+    <path d="M30 164C40 150 104 150 114 164L111 167C100 159 44 159 33 167Z" fill="#fbf4e8"/>
+    <ellipse cx="72" cy="151" rx="28" ry="4" fill="#efe0c8"/>
+    <ellipse cx="72" cy="156" rx="11" ry="4" fill="#fff6dc"/>
+
+    <rect x="252" y="64" width="128" height="200" rx="4" fill="#fdfbf7"/>
+    <rect x="261" y="73" width="110" height="182" fill="url(#who-night)"/>
+    <path d="M270 238l9-22 9 22ZM283 240l7-16 7 16ZM346 240l8-20 8 20Z" fill="#33466c"/>
+    <path d="M261 238Q296 222 326 234Q350 242 371 228V255H261Z" fill="#e6edf6"/>
+    ${[[272, 92], [300, 84], [356, 96], [344, 150], [280, 176], [362, 196], [292, 206], [330, 186]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="1.8" fill="#fff" opacity=".85"/>`).join('')}
+    <rect x="314" y="73" width="4" height="182" fill="#fdfbf7"/>
+    <rect x="261" y="160" width="110" height="4" fill="#fdfbf7"/>
+    <circle cx="317" cy="124" r="52" fill="url(#who-starglow)"/>
+    <path d="M317 73V104" stroke="#e9dccb" stroke-width="1.2"/>
+    <polygon points="${star}" fill="#fff0c8"/>
+    <rect x="244" y="262" width="144" height="9" rx="2" fill="#f4eee5"/>
+    <rect x="244" y="271" width="144" height="3" fill="#e2d5c3"/>
+    <path d="M274 262l-3-16h22l-3 16Z" fill="#c9765a"/>
+    <path d="M282 247C276 236 270 232 266 233C272 238 276 242 279 247ZM283 246C284 234 282 226 279 222C286 228 288 236 286 246ZM285 247C292 238 299 236 303 238C297 241 292 244 288 248Z" fill="#628b6b"/>
+
+    <path d="M200 160V210" stroke="#d9655a" stroke-width="2"/>
+    <circle cx="200" cy="159" r="2" fill="#b9a58c"/>
+    ${wreath.join('')}
+    <path d="M200 292C190 284 182 286 184 293C186 299 194 297 200 292ZM200 292C210 284 218 286 216 293C214 299 206 297 200 292ZM198 292L190 310M202 292L210 310" fill="#e07a6a" stroke="#e07a6a" stroke-width="3" stroke-linecap="round"/>
+
+    <rect x="64" y="392" width="272" height="308" fill="url(#who-brick)"/>
+    <rect x="64" y="392" width="272" height="308" fill="url(#who-light)"/>
+    <rect x="64" y="392" width="272" height="14" fill="#8a6a52" opacity=".12"/>
+    <path d="M128 700V582Q128 528 200 528Q272 528 272 582V700Z" fill="#e6ddd0"/>
+    <path d="M140 700V586Q140 542 200 542Q260 542 260 586V700Z" fill="url(#who-box)"/>
+    <ellipse cx="200" cy="690" rx="52" ry="7" fill="#ff7a2e" opacity=".7"/>
+    ${birch(682, -7, 250)}${birch(682, 7, 150)}
+    <rect x="104" y="696" width="192" height="12" rx="2" fill="#cfc9c1"/>
+    <rect x="104" y="696" width="192" height="2.5" fill="#e9e4dd"/>
+    <clipPath id="who-rug"><path d="M98 714H302L326 758H74Z"/></clipPath>
+    <path d="M98 714H302L326 758H74Z" fill="#f4ede1"/>
+    <g clip-path="url(#who-rug)">
+      <rect x="60" y="721" width="280" height="4" fill="#d9776a" opacity=".75"/>
+      <rect x="60" y="729" width="280" height="2" fill="#7f9cba" opacity=".8"/>
+      <rect x="60" y="737" width="280" height="6" fill="#e9c98f" opacity=".8"/>
+      <rect x="60" y="747" width="280" height="2" fill="#7f9cba" opacity=".8"/>
+      <rect x="60" y="752" width="280" height="4" fill="#d9776a" opacity=".75"/>
+    </g>
+    <path d="M${Array.from({ length: 26 }, (_, i) => `${78 + i * 9.6} 758v4`).join('M')}" stroke="#e6dccb" stroke-width="1.4"/>
+
+    <rect x="48" y="388" width="304" height="7" fill="#a87d52"/>
+    <rect x="40" y="372" width="320" height="18" rx="3" fill="url(#who-oak)"/>
+    <rect x="40" y="372" width="320" height="2.5" rx="1" fill="#f0d6b0"/>
+    ${candle(66, 34)}${candle(84, 22)}
+    <path d="M298 360l11-34 11 34ZM316 360l8-24 8 24Z" fill="#e2c39a"/>
+    <path d="M309 326v34M324 336v24" stroke="#c9a676" stroke-width="1"/>
+    <path d="M336 360c0-14 4-22 10-22s10 8 10 22Z" fill="#9aabbf"/>
+    <path d="M335 340L346 304L357 340Z" fill="#d9655a"/>
+    <path d="M337 340c2 10 16 10 18 0c-4 3-14 3-18 0Z" fill="#fbf7f0"/>
+    <circle cx="346" cy="341" r="3" fill="#f3b99a"/>
+    ${garland}
+
+    <path d="M12 660H62L58 704H16Z" fill="#c99c6a"/>
+    <path d="M14 672H60M15 684H59M16 696H58" stroke="#a87a4a" stroke-width="2"/>
+    <g transform="rotate(-12 30 652)"><rect x="20" y="636" width="13" height="30" rx="6.5" fill="#efe9df"/><path d="M24 644v4M29 654v5" stroke="#4a443e" stroke-width="2" stroke-linecap="round"/></g>
+    <g transform="rotate(10 46 652)"><rect x="38" y="632" width="13" height="34" rx="6.5" fill="#f3eee6"/><path d="M42 640v5M47 652v4" stroke="#4a443e" stroke-width="2" stroke-linecap="round"/></g>
+    <path d="M366 596L346 640H386ZM366 618L341 664H391ZM366 640L337 684H395Z" fill="#4d7559"/>
+    <path d="M366 606L352 640M366 628L348 664M366 650L345 684" stroke="#628b6b" stroke-width="3" stroke-linecap="round"/>
+    <path d="M366 588l2.4 5 5.4.6-4 3.6 1.2 5.3-5-2.8-5 2.8 1.2-5.3-4-3.6 5.4-.6Z" fill="#e8b64a"/>
+    <path d="M350 684H382L378 704H354Z" fill="#f4efe8"/>
+    <rect x="348" y="682" width="36" height="5" rx="2" fill="#e7dfd3"/>
   </svg>
   <div class="who-flames" aria-hidden="true">
     <span class="who-flame is-outer"></span><span class="who-flame is-left"></span>
@@ -1659,44 +1734,50 @@ function fireplaceArt() {
   <div class="who-glow" aria-hidden="true"></div>`;
 }
 
-// A knitted stocking hung on a brass hook, its name embroidered on the fluffy cuff, a sewn star,
-// patches on the heel and toe, and the fire's light along its underside. The two point their toes
-// outward (たくや's is mirrored), so the fire between them stays in view.
+// The eight-point star of the Fair Isle band, in stitches around its middle.
+const KNIT_STAR = [[0, -2], [0, -1], [0, 0], [0, 1], [0, 2], [-2, 0], [-1, 0], [1, 0], [2, 0], [-1, -1], [1, -1], [-1, 1], [1, 1]];
+
+// A knitted stocking on a brass hook: a ribbed cuff with the name embroidered on it, a Fair Isle
+// band (dots, zigzags, eight-point stars) across the leg, the heel and toe in a second color, and
+// knit stitches all over. Both point their toes to the right.
 function stockingSvg(role) {
-  const { colors, ink } = PEOPLE[role].stocking;
-  const stops = colors.map((color, index) => `<stop offset="${index / (colors.length - 1)}" stop-color="${color}"/>`).join('');
-  const body = 'M28 52H92V146Q92 158 104 166L124 180Q141 193 130 212Q118 230 95 219L46 195Q28 185 28 158Z';
-  const flip = role === ROLE_KEYS[0] ? ' transform="translate(120 0) scale(-1 1)"' : '';
-  const scallops = Array.from({ length: 9 }, (_, i) => `<circle cx="${20 + i * 10}" cy="60" r="6.5"/>`).join('');
-  const fluff = [[26, 34], [44, 40], [70, 33], [92, 41], [36, 55], [84, 56], [60, 58]]
-    .map(([x, y]) => `<circle cx="${x}" cy="${y}" r="2.2" fill="#efe2cf"/>`).join('');
-  return `<svg viewBox="-20 0 160 250" aria-hidden="true">
+  const { base, patch, band, motif, zig, ink } = PEOPLE[role].stocking;
+  const body = 'M20 46H80V128C80 138 86 144 96 148L104 152C118 158 122 174 116 186C110 198 94 202 80 196L42 178C26 171 19 157 20 140Z';
+  const stitch = (x, y, color) => `<rect x="${x - 1.5}" y="${y - 1.5}" width="3" height="3" fill="${color}"/>`;
+  const zigzag = y => `<path d="M14 ${y}${Array.from({ length: 12 }, (_, i) => `L${20 + i * 6} ${i % 2 ? y : y + 5}`).join('')}" fill="none" stroke="${zig}" stroke-width="2.6"/>`;
+  const knitBand = [
+    `<rect x="0" y="58" width="124" height="38" fill="${band}"/>`,
+    ...Array.from({ length: 10 }, (_, i) => stitch(23 + i * 6, 62, motif)),
+    zigzag(66),
+    ...[32, 50, 68].flatMap(cx => KNIT_STAR.map(([dx, dy]) => stitch(cx + dx * 3, 79 + dy * 3, motif))),
+    zigzag(87),
+    ...Array.from({ length: 10 }, (_, i) => stitch(26 + i * 6, 96, motif))
+  ].join('');
+  const ribs = Array.from({ length: 15 }, (_, i) => `<path d="M${15 + i * 5} 20V48"/>`).join('');
+  return `<svg viewBox="0 0 124 206" aria-hidden="true">
     <defs>
-      <linearGradient id="stocking-${role}" x1="0" y1="0" x2="1" y2="1">${stops}</linearGradient>
-      <pattern id="knit-${role}" width="8" height="7" patternUnits="userSpaceOnUse"><path d="M0 0L4 4.5L8 0" fill="none" stroke="#fff" stroke-opacity=".28" stroke-width="1.3"/></pattern>
+      <clipPath id="leg-${role}"><path d="${body}"/></clipPath>
+      <clipPath id="cuff-${role}"><rect x="10" y="18" width="80" height="32" rx="7"/></clipPath>
+      <pattern id="knit-${role}" width="6" height="5" patternUnits="userSpaceOnUse"><path d="M0 0L3 3.4L6 0" fill="none" stroke="#fff" stroke-opacity=".3" stroke-width="1.1"/></pattern>
       <linearGradient id="shade-${role}" x1="0" y1="0" x2="1" y2="0">
-        <stop offset="0" stop-color="#3c140a" stop-opacity=".26"/><stop offset=".3" stop-color="#3c140a" stop-opacity="0"/>
-        <stop offset=".7" stop-color="#3c140a" stop-opacity="0"/><stop offset="1" stop-color="#3c140a" stop-opacity=".2"/>
-      </linearGradient>
-      <linearGradient id="warm-${role}" x1="0" y1="0" x2="0" y2="1">
-        <stop offset=".55" stop-color="#ffb060" stop-opacity="0"/><stop offset="1" stop-color="#ffb060" stop-opacity=".45"/>
+        <stop offset="0" stop-color="#5a3b28" stop-opacity=".18"/><stop offset=".22" stop-color="#5a3b28" stop-opacity="0"/>
+        <stop offset=".78" stop-color="#5a3b28" stop-opacity="0"/><stop offset="1" stop-color="#5a3b28" stop-opacity=".14"/>
       </linearGradient>
     </defs>
-    <path d="M60 2V12Q60 18 54 18" fill="none" stroke="#d9b26a" stroke-width="3.2" stroke-linecap="round"/>
-    <path d="M54 18Q48 22 52 30" fill="none" stroke="${ink}" stroke-opacity=".7" stroke-width="2.4" stroke-linecap="round"/>
-    <g${flip}>
-      <path d="${body}" fill="url(#stocking-${role})"/>
-      <path d="${body}" fill="url(#knit-${role})"/>
-      <path d="M28 150Q28 186 46 195L60 202Q40 182 50 150Z" fill="#fff7ee" opacity=".9"/>
-      <path d="M114 173L124 180Q141 193 130 212Q121 225 104 221Q124 204 114 173Z" fill="#fff7ee" opacity=".9"/>
-      <path d="${body}" fill="url(#shade-${role})"/>
-      <path d="${body}" fill="url(#warm-${role})"/>
+    <path d="${body}" fill="${base}"/>
+    <g clip-path="url(#leg-${role})">
+      ${knitBand}
+      <path d="M18 130C25 125 32 126 36 131C33 152 39 170 54 184L40 178C25 171 18 157 18 140Z" fill="${patch}"/>
+      <path d="M104 151C118 158 122 174 116 186C111 196 100 200 89 199C94 188 95 166 104 151Z" fill="${patch}"/>
+      <rect width="124" height="206" fill="url(#knit-${role})"/>
+      <rect width="124" height="206" fill="url(#shade-${role})"/>
+      <rect x="0" y="48" width="124" height="5" fill="#5a3b28" opacity=".12"/>
     </g>
-    <path d="M0 -9L2.6 -3L9 -2.8L4 1.4L5.6 8L0 4.4L-5.6 8L-4 1.4L-9 -2.8L-2.6 -3Z" transform="translate(60 112)" fill="${ink}" opacity=".5"/>
-    <ellipse cx="60" cy="68" rx="42" ry="4.5" fill="#1a0a06" opacity=".16"/>
-    <g fill="#fffaf1">${scallops}<rect x="12" y="28" width="96" height="34" rx="15"/></g>
-    ${fluff}
-    <text class="who-name" x="60" y="51" fill="${ink}">${PEOPLE[role].name}</text>
+    <path d="M30 1V7C30 11 27 12 25 11" fill="none" stroke="#c9a25a" stroke-width="2.4" stroke-linecap="round"/>
+    <path d="M25 10C19 12 18 18 21 22" fill="none" stroke="${patch}" stroke-width="3" stroke-linecap="round"/>
+    <rect x="10" y="18" width="80" height="32" rx="7" fill="#fffaf2"/>
+    <g clip-path="url(#cuff-${role})" stroke="#ebe0cf" stroke-width="1.4">${ribs}</g>
+    <text class="who-name" x="50" y="40" fill="${ink}">${PEOPLE[role].name}</text>
   </svg>`;
 }
 
