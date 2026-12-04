@@ -132,7 +132,7 @@ button { font: inherit; color: inherit; }
   margin: 0 auto;
   padding: max(.75rem, env(safe-area-inset-top)) 1rem .25rem;
 }
-.title-row { display: flex; align-items: center; justify-content: flex-end; gap: 1rem; }
+.title-row { display: flex; align-items: center; justify-content: space-between; gap: .4rem; }
 .top-actions { display: flex; gap: .4rem; }
 .eyebrow { margin: 0; font-size: .62rem; letter-spacing: .18em; color: var(--muted); text-transform: uppercase; }
 h1 { margin: .1rem 0 0; font-family: var(--serif); font-size: 1.35rem; font-weight: 600; letter-spacing: .06em; }
@@ -148,6 +148,10 @@ h1 { margin: .1rem 0 0; font-family: var(--serif); font-size: 1.35rem; font-weig
 a.pill { color: inherit; text-decoration: none; }
 .pill[data-open-axes] { border-color: #f4d39488; color: var(--gold); }
 .pill[hidden] { display: none; }
+/* Log out: at the left end, apart from the other buttons, in a pale red. */
+.pill-logout { border-color: #ff9d9d80; background: #ff8f8f24; color: #ffc9c9; }
+.pill-logout:hover, .pill-logout:focus-visible { border-color: #ffb1b1; background: #ff8f8f3d; }
+.pill-logout:disabled { opacity: .6; cursor: progress; }
 .chips { display: flex; gap: .4rem; }
 .chip {
   display: inline-flex;

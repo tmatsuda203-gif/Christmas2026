@@ -1714,6 +1714,14 @@ function renderAxes() {
     : '相手が確定すると、となりの列に並ぶよ';
 }
 
+// Log out, then show the login page. A form would not do: this page sends no referrer, so a
+// form's POST carries "Origin: null" and the server refuses it; fetch sends the real origin.
+async function logOut(event) {
+  event.currentTarget.disabled = true;
+  await fetch(new URL('logout', BASE), { method: 'POST', redirect: 'manual' }).catch(() => {});
+  location.replace(new URL('login.html', BASE));
+}
+
 function resetAll() {
   state.area = null;
   state.picks = { cafe: null, dinner: null };
@@ -1782,6 +1790,8 @@ function paceRepaintingAnimations() {
 // ---- Start ---------------------------------------------------------------------------------------
 
 async function start() {
+  // First, so logging out works even when the area pages cannot be read.
+  $('[data-logout]').addEventListener('click', logOut);
   buildSkylines($('[data-skyline]'));
   paceRepaintingAnimations();
   try {
