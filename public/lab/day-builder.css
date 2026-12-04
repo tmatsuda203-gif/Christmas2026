@@ -64,8 +64,10 @@ body {
 /* The view behind the tree (day-skyline.js): Santa Claus Village, or the area on the star, fading between them.
    Its windows blink slowly, the landmarks glow, the river shimmers and a train crosses now and then. */
 .skyline { position: fixed; inset: auto 0 0; height: 62vh; pointer-events: none; }
-.skyline-scene { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; opacity: 0; transition: opacity 1.4s ease; }
-.skyline-scene.is-shown { opacity: 1; }
+/* A scene that has faded out is not drawn at all (visibility, after the fade), so the five
+   hidden ones cost nothing; its gradients stay usable by the shown scene. */
+.skyline-scene { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; opacity: 0; visibility: hidden; transition: opacity 1.4s ease, visibility 0s 1.4s; }
+.skyline-scene.is-shown { opacity: 1; visibility: visible; transition: opacity 1.4s ease; }
 .skyline .blink { animation: window-blink 6s ease-in-out infinite; }
 .skyline .b1 { animation-duration: 5s; }
 .skyline .b2 { animation-duration: 7.5s; animation-delay: -2s; }

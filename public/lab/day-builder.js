@@ -575,6 +575,7 @@ function relayout() {
   active.forEach(b => {
     if (b.scale < .05 && !b.fly && !b.dragging) { b.x = b.home.x; b.y = b.home.y; render(b); }
   });
+  wake();
 }
 
 function viewport() {
@@ -651,6 +652,7 @@ function createBubble({ kind, item = null, area, photo, label, ariaLabel, badge,
   state.bubbles.push(bubble);
   relayout();
   render(bubble);
+  wake();
   return bubble;
 }
 
@@ -697,6 +699,7 @@ function flyTo(bubble, point, done, scale) {
   bubble.dragging = true;
   if (scale != null) bubble.targetScale = scale;
   bubble.fly = fly;
+  wake();
   setTimeout(() => {
     if (bubble.fly !== fly) return;
     bubble.fly = null;
@@ -708,6 +711,7 @@ function leave(bubble) {
   bubble.leaving = true;
   bubble.targetScale = 0;
   bubble.element.disabled = true;
+  wake();
 }
 
 function removeBubble(bubble) {
@@ -716,25 +720,45 @@ function removeBubble(bubble) {
   if (!bubble.leaving) relayout();
 }
 
+// Returns whether the bubble was moved: the style is written only when the place or size changed.
 function render(bubble) {
   const half = bubble.size / 2;
-  bubble.element.style.transform = `translate3d(${bubble.x - half}px, ${bubble.y - half}px, 0) scale(${bubble.scale})`;
+  const transform = `translate3d(${bubble.x - half}px, ${bubble.y - half}px, 0) scale(${bubble.scale})`;
+  if (transform === bubble.drawn) return false;
+  bubble.drawn = transform;
+  bubble.element.style.transform = transform;
+  return true;
 }
 
-let lastFrame = performance.now();
-function step(now) {
-  tick(Math.min(2, (now - lastFrame) / 16.67));
-  lastFrame = now;
-  requestAnimationFrame(step);
+// Frames are asked for only while a bubble moves. A page left open with every ornament in place
+// draws nothing, instead of rewriting each bubble on every frame of the screen (60-120 a second).
+let frame = null;
+let lastFrame = 0;
+function wake() {
+  if (frame !== null) return;
+  lastFrame = performance.now();
+  frame = requestAnimationFrame(step);
 }
+
+function step(now) {
+  frame = null;
+  const moving = tick(Math.min(2, Math.max(0, now - lastFrame) / 16.67));
+  lastFrame = now;
+  if (moving) frame = requestAnimationFrame(step);
+}
+
+// Near enough is the end: the last fraction of a pixel snaps, so the glide comes to rest.
+const approach = (value, target, ease, close) => Math.abs(target - value) < close ? target : value + (target - value) * ease;
 
 // Bubbles grow in, shrink away, fly to the tree, and otherwise glide back to their home spot.
+// Returns whether any bubble still needs another frame.
 function tick(dt) {
   const still = reduceMotion.matches;
   const ease = Math.min(1, (still ? 1 : .14) * dt);
+  let moving = false;
   for (const b of state.bubbles) {
-    if (b.wait > 0) { b.wait -= dt; continue; }
-    b.scale += (b.targetScale - b.scale) * ease;
+    if (b.wait > 0) { b.wait -= dt; moving = true; continue; }
+    b.scale = approach(b.scale, b.targetScale, ease, .001);
     if (b.fly) {
       b.x += (b.fly.x - b.x) * Math.min(1, .28 * dt);
       b.y += (b.fly.y - b.y) * Math.min(1, .28 * dt);
@@ -742,11 +766,12 @@ function tick(dt) {
     } else if (b.leaving) {
       if (b.scale < .04) removeBubble(b);
     } else if (!b.dragging && b.home) {
-      b.x += (b.home.x - b.x) * ease;
-      b.y += (b.home.y - b.y) * ease;
+      b.x = approach(b.x, b.home.x, ease, .2);
+      b.y = approach(b.y, b.home.y, ease, .2);
     }
+    if (render(b) || b.fly || b.leaving || b.dragging) moving = true;
   }
-  state.bubbles.forEach(render);
+  return moving;
 }
 
 // ---- Dragging ------------------------------------------------------------------------------------
@@ -825,6 +850,7 @@ function moveDrag(event) {
   const { bubble } = drag;
   bubble.x = event.clientX;
   bubble.y = event.clientY + drag.offsetY;
+  wake();
   const trash = overTrash(bubble);
   $('[data-trash]').classList.toggle('is-near', trash);
   const target = targetOf(bubble);
@@ -848,6 +874,7 @@ function endDrag(cancelled) {
   const drop = !cancelled && !trash && nearTarget(bubble);
   clearDragMarks();
   bubble.element.classList.remove('is-dragging');
+  wake();
   if (trash) {
     bubble.dragging = false;
     removeItem(bubble.item);
@@ -1639,10 +1666,50 @@ function resetAll() {
   announce('最初からやり直します');
 }
 
+// ---- Battery -------------------------------------------------------------------------------------
+
+// These CSS animations repaint what they move. The skyline and the tree are SVG pictures, drawn
+// again in full (glow and blur filters included) whenever one window blinks, and the targets' glow
+// is a painted shadow. Left free they redraw on every frame of the screen (60-120 a second) for as
+// long as the page is open, so they are stepped here a few times a second: slow blinks and drifts
+// look the same. Snow, stars, meteors and the ornaments' swing only move layers, so they keep
+// their own smooth pace. A scene that has faded out stands still until it is shown again.
+const PACED_ANIMATIONS = new Set([
+  'window-blink', 'shimmer', 'train', 'aurora-wave', 'aurora-ray', 'smoke', 'cabin-flicker',
+  'twinkle', 'star-blink', 'target-pulse'
+]);
+const PACED_FPS = 15;
+
+function paceRepaintingAnimations() {
+  if (typeof document.getAnimations !== 'function' || !document.timeline) return;
+  const starts = new WeakMap();
+  const scenes = new WeakMap();
+  const tick = () => {
+    if (document.hidden) return;
+    const now = document.timeline.currentTime;
+    for (const animation of document.getAnimations()) {
+      if (!PACED_ANIMATIONS.has(animation.animationName)) continue;
+      if (!starts.has(animation)) {
+        // Keep its place in the cycle (each one's own delay), then hold it between steps.
+        starts.set(animation, now - (animation.currentTime ?? 0));
+        animation.pause();
+      }
+      const target = animation.effect?.target;
+      if (target && !scenes.has(target)) scenes.set(target, target.closest('.skyline-scene'));
+      const scene = target && scenes.get(target);
+      if (scene && !scene.classList.contains('is-shown')) continue;
+      animation.currentTime = now - starts.get(animation);
+    }
+  };
+  tick();
+  setInterval(tick, 1000 / PACED_FPS);
+}
+
 // ---- Start ---------------------------------------------------------------------------------------
 
 async function start() {
   buildSkylines($('[data-skyline]'));
+  paceRepaintingAnimations();
   try {
     await loadAreas();
   } catch (error) {
@@ -1660,7 +1727,7 @@ async function start() {
   measureObstacles();
   spawnStep();
   renderTree();
-  requestAnimationFrame(step);
+  wake();
 
   $('[data-reset]').addEventListener('click', resetAll);
   $('[data-finish]').addEventListener('click', confirmPlan);

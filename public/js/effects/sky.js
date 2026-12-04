@@ -23,9 +23,22 @@ export function initializeSky(getActivePanel) {
     const color = `#${channels.map(channel => channel.toString(16).padStart(2, '0')).join('')}`;
     if (color === pageBackground) return;
     pageBackground = color;
-    pageRoot.style.setProperty('--page-bg', color);
+    // Set on the two elements that paint it: --page-bg on the root would be inherited by every
+    // element of the page, so each scrolled frame would restyle the whole document.
+    pageRoot.style.backgroundColor = color;
+    document.body.style.backgroundColor = color;
     pageRoot.style.colorScheme = night >= .49 ? 'dark' : 'light';
     if (themeColor) themeColor.setAttribute('content', color);
+  }
+
+  // The sky layers are repainted only when the progress changes, not on every scrolled frame.
+  let skyProgress = '';
+  function setSkyProgress(sunset, night) {
+    const progress = `${sunset} ${night}`;
+    if (progress === skyProgress) return;
+    skyProgress = progress;
+    sky.style.setProperty('--sunset-opacity', sunset);
+    sky.style.setProperty('--night-opacity', night);
   }
 
   function fadeBetween(value, start, end) {
@@ -39,8 +52,7 @@ export function initializeSky(getActivePanel) {
     const cafe = activePanel?.querySelector('[data-stage="cafe"]');
     const lights = activePanel?.querySelector('[data-stage="lights"]');
     if (!skateGallery || !cafe || !lights) {
-      sky.style.setProperty('--sunset-opacity', 0);
-      sky.style.setProperty('--night-opacity', 0);
+      setSkyProgress(0, 0);
       syncPageBackground(0, 0);
       document.body.classList.remove('night');
       setNight(false);
@@ -63,8 +75,7 @@ export function initializeSky(getActivePanel) {
       night = Number(night >= .5);
     }
 
-    sky.style.setProperty('--sunset-opacity', sunset);
-    sky.style.setProperty('--night-opacity', night);
+    setSkyProgress(sunset, night);
     syncPageBackground(sunset, night);
     document.body.classList.toggle('night', night >= .49);
     document.body.classList.add('sky-motion');
