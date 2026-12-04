@@ -54,7 +54,9 @@ async function passwordFromForm(request) {
   const bytes = new Uint8Array(length); let offset = 0;
   for (const chunk of chunks) { bytes.set(chunk, offset); offset += chunk.byteLength; }
   const params = new URLSearchParams(new TextDecoder().decode(bytes));
-  const passwords = params.getAll('password');
+  // The login page's field is "aikotoba", not "password": nothing on it may look like a password
+  // field, or the phone (iPhone) offers to save the password after every login (public/login.html).
+  const passwords = params.getAll('aikotoba');
   return passwords.length === 1 && passwords[0].length <= 256 ? passwords[0] : null;
 }
 
@@ -99,7 +101,7 @@ export async function handleSiteAccess(request, env, next) {
     let password;
     try { password = await passwordFromForm(request); } catch { password = null; }
     if (password === null || !await passwordMatches(password, env.SITE_PASSWORD)) {
-      return finish(await loginPage(request, env, 'パスワードが違います。もう一度お試しください。', 401));
+      return finish(await loginPage(request, env, 'あいことばが違います。もう一度お試しください。', 401));
     }
     record.count = 0;
     return finish(redirect('/', sessionCookie(url, await createSession(env))));

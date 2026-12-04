@@ -31,20 +31,21 @@ function request(pathname, options = {}) {
 }
 function login(value = password, headers = {}) {
   return request('/login', { method: 'POST', headers: { Origin: origin,
-    'Content-Type': 'application/x-www-form-urlencoded', ...headers }, body: new URLSearchParams({ password: value }) });
+    'Content-Type': 'application/x-www-form-urlencoded', ...headers }, body: new URLSearchParams({ aikotoba: value }) });
 }
 async function main() {
   const routes = JSON.parse(fs.readFileSync(path.join(root, 'public/_routes.json'), 'utf8'));
   assert.deepEqual(routes.include, ['/*']); assert.deepEqual(routes.exclude, []);
   assert.match(fs.readFileSync(path.join(root, 'wrangler.jsonc'), 'utf8'), /"run_worker_first":\s*true/);
   const template = fs.readFileSync(path.join(root, 'public/login.html'), 'utf8');
-  // A text field shown as dots (login.css), so the phone does not offer to save the password; it
-  // must not be learned by the keyboard either.
-  const passwordField = template.match(/<input id="login-password"[^>]*>/)[0];
-  for (const attribute of ['type="text"', 'autocomplete="off"', 'autocorrect="off"', 'autocapitalize="off"', 'spellcheck="false"']) {
-    assert.ok(passwordField.includes(attribute), `The password field has ${attribute}`);
+  // Nothing on the login page looks like a password field (its type, name, label or masking), so the
+  // phone does not offer to save the password; the keyboard must not learn it either.
+  const passwordField = template.match(/<input id="login-aikotoba"[^>]*>/)[0];
+  for (const attribute of ['type="text"', 'name="aikotoba"', 'autocomplete="off"', 'autocorrect="off"', 'autocapitalize="off"', 'spellcheck="false"']) {
+    assert.ok(passwordField.includes(attribute), `The login field has ${attribute}`);
   }
-  assert.match(fs.readFileSync(path.join(root, 'public/css/login.css'), 'utf8'), /#login-password\s*\{[^}]*-webkit-text-security:\s*disc/);
+  assert.doesNotMatch(template, /password|パスワード/i, 'The login page has no password field or wording');
+  assert.doesNotMatch(fs.readFileSync(path.join(root, 'public/css/login.css'), 'utf8'), /text-security/);
   assert.match(template, /minlength="4"/);
   const itinerary = fs.readFileSync(path.join(root, 'public/index.html'), 'utf8');
   const loginSnow = template.match(/class="login-snow sky-snow"[^>]*>([\s\S]*?)<\/div>/)[1];
@@ -115,7 +116,7 @@ async function main() {
   const wrong = await worker.fetch(login('incorrect'), env);
   assert.equal(wrong.status, 401); assert.equal(wrong.headers.get('Set-Cookie'), null);
   const errorHtml = await wrong.text();
-  assert.match(errorHtml, /パスワードが違います/); assert.doesNotMatch(errorHtml, /value="incorrect"/);
+  assert.match(errorHtml, /あいことばが違います/); assert.doesNotMatch(errorHtml, /value="incorrect"/);
   const result = await worker.fetch(login(), env);
   assert.equal(result.status, 303); assert.equal(result.headers.get('Location'), '/');
   const setCookie = result.headers.get('Set-Cookie');
@@ -151,7 +152,7 @@ async function main() {
     assert.equal(response.status, 403, 'Cross-site writes must fail even with a session');
   }
   assert.equal((await worker.fetch(login(password, { Origin: 'https://attacker.example' }), env)).status, 403);
-  const oversized = request('/login', { method: 'POST', headers: { Origin: origin, 'Content-Type': 'application/x-www-form-urlencoded' }, body: 'password=' + 'x'.repeat(5000) });
+  const oversized = request('/login', { method: 'POST', headers: { Origin: origin, 'Content-Type': 'application/x-www-form-urlencoded' }, body: 'aikotoba=' + 'x'.repeat(5000) });
   assert.equal((await worker.fetch(oversized, env)).status, 401);
   const ip = '198.51.100.99';
   for (let i = 0; i < 8; i++) assert.equal((await worker.fetch(login('bad', { 'CF-Connecting-IP': ip }), env)).status, 401);
