@@ -239,10 +239,34 @@ function auroraLayer() {
   return `<div class="skyline-scene skyline-aurora" data-scene="default"><svg viewBox="0 0 400 ${GROUND}" preserveAspectRatio="xMidYMax meet" xmlns="${NS}">${AURORA_DEFS}${aurora()}</svg></div>`;
 }
 
-// The snowfield in front. (A pale band of far hills behind the forest showed through its
-// translucent far row as a white blur in the middle, so there is none.)
-function hills() {
-  return `<path d="M-700 272 C-480 256 -260 266 -60 258 S 240 262 420 254 S 760 266 1100 258 L1100 300 L-700 300 Z" fill="url(#snow-ground)"/>`;
+// The snowy ground in front, at night. Only the middle shows (the near trees leave room there for
+// the tree on the page), and a flat bright white there read as a blot, not as snow: so the snow
+// is moonlit blue, darker in the forest's shadow at the back, with a trodden path and sled tracks
+// running from the front into the forest, soft drifts with blue shadows, and a snowman.
+function snowfield() {
+  const ground = `<path d="M-700 272 C-480 256 -260 266 -60 258 S 240 262 420 254 S 760 266 1100 258 L1100 300 L-700 300 Z" fill="url(#snow-ground)"/>`;
+  const shade = `<rect x="-700" y="252" width="1800" height="22" fill="url(#snow-shade)"/>`;
+  // The path narrows into the distance, bending once on its way to the forest.
+  const path = `<path d="M158 300 C176 288 196 282 196 274 S 202 266 205 262 L211 262 C210 267 214 272 214 276 S 228 290 246 300 Z" fill="#7787b6" opacity=".55"/>`
+    + `<path d="M176 300 C190 290 202 283 201 275 S 205 266 207 262 M226 300 C216 290 210 283 210 276 S 209 267 209.5 262" fill="none" stroke="#5f6f9f" stroke-width=".8" opacity=".6"/>`;
+  // Drifts: a lit top and a blue shadow on the side away from the lanterns.
+  const drift = (x, y, w, h) => `<path d="M${x - w} ${y} Q${x - w * .3} ${y - h} ${x + w * .2} ${y - h * .8} T${x + w} ${y} Z" fill="#c3cdea"/>`
+    + `<path d="M${x + w * .15} ${y - h * .7} Q${x + w * .7} ${y - h * .4} ${x + w} ${y} L${x + w * .3} ${y} Z" fill="#8291c0" opacity=".55"/>`;
+  return ground + shade + path + drift(150, 300, 26, 7) + drift(262, 300, 30, 8) + drift(118, 286, 14, 4) + drift(290, 284, 12, 3.5);
+}
+
+// A snowman by the path, with a scarf and a lit side.
+function snowman(x, scale) {
+  return `<g transform="translate(${x} ${GROUND - 3}) scale(${scale})">
+    <ellipse cx="0" cy="0" rx="9" ry="1.8" fill="#6f7fae" opacity=".6"/>
+    <circle cx="0" cy="-7" r="7.5" fill="#dfe6f7"/><circle cx="0" cy="-18" r="5.2" fill="#e8eefb"/>
+    <path d="M2.5 -12.6 A7.5 7.5 0 0 1 2.5 -1.4 A9 9 0 0 0 2.5 -12.6 Z M1.8 -22.6 A5.2 5.2 0 0 1 1.8 -13.4 A6 6 0 0 0 1.8 -22.6 Z" fill="#a9b6dc" opacity=".7"/>
+    <path d="M-4.4 -14.2 Q0 -12 4.4 -14.2 L4.6 -12.6 Q0 -10.6 -4.6 -12.6 Z M2 -12.8 L3.6 -8.6 L5.2 -9 L3.8 -13 Z" fill="#c8463c"/>
+    <path d="M-3.8 -22 L3.8 -22 L3.2 -23.2 L2.6 -27.4 L-2.6 -27.4 L-3.2 -23.2 Z" fill="#2a1d24"/>
+    <circle cx="-1.8" cy="-19.2" r=".55" fill="#2a1d24"/><circle cx="1.6" cy="-19.2" r=".55" fill="#2a1d24"/>
+    <path d="M0 -17.8 L3.6 -17.2 L0 -16.8 Z" fill="#f08a3c"/>
+    <path d="M-6.8 -9 L-12 -13.5 M-10.4 -12 L-12.4 -11.6 M6.8 -9 L11.6 -12.8" stroke="#3a2a2a" stroke-width=".8" stroke-linecap="round"/>
+  </g>`;
 }
 
 // A snow-laden spruce: three tiers, each with a white cap.
@@ -311,20 +335,20 @@ function reindeer(x, scale, facing = 1) {
   </g>`;
 }
 
-// Little lanterns along the path between the cabins.
+// Little lanterns between the cabins, each with a warm pool of light on the snow.
 function lanterns() {
   let out = '';
   for (let i = 0; i < 9; i++) {
     const x = 24 + i * 44;
-    out += `<rect x="${x - .4}" y="${GROUND - 14}" width=".8" height="10" fill="#3a2a2a"/><circle cx="${x}" cy="${GROUND - 15}" r="1.6" fill="${WARM}" class="blink b${1 + (i % 3)}"/>`;
+    out += `<ellipse cx="${x}" cy="${GROUND - 4}" rx="15" ry="3.6" fill="url(#lantern-pool)"/><rect x="${x - .4}" y="${GROUND - 14}" width=".8" height="10" fill="#3a2a2a"/><circle cx="${x}" cy="${GROUND - 15}" r="1.6" fill="${WARM}" class="blink b${1 + (i % 3)}"/>`;
   }
   return `<g class="glow-warm">${out}</g>`;
 }
 
 function santaVillage() {
-  return hills() + forest(71)
+  return snowfield() + forest(71)
     + cabin(18, 62, 30, { tower: true }) + cabin(318, 34, 20) + cabin(356, 30, 17)
-    + reindeer(300, .8, -1) + reindeer(96, .7) + lanterns();
+    + reindeer(300, .8, -1) + reindeer(96, .7) + snowman(240, .9) + lanterns();
 }
 
 // ---- Scenes ----------------------------------------------------------------------------------
@@ -363,7 +387,9 @@ const SCENES = {
 
 const DEFS = `<defs>
   <linearGradient id="tower" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffb56b"/><stop offset=".6" stop-color="#ff7a3a"/><stop offset="1" stop-color="#c94f2a"/></linearGradient>
-  <linearGradient id="snow-ground" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#eef3ff"/><stop offset="1" stop-color="#aebbe0"/></linearGradient>
+  <linearGradient id="snow-ground" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8a99c6"/><stop offset=".45" stop-color="#a6b3da"/><stop offset="1" stop-color="#b9c4e4"/></linearGradient>
+  <linearGradient id="snow-shade" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2a3560" stop-opacity=".75"/><stop offset="1" stop-color="#2a3560" stop-opacity="0"/></linearGradient>
+  <radialGradient id="lantern-pool"><stop offset="0" stop-color="#ffd98a" stop-opacity=".55"/><stop offset="1" stop-color="#ffd98a" stop-opacity="0"/></radialGradient>
   <linearGradient id="water" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1d2350"/><stop offset="1" stop-color="#0e1028"/></linearGradient>
   <linearGradient id="rainbow" x1="0" x2="1"><stop offset="0" stop-color="#ff9ad5"/><stop offset=".33" stop-color="#ffe08a"/><stop offset=".66" stop-color="#9fe8c9"/><stop offset="1" stop-color="#9fc3ff"/></linearGradient>
   <linearGradient id="ginkgo" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffe7a0"/><stop offset="1" stop-color="#d79a2b"/></linearGradient>

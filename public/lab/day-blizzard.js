@@ -4,12 +4,27 @@
 // on to the right, the new page comes out of the snow from the left, and the last flakes slow
 // down, drift and fade. Flakes come in depths: far ones small, faint and behind the snow wall, near
 // ones large and stretched by their speed, a few as six-armed crystals that turn once the wind
-// drops. Everything is drawn on one canvas only while it lasts (about two seconds), then removed.
+// drops. The screen's right side is a wall: once the snow wall has passed, the air meeting it
+// turns up along it and rolls back over, and now and then a flake rides that roll, a sweeping
+// curve from below that rises along the wall and curls back to the left as it slows and melts
+// away (the rest simply blow on out of sight). Then the snow lingers: the wind falls to a light
+// breeze to the right, and the flakes left behind (and a light sprinkle) drift along it at their
+// own unhurried pace, swaying, while the new page can already be used. Everything is drawn on
+// one canvas only while it lasts (the gust about two seconds, the lingering snow about seven
+// more), then removed.
 
 // The gust is tuned in its own time below and played at TEMPO times that pace: about two seconds.
 const TEMPO = 2;
 const DURATION = 3100;          // the gust itself; the last flakes take a little longer
-const TAIL = 1100;
+const LINGER = 7500;            // after the gust, in real time: the snow left behind drifts on...
+const LINGER_FADE = 2200;       // ...and what is still in the air fades out over the end of it
+const LINGER_CALM = 1500;       // how long the gust takes to die down
+const BREEZE = .16;             // the breeze left after it, in screen widths per second
+// The roll of air at the wall: a few flakes at a time ride it, each on a widening spiral from
+// below the wall, up along it and back over to the left.
+const CURL_RATE = 2.2;          // flakes caught by it per second, at most...
+const CURL_MAX = 5;             // ...and at once
+const CURL_GROW = .1;           // how fast the spiral widens, per radian
 const BAND = 1.85;              // the wall of snow, in screen widths
 const EDGE = .38;               // its soft, billowing sides, in screen widths
 const COVER = .43;              // the page changes here (gust progress), in the middle of the white-out
@@ -166,6 +181,7 @@ export function blowBlizzard({ ready = Promise.resolve(), onCover = () => {} } =
 
     const flakes = [];
     const streaks = [];
+    let curlTokens = 1; // flakes the roll can still catch now (refilled at CURL_RATE)
     let isReady = false;
     let waited = 0;
     ready.then(() => { isReady = true; }, () => { isReady = true; });
@@ -176,6 +192,7 @@ export function blowBlizzard({ ready = Promise.resolve(), onCover = () => {} } =
     let covered = false;
     let blown = false;
     let flakeDebt = 0;
+    let blur = 1;       // motion blur: full in the gust, slight once the snow is only drifting
     let streakDebt = 0;
 
     function addFlake(x, wind) {
@@ -187,6 +204,7 @@ export function blowBlizzard({ ready = Promise.resolve(), onCover = () => {} } =
         alpha: .3 + .65 * z,
         fall: 18 + 95 * z,
         wobble: random(1.4, 4), phase: random(0, 6.3), sway: 10 + 55 * z,
+        fadeIn: .18, life: 1, hit: -1,
         crystal: z > .82 && Math.random() < .6,
         spin: random(-2.4, 2.4), turn: random(0, 6.3)
       });
@@ -237,9 +255,10 @@ export function blowBlizzard({ ready = Promise.resolve(), onCover = () => {} } =
     function drawFlake(f, fade) {
       const speed = Math.hypot(f.vx, f.vy);
       // Motion blur: the faster and nearer, the longer the tail behind the flake.
-      const stretch = 1 + Math.min(6, speed * f.z / (W * .45));
+      // A flake riding the roll stays soft: a long streak turning about reads as a shard.
+      const stretch = 1 + Math.min(6, speed * f.z / (W * .45)) * blur * (f.hit >= 0 ? .3 : 1);
       // A flake born in mid-air fades in instead of popping up.
-      ctx.globalAlpha = f.alpha * fade * Math.min(1, f.age / .18);
+      ctx.globalAlpha = f.alpha * fade * f.life * Math.min(1, f.age / f.fadeIn);
       if (f.crystal && stretch < 1.7) {
         const c = Math.cos(f.turn) * dpr;
         const s = Math.sin(f.turn) * dpr;
@@ -262,7 +281,8 @@ export function blowBlizzard({ ready = Promise.resolve(), onCover = () => {} } =
 
     function frame(now) {
       const real = Math.min(.05, (now - last) / 1000);
-      const dt = real * TEMPO;
+      // The gust plays fast; the snow it leaves behind keeps its own, real pace.
+      const dt = real * (clock >= DURATION ? 1 : TEMPO);
       last = now;
       seconds += dt;
       const holding = !covered && clock >= COVER * DURATION && !isReady && waited < 8;
@@ -279,9 +299,21 @@ export function blowBlizzard({ ready = Promise.resolve(), onCover = () => {} } =
       }
       const lead = frontAt(u) * W;
       const trail = lead - BAND * W;
-      const wind = windAt(u, seconds);
-      // The whole thing fades away at the very end.
-      const fade = clock <= DURATION ? 1 : Math.max(0, 1 - (clock - DURATION) / TAIL);
+      const after = Math.max(0, clock - DURATION);
+      // After the gust: the wind dies down to a breeze that comes in breaths.
+      const calm = sine(after / LINGER_CALM);
+      const breath = 1 + .3 * Math.sin(seconds * 1.3) + .15 * Math.sin(seconds * 3.1 + .5);
+      const wind = windAt(u, seconds) * (1 - calm) + BREEZE * breath * calm;
+      // The right side becomes a wall once the snow wall has mostly gone past it (before that,
+      // the white-out hides it and the flakes simply blow on).
+      const walled = after > 0 || trail > .4 * W;
+      curlTokens = Math.min(1.5, curlTokens + CURL_RATE * real);
+      let curling = 0;
+      for (const f of flakes) if (f.hit >= 0) curling++;
+      blur = 1 - .75 * calm;
+      // The lingering snow fades away at the very end.
+      const fade = 1 - sine((after - (LINGER - LINGER_FADE)) / LINGER_FADE);
+      if (after > 0 && canvas.style.pointerEvents !== 'none') canvas.style.pointerEvents = 'none';
 
       // New flakes enter at the left: thickly while the wall covers it, then a thinning tail.
       if (u < 1) {
@@ -306,26 +338,86 @@ export function blowBlizzard({ ready = Promise.resolve(), onCover = () => {} } =
         }
       }
 
+      // A light sprinkle while it lingers, thinning out: flakes appear softly where they are.
+      if (after > 0) {
+        flakeDebt += 20 * density * Math.max(0, 1 - after / (LINGER * .6)) * dt;
+        while (flakeDebt >= 1) {
+          flakeDebt -= 1;
+          addFlake(random(-.05, .8) * W, wind);
+          const f = flakes[flakes.length - 1];
+          f.y = random(-.05, .75) * H;
+          f.fadeIn = random(.6, 1.1);
+        }
+      }
+
       // Each flake leans into the wind (lighter, nearer ones answer faster), falls, and is tossed
       // up and down; in the white-out the air swirls.
       const swirl = u < .25 ? u / .25 : u < .55 ? 1 : Math.max(0, 1 - (u - .55) / .25);
       for (const f of flakes) {
-        const target = wind * W * (.5 + .9 * f.z);
+        f.turn += f.spin * dt;
+        f.age += dt;
+        if (f.hit >= 0) {
+          // Riding the roll: round a spiral that starts at the flake's own path, below and short
+          // of the wall, sweeps up along the wall and curls back over to the left, widening and
+          // slowing as it goes; the flake melts away over the last of it.
+          const t = f.age - f.hit;
+          f.spinAngle += (f.omegaEnd + (f.omega - f.omegaEnd) * Math.exp(-1.5 * t)) * dt;
+          const a = f.spinAngle;
+          const grow = 1 + CURL_GROW * a;
+          const x = f.cx + f.rx * grow * Math.sin(a);
+          const y = f.cy + f.ry * grow * Math.cos(a);
+          const wallX = Math.min(W - f.r, x);
+          f.vx = (wallX - f.x) / Math.max(dt, .001);
+          f.vy = (y - f.y) / Math.max(dt, .001);
+          f.x = wallX;
+          f.y = y;
+          f.life = 1 - sine((a - .9 * Math.PI) / (f.angleEnd - .9 * Math.PI));
+          if (a >= f.angleEnd) f.life = 0;
+          continue;
+        }
+        // Lingering, a flake also sways from side to side as it settles.
+        const sway = Math.cos(seconds * f.wobble * .7 + f.phase) * f.sway * .8 * calm;
+        const target = wind * W * (.5 + .9 * f.z) + sway;
         f.vx += (target - f.vx) * Math.min(1, dt * (1.6 + 2 * f.z));
         const toss = Math.sin(seconds * f.wobble + f.phase) * f.sway;
         const eddy = Math.sin(f.x / W * 7 + seconds * 3.1 + f.y / H * 5) * 150 * swirl * (.4 + f.z);
-        f.vy += (f.fall + toss + eddy - f.vy) * Math.min(1, dt * 3);
+        // Lingering, they fall more slowly and sway wider, like flakes in still air.
+        const fall = f.fall * (1 - .5 * calm);
+        const drift = toss * (1 + .3 * calm);
+        f.vy += (fall + drift + eddy - f.vy) * Math.min(1, dt * 3);
         f.x += f.vx * dt;
         f.y += f.vy * dt;
-        f.turn += f.spin * dt;
-        f.age += dt;
+        // Nearing the wall: now and then a nearer flake is caught by the roll. Its spiral is sized
+        // so that, carrying on from where the flake is and the way it goes, it just meets the
+        // wall a quarter turn later, a good way up; a little taller than wide, as air goes up a
+        // wall. (A flake already too close to the wall for a roll blows on.)
+        const reach = 1 + CURL_GROW * Math.PI / 2;
+        if (walled && f.vx > 0 && f.z > .3 && curlTokens >= 1 && curling < CURL_MAX
+          && f.x >= W - f.r - W * (.1 + .08 * f.z) * reach) {
+          const rx = (W - f.r - f.x) / reach;
+          if (rx > W * .06) {
+            curlTokens -= 1;
+            curling++;
+            f.hit = f.age;
+            f.rx = rx;
+            f.ry = rx * random(1.1, 1.4);
+            f.cx = f.x;
+            f.cy = f.y - f.ry;
+            f.spinAngle = 0;
+            // It keeps its speed into the turn, then slows down round the top.
+            f.omega = Math.min(6, Math.max(2.4, f.vx / rx));
+            f.omegaEnd = random(1.3, 1.8);
+            f.angleEnd = Math.PI * random(1.3, 1.55);
+            f.spin *= 2;
+          }
+        }
       }
       for (let i = flakes.length - 1; i >= 0; i--) {
         const f = flakes[i];
-        if (f.x > W + 60 || f.y > H + 40 || f.y < -H * .3) flakes.splice(i, 1);
+        if (f.x > W + 60 || f.x < -60 || f.y > H + 40 || f.y < -H * .3 || f.life <= 0) flakes.splice(i, 1);
       }
       for (const s of streaks) { s.x += wind * W * s.speed * dt; s.age += dt; }
-      for (let i = streaks.length - 1; i >= 0; i--) if (streaks[i].x - streaks[i].len > W) streaks.splice(i, 1);
+      for (let i = streaks.length - 1; i >= 0; i--) if (streaks[i].x - streaks[i].len > W || calm >= 1) streaks.splice(i, 1);
 
       // Draw: the cold veil, far flakes, the wall, gust lines, near flakes.
       ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -348,12 +440,13 @@ export function blowBlizzard({ ready = Promise.resolve(), onCover = () => {} } =
         const c = Math.cos(s.tilt) * dpr;
         const n = Math.sin(s.tilt) * dpr;
         ctx.setTransform(c, n, -n, c, s.x * dpr, s.y * dpr);
-        ctx.globalAlpha = s.alpha * fade * Math.min(1, s.age / .15);
+        // Gust lines belong to the wind: they fade out as it drops.
+        ctx.globalAlpha = s.alpha * fade * (1 - calm) * Math.min(1, s.age / .15);
         ctx.drawImage(STREAK, -s.len, -s.width, s.len, s.width * 2);
       }
       for (const f of flakes) if (f.z >= .45) drawFlake(f, fade);
 
-      if (clock >= DURATION + TAIL || (clock > DURATION && !flakes.length)) {
+      if (after >= LINGER || (after > LINGER * .6 && !flakes.length)) {
         canvas.remove();
         resolve();
         return;
