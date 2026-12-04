@@ -15,6 +15,9 @@ const LINK_FIELD = false;
 // Which of the two people this device is. (The key changed when the question became the person's
 // name: a device that only chose a character is asked again.)
 const ROLE_KEY = 'christmas2026-day-builder-person';
+// The person's reset count when this device learned who it is: a higher one on the server means
+// they were started over (by the other person), and the device asks again.
+const RESET_KEY = 'christmas2026-day-builder-person-reset';
 const LOCAL_PLANS_KEY = 'christmas2026-day-builder-plans';
 // Ornaments, top to bottom = time order.
 const SCENES = [
@@ -34,9 +37,13 @@ const AUTO_SCENES = ['skate', 'lights'];
 // The two people. The keys are kept from when each was one fixed character (saved plans use them);
 // each person now chooses any character once, and not the other person's.
 const PEOPLE = {
-  // call: how the greeting calls them.
-  reindeer: { name: 'たくや', call: 'たくやくん' },
-  snowman: { name: 'あかり', call: 'あかりちゃん' }
+  // call: how the greeting calls them. startsOver: may start the other person over (the axes screen).
+  // stocking: their stocking in "どっちがあなた？" (top-left to bottom-right), its name's color and
+  // the lights that drift out of it when tapped.
+  reindeer: { name: 'たくや', call: 'たくやくん', startsOver: true,
+    stocking: { colors: ['#ffc49c', '#ffd9a0', '#fff0a8'], ink: '#7a4216', spark: '#ffe6a0' } },
+  snowman: { name: 'あかり', call: 'あかりちゃん',
+    stocking: { colors: ['#a6dbf6', '#d3c6f0', '#f9b8d2'], ink: '#5a3570', spark: '#fbc6dc' } }
 };
 const ROLE_KEYS = Object.keys(PEOPLE);
 const AVATARS = {
@@ -1582,11 +1589,49 @@ function askInDialog(dialog, accept) {
   });
 }
 
+// A stocking with the person's name on its cuff.
+function stockingSvg(role) {
+  const { colors, ink } = PEOPLE[role].stocking;
+  const stops = colors.map((color, index) => `<stop offset="${index / (colors.length - 1)}" stop-color="${color}"/>`).join('');
+  const dots = [[50, 70], [72, 92], [48, 118], [76, 140], [104, 182]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="3" fill="#fffaf0"/>`).join('');
+  return `<svg viewBox="0 0 140 226" aria-hidden="true">
+    <defs><linearGradient id="stocking-${role}" x1="0" y1="0" x2="1" y2="1">${stops}</linearGradient></defs>
+    <path d="M28 36H92V130Q92 142 104 150L124 164Q141 177 130 196Q118 214 95 203L46 179Q28 169 28 142Z" fill="url(#stocking-${role})"/>
+    ${dots}
+    <rect x="16" y="4" width="88" height="38" rx="16" fill="#fff7ee"/>
+    <text class="who-name" x="60" y="31" fill="${ink}">${PEOPLE[role].name}</text>
+  </svg>`;
+}
+
+// A few soft lights drift up out of the tapped stocking, each in its own wide arc.
+function sparkFrom(button, color) {
+  const sparks = [[-62, -150, 0], [-26, -190, 60], [8, -170, 20], [40, -200, 110], [70, -140, 40]];
+  button.append(...sparks.map(([dx, dy, delay]) => {
+    const spark = node('span', 'who-spark');
+    spark.style.cssText = `--dx: ${dx}px; --dy: ${dy}px; --delay: ${delay}ms; --spark: ${color}`;
+    return spark;
+  }));
+}
+
 function askWho() {
   const dialog = $('#who');
+  let picked = false;
   $('[data-who-choices]', dialog).replaceChildren(...ROLE_KEYS.map(role => {
-    const button = node('button', `who-choice is-${role}`, PEOPLE[role].name);
+    const button = node('button', `who-choice is-${role}`);
     button.value = role;
+    button.setAttribute('aria-label', PEOPLE[role].name);
+    button.append(node('span', 'who-hook'));
+    button.insertAdjacentHTML('beforeend', stockingSvg(role));
+    // The stocking hops and lets its lights out before the question closes.
+    button.addEventListener('click', event => {
+      if (reduceMotion.matches) return;
+      event.preventDefault();
+      if (picked) return;
+      picked = true;
+      button.classList.add('is-picked');
+      sparkFrom(button, PEOPLE[role].stocking.spark);
+      setTimeout(() => dialog.close(role), 760);
+    });
     return button;
   }));
   return askInDialog(dialog, value => ROLE_KEYS.includes(value));
@@ -1597,7 +1642,7 @@ function askAvatar() {
   const dialog = $('#role');
   const other = otherRole(state.role);
   const taken = avatarOf(other);
-  $('[data-role-note]', dialog).textContent = `${PEOPLE[state.role].name}のキャラクター。選ぶのは最初の1回だけだよ`;
+  $('[data-role-note]', dialog).textContent = `アバターを選んでね。選ぶのは最初の1回だけだよ`;
   $('[data-role-choices]', dialog).replaceChildren(...AVATAR_KEYS.map(avatar => {
     const button = node('button', 'role-choice');
     button.value = avatar;
@@ -1618,15 +1663,17 @@ function askAvatar() {
 // one password). Each person's character is kept with them on the server, so it is asked only the
 // first time, on whichever device that is.
 async function identify() {
+  if (state.role && resetOf(state.role) !== Number(localStorage.getItem(RESET_KEY) ?? 0)) forgetPerson();
   if (!state.role) {
     state.role = await askWho();
     localStorage.setItem(ROLE_KEY, state.role);
+    localStorage.setItem(RESET_KEY, String(resetOf(state.role)));
   }
   while (!avatarOf(state.role)) {
     const avatar = await askAvatar();
     // A plan saved before characters could be chosen is kept.
     if (await savePlan({ avatar, plan: state.plans[state.role]?.plan ?? null })) break;
-    alert(`${PEOPLE[otherRole(state.role)].name}が先にそのキャラクターを選びました。選び直してね`);
+    alert(`${PEOPLE[otherRole(state.role)].name}が先にそのキャラクターを選んでるよ。選び直してね`);
   }
   renderTree();
   greet();
@@ -1645,14 +1692,45 @@ function greet() {
   greeting.classList.add('is-showing');
 }
 
+const resetOf = role => {
+  const reset = state.plans[role]?.reset;
+  return Number.isInteger(reset) && reset > 0 ? reset : 0;
+};
+
+function forgetPerson() {
+  state.role = null;
+  localStorage.removeItem(ROLE_KEY);
+  localStorage.removeItem(RESET_KEY);
+}
+
 // "ちがう？" in the greeting: this device is the other person (a wrong tap the first time).
 function switchPerson() {
   const greeting = $('[data-greeting]');
   greeting.classList.remove('is-showing');
   greeting.hidden = true;
-  state.role = null;
-  localStorage.removeItem(ROLE_KEY);
+  forgetPerson();
   identify();
+}
+
+// Start the other person over, as on their first visit: their character and confirmed day go, and
+// their device asks who is there again. Only on the server: the two share one password, so this is
+// offered on one person's screen rather than guarded.
+async function startOtherOver() {
+  const other = otherRole(state.role);
+  if (!confirm(`${PEOPLE[other].call}のキャラクターと確定した一日を消して、初めて開いたときの状態に戻します。よろしいですか？`)) return;
+  try {
+    const response = await fetch(new URL('api/day-plans', BASE), {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ op: 'reset-person', role: other })
+    });
+    const data = await response.json();
+    if (!data?.ok) throw new Error(data?.error ?? 'reset failed');
+    state.plans = { reindeer: data.plans.reindeer ?? null, snowman: data.plans.snowman ?? null };
+  } catch {
+    alert('サーバーにつながらないため、はじめからにできませんでした');
+    return;
+  }
+  renderAxes();
+  announce(`${PEOPLE[other].call}をはじめからにしました`);
 }
 
 async function confirmPlan() {
@@ -1804,6 +1882,9 @@ function renderAxes() {
   track.append(body);
 
   $('[data-axes-clear]').hidden = !(state.role && state.plans[state.role]?.plan);
+  const startOver = $('[data-axes-start-over]');
+  startOver.hidden = !(state.online && PEOPLE[state.role]?.startsOver);
+  if (!startOver.hidden) startOver.textContent = `${PEOPLE[otherRole(state.role)].name}をはじめからにする`;
   const both = rows.every(row => row.stops.length);
   $('[data-axes-note]').innerHTML = both
     ? (matches.size ? `おそろいが<strong>${matches.size}つ</strong>。♥の玉がふたりとも選んだもの` : '選んだ一日を見くらべてみて')
@@ -1920,6 +2001,7 @@ async function start() {
   $('[data-axes-refresh]').addEventListener('click', () => fetchPlans().then(renderAxes));
   $('[data-axes-clear]').addEventListener('click', clearMyPlan);
   $('[data-greeting-switch]').addEventListener('click', switchPerson);
+  $('[data-axes-start-over]').addEventListener('click', startOtherOver);
   $('[data-greeting]').addEventListener('animationend', event => {
     if (event.animationName === 'greet') event.currentTarget.hidden = true;
   });

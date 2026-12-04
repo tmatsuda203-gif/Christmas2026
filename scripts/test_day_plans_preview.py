@@ -54,6 +54,15 @@ class DayPlansTests(unittest.TestCase):
         self.assertEqual(write_plan('snowman', {'avatar': 'tree', 'plan': None})[0], 409, 'A slot keeps its character')
         self.assertEqual(write_plan('reindeer', {'avatar': 'tree', 'plan': None})[0], 200)
 
+    def test_reset_starts_a_person_over(self):
+        write_plan('snowman', {'avatar': 'elf', 'plan': None})
+        status, plans, _ = day_plans_preview.reset_person('snowman')
+        self.assertEqual((status, plans['snowman']), (200, {'reset': 1, 'plan': None}))
+        _, plans, _ = write_plan('snowman', {'avatar': 'tree', 'plan': None})
+        self.assertEqual(plans['snowman'], {'avatar': 'tree', 'plan': None, 'reset': 1}, 'The count stays through saves')
+        self.assertEqual(day_plans_preview.reset_person('snowman')[1]['snowman']['reset'], 2)
+        self.assertEqual(day_plans_preview.reset_person('santa')[0], 400)
+
     def test_plans_saved_before_characters_hold_none(self):
         day_plans_preview._plans['snowman'] = {'name': 'ゆき', 'plan': None}
         self.assertEqual(write_plan('reindeer', {'avatar': 'snowman', 'plan': None})[0], 200)

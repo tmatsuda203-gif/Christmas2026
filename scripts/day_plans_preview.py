@@ -95,7 +95,23 @@ def write_plan(role, raw):
         held = _avatar(role)
         if _avatar(other) == entry['avatar'] or (held and held != entry['avatar']):
             return 409, dict(_plans), '相手が先にキャラクターを選びました。選び直してね'
-        _plans[role] = entry
+        reset = _reset_count(role)
+        _plans[role] = {**entry, 'reset': reset} if reset else entry
+        return 200, dict(_plans), None
+
+
+def _reset_count(role):
+    reset = (_plans.get(role) or {}).get('reset')
+    return reset if isinstance(reset, int) and not isinstance(reset, bool) and reset > 0 else 0
+
+
+def reset_person(role):
+    """Start one person over, as on their first visit (same rules as server/day-plans). Returns
+    (status, plans, error)."""
+    if role not in ROLES:
+        return 400, read_plans(), '送信内容が正しくありません'
+    with _lock:
+        _plans[role] = {'reset': _reset_count(role) + 1, 'plan': None}
         return 200, dict(_plans), None
 
 

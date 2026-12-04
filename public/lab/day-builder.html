@@ -111,6 +111,7 @@
       <button class="primary" type="button" data-axes-back>ツリーに戻る</button>
       <button class="secondary" type="button" data-axes-refresh>相手の選択を更新</button>
       <button class="secondary" type="button" data-axes-clear hidden>自分の軸をクリア</button>
+      <button class="secondary" type="button" data-axes-start-over hidden>はじめからにする</button>
     </div>
   </section>
   <dialog class="sheet" id="sheet" aria-labelledby="sheet-title">
@@ -129,11 +130,15 @@
       <div class="sheet-actions" data-sheet-actions></div>
     </div>
   </dialog>
-  <dialog class="role" id="who" aria-labelledby="who-title">
-    <form method="dialog" class="role-body">
+  <dialog class="who" id="who" aria-labelledby="who-title">
+    <form method="dialog" class="who-body">
       <h2 id="who-title" tabindex="-1" autofocus>どっちがあなた？</h2>
-      <p class="role-note">この端末では次から聞きません</p>
-      <div class="who-choices" data-who-choices></div>
+      <p class="who-note">自分の靴下をタップしてね</p>
+      <div class="who-stage">
+        <div class="who-mantel" aria-hidden="true"></div>
+        <div class="who-choices" data-who-choices></div>
+      </div>
+      <div class="who-fire" aria-hidden="true"></div>
     </form>
   </dialog>
   <dialog class="role" id="role" aria-labelledby="role-title">

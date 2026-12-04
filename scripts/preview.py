@@ -46,6 +46,11 @@ class PreviewHandler(SimpleHTTPRequestHandler):
             body = json.loads(self.rfile.read(length).decode('utf-8'))
         except ValueError:
             return self.send_json(400, {'ok': False, 'error': '送信内容を読めませんでした'})
+        if isinstance(body, dict) and body.get('op') == 'reset-person':
+            status, plans, error = day_plans_preview.reset_person(body.get('role'))
+            reply = {'ok': status == 200, 'plans': plans, 'stores': day_plans_preview.read_stores(),
+                     'seeded': day_plans_preview.read_seeded()}
+            return self.send_json(status, {**reply, 'error': error} if error else reply)
         if isinstance(body, dict) and body.get('op'):
             status, stores, error = day_plans_preview.write_store(body)
             reply = {'ok': status == 200, 'plans': day_plans_preview.read_plans(), 'stores': stores,

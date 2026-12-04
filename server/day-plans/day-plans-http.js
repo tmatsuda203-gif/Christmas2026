@@ -1,8 +1,8 @@
-import { DAY_PLAN_MAX_BODY, applyDayPlan, applyDayStore, applyDayStoreSeed } from './day-plans-domain.js';
+import { DAY_PLAN_MAX_BODY, applyDayPlan, applyDayPlanReset, applyDayStore, applyDayStoreSeed } from './day-plans-domain.js';
 
 // Repository contract: read() and update(transform), as for the schedule. Both hold
 // { plans, stores, seeded }. A POST body with op changes the shared stores ('seed-stores' adds
-// the area pages' listed stores once each); any other sets a plan.
+// the area pages' listed stores once each; 'reset-person' starts one person over); any other sets a plan.
 export async function handleDayPlansRequest(request, repository) {
   const json = (body, status = 200) => new Response(JSON.stringify(body), { status,
     headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' } });
@@ -23,6 +23,7 @@ export async function handleDayPlansRequest(request, repository) {
     const result = await repository.update(current => {
       const keep = { plans: current.plans, stores: current.stores, seeded: current.seeded };
       if (body?.op === 'seed-stores') return { ...keep, ...applyDayStoreSeed(current.stores, current.seeded, body) };
+      if (body?.op === 'reset-person') return { ...keep, ...applyDayPlanReset(current.plans, body) };
       if (body?.op) return { ...keep, ...applyDayStore(current.stores, body) };
       return { ...keep, ...applyDayPlan(current.plans, body) };
     });

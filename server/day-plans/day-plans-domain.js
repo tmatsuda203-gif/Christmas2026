@@ -72,7 +72,20 @@ export function applyDayPlan(current, body) {
   if (dayPlanAvatar(plans, other) === entry.avatar || (held && held !== entry.avatar)) {
     return fail(409, '相手が先にキャラクターを選びました。選び直してね');
   }
-  return { status: 200, plans: { ...plans, [role]: entry }, changed: true };
+  const reset = resetCount(plans, role);
+  return { status: 200, plans: { ...plans, [role]: reset ? { ...entry, reset } : entry }, changed: true };
+}
+
+const resetCount = (plans, role) => Number.isInteger(plans?.[role]?.reset) && plans[role].reset > 0 ? plans[role].reset : 0;
+
+// Start one person over, as on their first visit: { op: 'reset-person', role }. Their character
+// and plan go; the count of resets stays with the slot (kept through later saves), so their own
+// device sees it went up and asks who is there again.
+export function applyDayPlanReset(current, body) {
+  const plans = { ...emptyDayPlans(), ...current };
+  const role = body?.role;
+  if (!DAY_PLAN_ROLES.includes(role)) return { status: 400, error: '送信内容が正しくありません', plans, changed: false };
+  return { status: 200, plans: { ...plans, [role]: { reset: resetCount(plans, role) + 1, plan: null } }, changed: true };
 }
 
 // The stores both people choose cafes and dinners from: the ones listed on the area pages (sent

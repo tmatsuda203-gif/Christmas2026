@@ -729,31 +729,110 @@ dialog::backdrop { background: rgba(6, 8, 20, .55); backdrop-filter: blur(3px); 
 .role h2:focus { outline: none; }
 .role-note { margin: 0; font-size: .72rem; color: var(--muted); }
 .role-choices { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .5rem; width: 100%; }
-/* The two people: warm pastel orange and yellow for たくや, a pastel sunset of sky blue and pink for あかり. */
-.who-choices { display: flex; justify-content: center; gap: .9rem; margin: .3rem 0 .5rem; }
-.who-choice {
-  width: 7.6rem;
-  height: 7.6rem;
+/* "どっちがあなた？": the whole screen, two stockings with the names hung from a mantelpiece over a
+   fire. たくや's is warm pastel orange and yellow, あかり's a pastel sunset of sky blue and pink
+   (day-builder.js, PEOPLE). They sway slowly; the one tapped hops and lets a few soft lights drift
+   up out of it before the question closes. Only transform and opacity move. */
+.who {
+  width: 100%;
+  max-width: none;
+  height: 100%;
+  max-height: none;
+  margin: 0;
+  padding: 0;
   border: 0;
-  border-radius: 1.6rem;
-  font-family: var(--serif);
-  font-size: 1.35rem;
-  font-weight: 700;
-  letter-spacing: .08em;
+  background: linear-gradient(170deg, #0c1529f0, #1b1a33f2 55%, #2a1c2cf5);
+  color: var(--ink);
+}
+.who::backdrop { background: transparent; backdrop-filter: none; }
+.who-body {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  height: 100%;
+  margin: 0;
+  padding: calc(env(safe-area-inset-top, 0px) + 11dvh) 0 0;
+  overflow: hidden;
+  text-align: center;
+}
+.who h2 { margin: 0; font-family: var(--serif); font-size: 1.8rem; letter-spacing: .06em; }
+.who h2:focus { outline: none; }
+.who-note { margin: .6rem 0 0; font-size: .8rem; color: var(--muted); }
+.who-stage { position: relative; z-index: 1; width: min(100% - 2.2rem, 26rem); margin-top: 2.6rem; }
+.who-mantel { height: 1.5rem; border-radius: .4rem; background: linear-gradient(180deg, #8a5a3c, #5a3826); box-shadow: 0 .4rem .9rem #0008; }
+/* The garland along the mantelpiece: a row of small lights. */
+.who-mantel::before {
+  content: "";
+  display: block;
+  height: .65rem;
+  margin: -.5rem .7rem 0;
+  background:
+    radial-gradient(circle, #f29bb5 45%, transparent 50%) 0 0 / 2.4rem .65rem repeat-x,
+    radial-gradient(circle, #f4d394 45%, transparent 50%) .6rem 0 / 2.4rem .65rem repeat-x,
+    radial-gradient(circle, #8fd8c4 45%, transparent 50%) 1.2rem 0 / 2.4rem .65rem repeat-x,
+    radial-gradient(circle, #8fc2f4 45%, transparent 50%) 1.8rem 0 / 2.4rem .65rem repeat-x;
+}
+.who-choices { display: flex; justify-content: center; gap: 2.4rem; }
+.who-choice {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
   cursor: pointer;
-  transition: transform .2s, box-shadow .2s;
+  transform-origin: top center;
+  animation: stocking-sway 4.6s ease-in-out infinite alternate;
 }
-.who-choice.is-reindeer {
-  background: linear-gradient(145deg, #ffc49c, #ffd9a0 50%, #fff0a8);
-  box-shadow: 0 .4rem 1.4rem #ffc89a55;
-  color: #6b3a14;
+.who-choice.is-snowman { animation-duration: 5.2s; animation-delay: -2.4s; }
+.who-choice:focus-visible { outline: 2px solid #fff8; outline-offset: 4px; border-radius: 1rem; }
+.who-hook { width: 2px; height: 1.6rem; background: #d8c7a0; }
+.who-choice svg { display: block; width: min(34vw, 8.8rem); height: auto; filter: drop-shadow(0 .5rem .8rem #0007); }
+.who-choice .who-name { font-family: var(--serif); font-size: 20px; font-weight: 800; text-anchor: middle; }
+.who-choice.is-picked { animation: stocking-hop .62s cubic-bezier(.3, .7, .4, 1) both; }
+.who-spark {
+  position: absolute;
+  top: 3.4rem;
+  left: 50%;
+  width: .55rem;
+  height: .55rem;
+  border-radius: 50%;
+  background: var(--spark);
+  box-shadow: 0 0 .7rem var(--spark);
+  opacity: 0;
+  pointer-events: none;
+  animation: stocking-spark 1s ease-out var(--delay) both;
 }
-.who-choice.is-snowman {
-  background: linear-gradient(145deg, #a6dbf6, #d3c6f0 50%, #f9b8d2);
-  box-shadow: 0 .4rem 1.4rem #f2b6d855;
-  color: #4a2f5c;
+.who-fire { position: absolute; left: 50%; bottom: 0; width: min(78%, 21rem); height: 30dvh; transform: translateX(-50%); border-radius: 50% 50% 0 0 / 34% 34% 0 0; background: linear-gradient(180deg, #6a3e2c, #4a2a1f); box-shadow: inset 0 0 0 .6rem #7c4b35; }
+.who-fire::after {
+  content: "";
+  position: absolute;
+  inset: 22% 18% 0;
+  border-radius: 50% 50% 0 0 / 40% 40% 0 0;
+  background: radial-gradient(ellipse at 50% 95%, #ffd27a, #f2894a 24%, #6b2a1c 55%, #1a0f14 82%);
+  animation: fire-glow 2.8s ease-in-out infinite alternate;
 }
-.who-choice:hover, .who-choice:focus-visible { transform: translateY(-.15rem); outline: 2px solid #fff8; outline-offset: 3px; }
+@keyframes stocking-sway { from { transform: rotate(-3deg); } to { transform: rotate(3deg); } }
+@keyframes stocking-hop {
+  0% { transform: rotate(0) translateY(0); }
+  35% { transform: rotate(-4deg) translateY(-1.1rem); }
+  65% { transform: rotate(3deg) translateY(.2rem); }
+  100% { transform: rotate(0) translateY(0); }
+}
+/* Each light rises in a wide arc: out to the side first, then up, fading as it goes. */
+@keyframes stocking-spark {
+  0% { opacity: 0; transform: translate(-50%, 0) scale(.6); }
+  20% { opacity: 1; }
+  55% { transform: translate(calc(-50% + var(--dx) * .8), calc(var(--dy) * .45)) scale(1); }
+  100% { opacity: 0; transform: translate(calc(-50% + var(--dx)), var(--dy)) scale(.7); }
+}
+@keyframes fire-glow { from { opacity: .82; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) {
+  .who-choice, .who-choice.is-picked, .who-fire::after { animation: none; }
+}
 .role-choice {
   display: grid;
   justify-items: center;

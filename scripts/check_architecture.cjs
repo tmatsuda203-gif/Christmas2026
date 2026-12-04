@@ -20,7 +20,7 @@ const { createScheduleCache, createScheduleGateway } = load(path.join(root, 'pub
 const { buildWalkMap } = load(path.join(root, 'public/js/walk-map/walk-map-layout.js'));
 const { normalizeTabelogUrl, parseTabelogStore } = load(path.join(root, 'server/tabelog/tabelog-store.js'));
 const { handleTabelogRequest, fetchTabelogPage, createKVTabelogCache } = load(path.join(root, 'server/tabelog/tabelog-http.js'));
-const { applyDayPlan, applyDayStore, applyDayStoreSeed } = load(path.join(root, 'server/day-plans/day-plans-domain.js'));
+const { applyDayPlan, applyDayPlanReset, applyDayStore, applyDayStoreSeed } = load(path.join(root, 'server/day-plans/day-plans-domain.js'));
 const { handleDayPlansRequest } = load(path.join(root, 'server/day-plans/day-plans-http.js'));
 const { createKVDayPlansRepository } = load(path.join(root, 'server/day-plans/day-plans-kv.js'));
 const { WALK_MAPS } = load(path.join(root, 'public/js/walk-map/walk-maps.js'));
@@ -440,6 +440,16 @@ async function checkDayBuilderApis() {
   const legacy = { reindeer: null, snowman: { name: 'ゆき', plan: null } };
   assert.equal(applyDayPlan(legacy, { role: 'reindeer', avatar: 'snowman' }).status, 200, 'A plan saved before characters holds none');
   assert.equal(applyDayPlan(legacy, { role: 'snowman', avatar: 'tree' }).status, 200, 'Its person chooses one');
+  const reset = applyDayPlanReset({ reindeer: null, snowman: { avatar: 'elf', plan: null } }, { role: 'snowman' });
+  assert.deepEqual(clone(reset.plans.snowman), { reset: 1, plan: null }, 'A reset drops the character and plan');
+  const chosenAgain = applyDayPlan(reset.plans, { role: 'snowman', avatar: 'tree', plan: null });
+  assert.equal(chosenAgain.plans.snowman.reset, 1, 'The reset count stays through later saves');
+  assert.equal(applyDayPlanReset(chosenAgain.plans, { role: 'snowman' }).plans.snowman.reset, 2);
+  assert.equal(applyDayPlanReset({}, { role: 'santa' }).status, 400);
+  const resetReply = await (await post({ op: 'reset-person', role: 'snowman' })).json();
+  assert.equal(resetReply.plans.snowman.avatar, undefined, 'The API resets a person');
+  assert.equal(resetReply.plans.snowman.reset, 1);
+  assert.equal((await post({ role: 'snowman', avatar: 'elf', plan: null })).status, 200, 'and they choose again');
 
   // The shared stores: added from Tabelog links, seen and removed by both people.
   const shop = n => ({ id: `tabelog-1318${String(n).padStart(4, '0')}`, url: `https://tabelog.com/tokyo/A1307/A130701/1318${String(n).padStart(4, '0')}/`,
