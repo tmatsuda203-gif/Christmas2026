@@ -1737,7 +1737,15 @@ function askWho() {
     });
     return button;
   }));
-  return askInDialog(dialog, value => ROLE_KEYS.includes(value));
+  const answer = askInDialog(dialog, value => ROLE_KEYS.includes(value));
+  // The room covers the page now, so the page can be there when the room goes out through the window.
+  revealPage();
+  return answer;
+}
+
+// The tree stays out of sight until it is known who is here: the room comes first on a new device.
+function revealPage() {
+  document.body.classList.remove('is-identifying');
 }
 
 // The other person's character cannot be chosen.
@@ -1765,10 +1773,11 @@ function askAvatar() {
 // Who is on this device, asked once per browser: the server cannot tell the two apart (they share
 // one password). Each person's character is kept with them on the server, so it is asked only the
 // first time, on whichever device that is.
-async function identify() {
+// A device that does not know who it is has the room open already (asked: its answer to come).
+async function identify(asked = null) {
   if (state.role && resetOf(state.role) !== Number(localStorage.getItem(RESET_KEY) ?? 0)) forgetPerson();
   if (!state.role) {
-    state.role = await askWho();
+    state.role = await (asked ?? askWho());
     localStorage.setItem(ROLE_KEY, state.role);
     localStorage.setItem(RESET_KEY, String(resetOf(state.role)));
   }
@@ -1778,6 +1787,7 @@ async function identify() {
     if (await savePlan({ avatar, plan: state.plans[state.role]?.plan ?? null })) break;
     alert(`${PEOPLE[otherRole(state.role)].name}が先にそのキャラクターを選んでるよ。選び直してね`);
   }
+  revealPage();
   renderTree();
   greet();
 }
@@ -2074,6 +2084,9 @@ async function start() {
   $('[data-logout]').addEventListener('click', logOut);
   buildSkylines($('[data-skyline]'));
   paceRepaintingAnimations();
+  // A device that does not know who it is opens the room at once, before the tree is read, so the
+  // tree never shows first. (A known person is checked once the plans are in: identify.)
+  const asked = state.role ? null : askWho();
   try {
     await loadAreas();
   } catch (error) {
@@ -2089,10 +2102,11 @@ async function start() {
   await shareLocalStores();
   await seedListedStores();
   state.step = STEPS.find(entry => !stepDone(entry.key))?.key ?? 'area';
-  // The page under the question is ready (its hint shown), as it comes into view through the window.
+  // The page under the question is ready (its hint shown), as it comes into view through the window
+  // (if the room was answered before this, the page shows its hint until the plans are in).
   renderTree();
   // Who is here comes before the ornaments: asked on a new device, then a hello.
-  await identify();
+  await identify(asked);
   measureObstacles();
   spawnStep();
   renderTree();

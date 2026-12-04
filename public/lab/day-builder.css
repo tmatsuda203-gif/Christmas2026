@@ -587,6 +587,8 @@ body:has(.trash:not([hidden])) .link-bar { visibility: hidden; }
 /* Two axes: each person's confirmed day on the same time line, running down the page.
    Hours on the left; one column per person, names held at the top while the day scrolls. */
 body.is-axes .bubbles, body.is-axes .link-bar, body.is-axes .finish-bar, body.is-axes .stage { visibility: hidden; }
+/* Until it is known who is here (day-builder.js: revealPage), only the night shows: no tree before the room. */
+body.is-identifying .bubbles, body.is-identifying .link-bar, body.is-identifying .finish-bar, body.is-identifying .stage { visibility: hidden; }
 /* Hidden ornaments do not swing. */
 body.is-axes .bubble-orb { animation-play-state: paused; }
 .axes {
@@ -878,6 +880,10 @@ dialog::backdrop { background: rgba(6, 8, 20, .55); backdrop-filter: blur(3px); 
   pointer-events: none;
   animation: stocking-spark 1.05s ease-out var(--delay) both;
 }
+/* Snow falling outside: the page's crystals (css/sky-weather.css) on the glass (x 261, y 73,
+   110 × 182 of the room), behind the window's bars and curtain (who-panes). */
+.who-snow { position: absolute; left: 65.25%; top: 9.605%; width: 27.5%; height: 23.947%; overflow: hidden; pointer-events: none; }
+.who-snow.sky-snow span { animation-play-state: running; }
 /* The advent star in the window: a layer of its own, so it can stay behind as one of the night's stars. */
 .who-star {
   position: absolute;

@@ -30,6 +30,9 @@ const C = {
 
 // The window's glass in the room's art: its middle and size (the way out, in day-builder.js).
 export const WINDOW_GLASS = { x: 316, y: 164, w: 110, h: 182 };
+// The snow falling past the glass: the page's own crystals (css/sky-weather.css), fewer of them, as
+// the window is small and they fall the whole screen's height (most are below it at any moment).
+const WINDOW_SNOW = 24;
 
 // The advent star's sixteen points, around its middle.
 const ADVENT_STAR = Array.from({ length: 16 }, (_, i) => {
@@ -617,6 +620,7 @@ export function fireplaceArt() {
     <span class="who-flame is-right"></span><span class="who-flame is-inner"></span>
   </div>
   <div class="who-glow" aria-hidden="true"></div>
+  <div class="who-snow sky-snow" aria-hidden="true">${'<span></span>'.repeat(WINDOW_SNOW)}</div>
   <div class="who-panes" aria-hidden="true">${windowPanes()}</div>
   <div class="who-star" aria-hidden="true" data-who-star><svg viewBox="-52 -52 104 104"><polygon points="${ADVENT_STAR}" fill="#fff0c8"/></svg></div>`;
 }
