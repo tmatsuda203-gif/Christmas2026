@@ -401,8 +401,26 @@ export function buildSkylines(container) {
   showSkyline(container, null);
 }
 
+// How long a scene takes to fade out (day-builder.css); after it, its animations are removed.
+const FADE_MS = 1500;
+const offTimers = new WeakMap();
+
 // The chosen area's town, or Tokyo when no area is on the star (or the area has no scene).
+// A scene that has faded out keeps no animations at all (is-off): the six towns hold over a
+// thousand blinking windows, and even paused they would be carried along on every frame.
 export function showSkyline(container, areaId) {
   const id = SCENES[areaId] ? areaId : 'default';
-  container.querySelectorAll('.skyline-scene').forEach(svg => svg.classList.toggle('is-shown', svg.dataset.scene === id));
+  container.querySelectorAll('.skyline-scene').forEach(svg => {
+    if (svg.dataset.scene === id) {
+      clearTimeout(offTimers.get(svg));
+      offTimers.delete(svg);
+      svg.classList.remove('is-off');
+      svg.classList.add('is-shown');
+    } else if (svg.classList.contains('is-shown')) {
+      svg.classList.remove('is-shown');
+      offTimers.set(svg, setTimeout(() => { offTimers.delete(svg); svg.classList.add('is-off'); }, FADE_MS));
+    } else if (!offTimers.has(svg)) {
+      svg.classList.add('is-off');
+    }
+  });
 }

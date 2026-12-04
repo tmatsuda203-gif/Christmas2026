@@ -68,6 +68,8 @@ body {
    hidden ones cost nothing; its gradients stay usable by the shown scene. */
 .skyline-scene { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; opacity: 0; visibility: hidden; transition: opacity 1.4s ease, visibility 0s 1.4s; }
 .skyline-scene.is-shown { opacity: 1; visibility: visible; transition: opacity 1.4s ease; }
+/* Once faded out, a scene's animations are removed altogether (day-skyline.js). */
+.skyline .skyline-scene.is-off * { animation: none; }
 .skyline .blink { animation: window-blink 6s ease-in-out infinite; }
 .skyline .b1 { animation-duration: 5s; }
 .skyline .b2 { animation-duration: 7.5s; animation-delay: -2s; }
@@ -306,7 +308,9 @@ a.pill { color: inherit; text-decoration: none; }
 /* Store ornaments (class "bubble"): each rests in a row between the hint and the star, set by script with transform. */
 .bubbles { position: fixed; inset: 0; z-index: 5; pointer-events: none; }
 .guide { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
-.guide path { fill: none; stroke: #ffffffaa; stroke-width: 2; stroke-dasharray: 2 7; stroke-linecap: round; animation: march .5s linear infinite; }
+/* The dashes march only while a line is drawn (a drag): an empty path would still restyle every frame. */
+.guide path { fill: none; stroke: #ffffffaa; stroke-width: 2; stroke-dasharray: 2 7; stroke-linecap: round; }
+.guide path:not([d=""]) { animation: march .5s linear infinite; }
 @keyframes march { to { stroke-dashoffset: -9; } }
 .bubble {
   position: absolute;
@@ -579,6 +583,8 @@ body:has(.trash:not([hidden])) .link-bar { visibility: hidden; }
 /* Two axes: each person's confirmed day on the same time line, running down the page.
    Hours on the left; one column per person, names held at the top while the day scrolls. */
 body.is-axes .bubbles, body.is-axes .link-bar, body.is-axes .finish-bar, body.is-axes .stage { visibility: hidden; }
+/* Hidden ornaments do not swing. */
+body.is-axes .bubble-orb { animation-play-state: paused; }
 .axes {
   position: fixed;
   inset: 0;

@@ -1729,33 +1729,51 @@ function resetAll() {
 // is a painted shadow. Left free they redraw on every frame of the screen (60-120 a second) for as
 // long as the page is open, so they are stepped here a few times a second: slow blinks and drifts
 // look the same. Snow, stars, meteors and the ornaments' swing only move layers, so they keep
-// their own smooth pace. A scene that has faded out stands still until it is shown again.
+// their own smooth pace. A scene that has faded out has no animations at all (day-skyline.js).
 const PACED_ANIMATIONS = new Set([
   'window-blink', 'shimmer', 'train', 'smoke', 'cabin-flicker',
   'twinkle', 'star-blink', 'target-pulse'
 ]);
 const PACED_FPS = 15;
+// The town's slow changes (windows over 5-9 seconds, smoke, the river's shimmer) look the same
+// at a third of that, and each step repaints the whole town.
+const SLOW_PACED = new Set(['window-blink', 'shimmer', 'smoke', 'cabin-flicker']);
+const SLOW_EVERY = 3;
+// Listing the page's animations is itself work, so the list is made again only this often
+// (one that starts in between runs at its own pace until then).
+const PACED_GATHER_MS = 1000;
 
 function paceRepaintingAnimations() {
   if (typeof document.getAnimations !== 'function' || !document.timeline) return;
   const starts = new WeakMap();
-  const scenes = new WeakMap();
-  const tick = () => {
-    if (document.hidden) return;
-    const now = document.timeline.currentTime;
-    for (const animation of document.getAnimations()) {
-      if (!PACED_ANIMATIONS.has(animation.animationName)) continue;
+  let paced = [];
+  let gathered = -Infinity;
+  // Every paced animation is held still; only the ones that can be seen are stepped (the tree
+  // under the two axes, say, cannot).
+  const gather = now => {
+    gathered = now;
+    paced = document.getAnimations().filter(animation => {
+      if (!PACED_ANIMATIONS.has(animation.animationName)) return false;
       if (!starts.has(animation)) {
         // Keep its place in the cycle (each one's own delay), then hold it between steps.
         starts.set(animation, now - (animation.currentTime ?? 0));
         animation.pause();
       }
       const target = animation.effect?.target;
-      if (target && !scenes.has(target)) scenes.set(target, target.closest('.skyline-scene'));
-      const scene = target && scenes.get(target);
-      if (scene && !scene.classList.contains('is-shown')) continue;
-      animation.currentTime = now - starts.get(animation);
-    }
+      return !target?.checkVisibility || target.checkVisibility({ visibilityProperty: true });
+    });
+  };
+  let count = 0;
+  const tick = () => {
+    if (document.hidden) return;
+    const now = document.timeline.currentTime;
+    if (now - gathered >= PACED_GATHER_MS) gather(now);
+    const slowToo = count++ % SLOW_EVERY === 0;
+    // One whose element lost it since (a class change) is gone: setting its time would bring it
+    // back. All are checked before any is moved, as each check after a move restyles the page.
+    const live = paced.filter(animation => (slowToo || !SLOW_PACED.has(animation.animationName))
+      && animation.playState !== 'idle');
+    for (const animation of live) animation.currentTime = now - starts.get(animation);
   };
   tick();
   setInterval(tick, 1000 / PACED_FPS);
