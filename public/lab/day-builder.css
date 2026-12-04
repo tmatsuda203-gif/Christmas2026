@@ -301,7 +301,6 @@ a.pill { color: inherit; text-decoration: none; }
 @keyframes settle { 0% { transform: scale(.4); } 60% { transform: scale(1.18); } 100% { transform: scale(1); } }
 @keyframes shake { 25% { transform: translateX(-3px); } 75% { transform: translateX(3px); } }
 .status { margin: 0; min-height: 1.1em; font-size: .74rem; font-weight: 600; text-align: center; }
-.status.is-ok { color: var(--gold); }
 .status.is-late { color: var(--late); }
 
 /* Store ornaments (class "bubble"): each rests in a row between the hint and the star, set by script with transform. */
@@ -454,27 +453,75 @@ a.pill { color: inherit; text-decoration: none; }
 @keyframes inflate { from { transform: scale(.1); } }
 @keyframes forming-swing { 25% { transform: rotate(8deg); } 75% { transform: rotate(-8deg); } }
 
+/* The confirm button: a gold plaque like the rim of an ornament, with an engraved inner line,
+   the tree's star and a caption. A glint crosses it twice when it appears, then it rests. */
 .finish {
   position: fixed;
   z-index: 8;
   left: 50%;
   bottom: calc(max(.6rem, env(safe-area-inset-bottom)) + 3.6rem);
-  padding: .75rem 2.2rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: .75rem;
+  min-width: 13.5rem;
+  padding: .6rem 2.1rem .6rem 1.6rem;
+  overflow: hidden;
   border: 0;
   border-radius: 999px;
-  background: linear-gradient(135deg, #ffe7b3, #f4c46b);
-  color: #2a1d10;
-  font-family: var(--serif);
-  font-size: 1.05rem;
-  font-weight: 700;
-  letter-spacing: .3em;
-  box-shadow: 0 0 0 .3rem #f4d39433, 0 .8rem 2rem rgba(0, 0, 0, .4), 0 0 2rem #f4d39466;
+  background:
+    radial-gradient(120% 150% at 50% -45%, #fffaf0 0%, transparent 55%),
+    linear-gradient(180deg, #ffe6ad 0%, #f5c867 50%, #d99b3c 100%);
+  color: #3a2410;
+  box-shadow:
+    inset 0 1px 0 #fffdf4,
+    inset 0 -2px 3px #a8702a66,
+    0 0 0 1px #7a521f66,
+    0 0 0 4px #f4d39424,
+    0 .9rem 2rem rgba(0, 0, 0, .45),
+    0 0 2.4rem #f4d39455;
   transform: translateX(-50%);
   cursor: pointer;
   animation: finish-in .6s cubic-bezier(.3, 1.5, .5, 1);
+  transition: transform .15s ease, box-shadow .15s ease, filter .15s ease, opacity .2s ease;
 }
+.finish::before {
+  content: "";
+  position: absolute;
+  inset: .26rem;
+  border: 1px solid #8a5a2047;
+  border-radius: inherit;
+  box-shadow: inset 0 1px 0 #fff6dc80;
+  pointer-events: none;
+}
+.finish::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: -30%;
+  width: 26%;
+  background: linear-gradient(100deg, transparent, #fffdf2d0 50%, transparent);
+  transform: translateX(0) skewX(-18deg);
+  opacity: 0;
+  animation: finish-glint 1.2s .8s ease-in-out 2;
+  pointer-events: none;
+}
+.finish-star { flex: none; width: 1.55rem; height: 1.55rem; fill: #fff7df; stroke: #9a6424; stroke-width: 1.3; stroke-linejoin: round; }
+.finish-text { display: grid; justify-items: start; gap: .05rem; line-height: 1.15; }
+.finish-label { margin-right: -.3em; font-family: var(--serif); font-size: 1.15rem; font-weight: 700; letter-spacing: .3em; }
+.finish-text small { font-size: .6rem; font-weight: 600; letter-spacing: .14em; color: #6b4418; }
+.finish:active { transform: translateX(-50%) translateY(1px) scale(.98); box-shadow: inset 0 1px 0 #fffdf4, inset 0 -1px 2px #a8702a66, 0 0 0 1px #7a521f66, 0 0 0 3px #f4d39424, 0 .4rem 1rem rgba(0, 0, 0, .45), 0 0 1.6rem #f4d39455; }
+.finish:disabled { cursor: progress; filter: saturate(.75) brightness(.96); }
+.finish:focus-visible { outline: 2px solid #fff6dd; outline-offset: 4px; }
 .finish[hidden] { display: none; }
 @keyframes finish-in { from { transform: translateX(-50%) translateY(2rem) scale(.8); opacity: 0; } }
+@keyframes finish-glint { 0% { opacity: 1; } 100% { opacity: 1; transform: translateX(620%) skewX(-18deg); } }
+/* With the link bar switched off, the button takes the bottom itself, and the tree comes down
+   with it; while a store is dragged, the bin has the bottom instead. */
+body:has(.link-bar[hidden]) .finish { bottom: calc(max(.6rem, env(safe-area-inset-bottom)) + .4rem); }
+body:has(.link-bar[hidden]) .stage.has-finish .tree-wrap { padding-bottom: calc(max(.6rem, env(safe-area-inset-bottom)) + 4.9rem); }
+body:has(.trash:not([hidden])) .finish { opacity: 0; pointer-events: none; }
 
 /* Link bar: paste a Tabelog store URL to make a bubble. */
 .link-bar {
@@ -549,6 +596,29 @@ body.is-axes .bubbles, body.is-axes .link-bar, body.is-axes .finish, body.is-axe
 }
 .axes[hidden] { display: none; }
 @keyframes axes-in { from { opacity: 0; transform: translateY(1.5rem); } }
+
+/* The blizzard after 確定 (day-blizzard.js): one canvas over everything while it blows, which
+   also keeps taps off the page meanwhile. As the gust arrives the tree, its ornaments and the
+   button give way to the wind (the snow wall soon hides them), and after the white-out the axes
+   come out of the snow from the left, one part after another, as the wall moves on. */
+.blizzard { position: fixed; inset: 0; z-index: 40; width: 100%; height: 100%; touch-action: none; }
+body.is-gust .stage, body.is-gust .bubbles {
+  opacity: .55;
+  transform: translateX(12vw) skewX(-4deg);
+  transform-origin: 50% 100%;
+  transition: transform .6s cubic-bezier(.55, 0, .8, .25), opacity .6s ease-in;
+}
+body.is-gust .finish {
+  opacity: 0;
+  transform: translateX(70vw) translateY(-1.5rem) rotate(16deg);
+  transition: transform .45s cubic-bezier(.55, 0, .8, .2), opacity .45s ease-in;
+}
+.axes.is-blown-in { animation: none; }
+.axes.is-blown-in > * { animation: axes-blown-in .65s cubic-bezier(.2, .75, .25, 1) both; animation-delay: var(--reveal-in, 0ms); }
+.axes.is-blown-in > :nth-child(2) { animation-delay: calc(var(--reveal-in, 0ms) + 55ms); }
+.axes.is-blown-in > :nth-child(3) { animation-delay: calc(var(--reveal-in, 0ms) + 100ms); }
+.axes.is-blown-in > :nth-child(4) { animation-delay: calc(var(--reveal-in, 0ms) + 135ms); }
+@keyframes axes-blown-in { from { opacity: 0; transform: translateX(-2.4rem) skewX(5deg); } 60% { opacity: 1; } }
 .axes-top { width: min(100%, 40rem); margin: 0 auto; padding: 0 1.2rem; }
 .axes-top h2 { margin: .1rem 0 0; font-family: var(--serif); font-size: 1.6rem; font-weight: 600; letter-spacing: .06em; }
 .axes-note { margin: .3rem 0 0; font-size: .82rem; }

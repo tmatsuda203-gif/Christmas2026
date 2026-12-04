@@ -222,9 +222,10 @@ function aurora() {
   </g>`;
 }
 
+// The snowfield in front. (A pale band of far hills behind the forest showed through its
+// translucent far row as a white blur in the middle, so there is none.)
 function hills() {
-  return `<path d="M-700 250 C-500 222 -300 238 -120 226 S 180 214 300 232 S 560 210 760 228 S 980 236 1100 226 L1100 300 L-700 300 Z" fill="#c6d2ee" opacity=".22"/>
-    <path d="M-700 272 C-480 256 -260 266 -60 258 S 240 262 420 254 S 760 266 1100 258 L1100 300 L-700 300 Z" fill="url(#snow-ground)"/>`;
+  return `<path d="M-700 272 C-480 256 -260 266 -60 258 S 240 262 420 254 S 760 266 1100 258 L1100 300 L-700 300 Z" fill="url(#snow-ground)"/>`;
 }
 
 // A snow-laden spruce: three tiers, each with a white cap.

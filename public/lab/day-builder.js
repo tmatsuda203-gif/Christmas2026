@@ -3,6 +3,7 @@
 // Reads the published area fragments; it never writes to them or to the shared schedule.
 import { WALK_MAPS } from '../js/walk-map/walk-maps.js';
 import { buildSkylines, showSkyline } from './day-skyline.js';
+import { blowBlizzard } from './day-blizzard.js';
 
 const BASE = new URL('../', location.href);
 const CUSTOM_KEY = 'christmas2026-day-builder-custom-v1';
@@ -234,7 +235,7 @@ function computePlan(stops = myStops()) {
     if (!area || area.times[scene] == null) continue;
     const planned = area.times[scene];
     const travel = previous ? travelMinutes(previous.item.area, item.area) : 0;
-    const row = { scene, item, area, planned, travel, late: 0, rushed: false, start: planned, end: planned };
+    const row = { scene, item, area, planned, travel, late: 0, start: planned, end: planned };
     if (scene === 'skate') {
       row.end = area.skateEnd;
     } else if (scene === 'dinner') {
@@ -242,7 +243,7 @@ function computePlan(stops = myStops()) {
         const leaveBy = planned - travel;
         if (previous.end > leaveBy && previous.scene !== 'skate') {
           const shortened = Math.max(previous.start + MIN_STAY, leaveBy);
-          if (shortened < previous.end) { previous.end = shortened; previous.rushed = true; }
+          if (shortened < previous.end) previous.end = shortened;
         }
         row.late = Math.max(0, previous.end + travel - planned);
       }
@@ -351,12 +352,10 @@ function renderTree() {
   const status = $('[data-status]');
   status.className = 'status';
   status.textContent = '';
+  // Only a problem is worth a line under the tree: a plan that fits says nothing.
   if (late) {
     status.textContent = `ディナーに約${late.late}分遅れそう`;
     status.classList.add('is-late');
-  } else if (done) {
-    status.textContent = plan.some(row => row.rushed) ? '少し駆け足。でも間に合いそう' : 'ゆったり回れそう';
-    status.classList.add('is-ok');
   }
   // A step with nothing to choose yet asks for a Tabelog link first.
   const empty = (state.step === 'cafe' || state.step === 'dinner') && !state.picks[state.step] && !sceneItems(state.step).length;
@@ -371,7 +370,7 @@ function renderTree() {
   // No link field on the area step, but its messages still show (a store from the shortcut can
   // arrive on any step).
   $('[data-link-form]').classList.toggle('is-off', state.step === 'area');
-  finish.textContent = mine && JSON.stringify(mine) !== JSON.stringify(planSnapshot()) ? '確定し直す' : '確定';
+  $('[data-finish-label]', finish).textContent = mine && JSON.stringify(mine) !== JSON.stringify(planSnapshot()) ? '確定し直す' : '確定';
   $('[data-open-axes]').hidden = !ROLE_KEYS.some(role => state.plans[role]?.plan);
   requestAnimationFrame(measureObstacles);
 }
@@ -387,6 +386,12 @@ const targetCenter = element => {
 // Bubbles do not drift: each has a home spot around the tree and stays there, swaying in CSS.
 // The tree is a triangle: three stacked boxes stand for it when sizing bubbles by the free space.
 function measureObstacles() {
+  // The dinner ornament's time and name hang below the tree: the warning under the tree ("ディナー
+  // に約N分遅れそう") starts beneath them instead of running through them.
+  const status = $('[data-status]');
+  status.style.marginTop = '';
+  const hang = slots.get('dinner')?.getBoundingClientRect().bottom - $('[data-tree]').getBoundingClientRect().bottom;
+  if (hang > 0) status.style.marginTop = `${Math.ceil(hang)}px`;
   const pad = 8;
   const box = rect => ({ left: rect.left - pad, top: rect.top - pad, right: rect.right + pad, bottom: rect.bottom + pad });
   const rects = ['.top', '.link-bar', '.status', '[data-finish]:not([hidden])']
@@ -744,7 +749,8 @@ function step(now) {
   frame = null;
   const moving = tick(Math.min(2, Math.max(0, now - lastFrame) / 16.67));
   lastFrame = now;
-  if (moving) frame = requestAnimationFrame(step);
+  // A callback during the tick (a flight landing) may already have asked for the next frame.
+  if (moving && frame === null) frame = requestAnimationFrame(step);
 }
 
 // Near enough is the end: the last fraction of a pixel snaps, so the glide comes to rest.
@@ -814,10 +820,18 @@ function beginDrag(pending, event) {
     const area = state.areaById.get(state.area);
     // Switch first: the area step's ornaments are spawned while this area is still on the star.
     if (state.step !== 'area') switchStep('area');
+    // The cafe and dinner belong to the area's day: with the star off, every ornament comes off
+    // (skate and lights follow the star by themselves).
+    const hung = SCENE_KEYS.filter(scene => state.picks[scene]);
     state.area = null;
+    state.picks = { cafe: null, dinner: null };
     renderTree();
+    hung.forEach(scene => {
+      const at = targetCenter(slots.get(scene));
+      pop(at.x, at.y, area.color, 8);
+    });
     bubble = addAreaBubble(area, { at: { x: event.clientX, y: event.clientY }, scale: 1 });
-    announce(`星から${area.name}を外しました`);
+    announce(hung.length ? `星から${area.name}を外しました。オーナメントもすべて外しました` : `星から${area.name}を外しました`);
   }
   state.drag = { bubble, id: pending.id, offsetY: pending.touch ? -46 : 0 };
   bubble.dragging = true;
@@ -1534,18 +1548,32 @@ async function confirmPlan() {
   }
   const finish = $('[data-finish]');
   finish.disabled = true;
-  await savePlan({ name, plan });
-  finish.disabled = false;
-  renderTree();
-  openAxes();
-  announce('確定しました。ふたりの軸を表示します');
+  const saving = savePlan({ name, plan });
+  const show = revealIn => {
+    finish.disabled = false;
+    renderTree();
+    openAxes(revealIn);
+    announce('確定しました。ふたりの軸を表示します');
+  };
+  if (reduceMotion.matches) {
+    await saving;
+    show();
+    return;
+  }
+  // A blizzard blows the tree away; the axes take its place in the white-out (once the plan is
+  // saved: the snow holds until then) and come out of the snow as it passes.
+  await blowBlizzard({ ready: saving, onCover: ({ revealIn }) => show(revealIn) });
 }
 
-function openAxes() {
+// revealIn: after a blizzard, the axes come out of the snow from the left once it has passed.
+function openAxes(revealIn = null) {
   renderAxes();
-  $('[data-axes]').hidden = false;
+  const axes = $('[data-axes]');
+  axes.classList.toggle('is-blown-in', revealIn != null);
+  if (revealIn != null) axes.style.setProperty('--reveal-in', `${revealIn}ms`);
+  axes.hidden = false;
   document.body.classList.add('is-axes');
-  $('[data-axes-back]').focus();
+  $('[data-axes-back]').focus({ preventScroll: true });
 }
 
 function closeAxes() {

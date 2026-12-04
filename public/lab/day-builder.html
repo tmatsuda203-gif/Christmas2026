@@ -79,7 +79,10 @@
   <div class="bubbles" data-bubbles>
     <svg class="guide" aria-hidden="true"><path d=""/></svg>
   </div>
-  <button class="finish" type="button" data-finish hidden>確定</button>
+  <button class="finish" type="button" data-finish hidden>
+    <svg class="finish-star" viewBox="0 0 24 24" aria-hidden="true"><path d="m12 2.6 2.7 6 6.5.6-4.9 4.3 1.5 6.4L12 16.6l-5.8 3.3 1.5-6.4-4.9-4.3 6.5-.6Z"/></svg>
+    <span class="finish-text"><span class="finish-label" data-finish-label>確定</span><small>ふたりの軸へ</small></span>
+  </button>
   <form class="link-bar" novalidate data-link-form>
     <label class="sr-only" for="link-input">食べログのお店のURL</label>
     <input id="link-input" type="text" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="go" placeholder="食べログのURLを貼ってオーナメントをつくる" data-link-input>
