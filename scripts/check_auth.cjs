@@ -38,7 +38,13 @@ async function main() {
   assert.deepEqual(routes.include, ['/*']); assert.deepEqual(routes.exclude, []);
   assert.match(fs.readFileSync(path.join(root, 'wrangler.jsonc'), 'utf8'), /"run_worker_first":\s*true/);
   const template = fs.readFileSync(path.join(root, 'public/login.html'), 'utf8');
-  assert.match(template, /type="password"/); assert.match(template, /autocomplete="current-password"/);
+  // A text field shown as dots (login.css), so the phone does not offer to save the password; it
+  // must not be learned by the keyboard either.
+  const passwordField = template.match(/<input id="login-password"[^>]*>/)[0];
+  for (const attribute of ['type="text"', 'autocomplete="off"', 'autocorrect="off"', 'autocapitalize="off"', 'spellcheck="false"']) {
+    assert.ok(passwordField.includes(attribute), `The password field has ${attribute}`);
+  }
+  assert.match(fs.readFileSync(path.join(root, 'public/css/login.css'), 'utf8'), /#login-password\s*\{[^}]*-webkit-text-security:\s*disc/);
   assert.match(template, /minlength="4"/);
   const itinerary = fs.readFileSync(path.join(root, 'public/index.html'), 'utf8');
   const loginSnow = template.match(/class="login-snow sky-snow"[^>]*>([\s\S]*?)<\/div>/)[1];
