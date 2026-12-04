@@ -933,11 +933,24 @@ dialog::backdrop { background: rgba(6, 8, 20, .55); backdrop-filter: blur(3px); 
 .who.is-leaving .who-panes { animation: who-panes-off 1.88s ease-out .12s forwards; }
 .who-star.is-free { position: fixed; animation: who-star-go 1.88s linear .12s forwards; }
 .who.is-fading .who-body { animation: who-fade-quick .4s ease forwards; }
-/* On the way in (day-builder.js: intoRoom): the window's night first, over the page's, then the room
-   draws back around it. The window's bars, the star and the snow come in once it is small enough
-   for them to look like themselves; the stockings cannot be tapped until it stops. */
-.who.is-entering .who-body { animation: who-in 1.1s cubic-bezier(.3, .55, .25, 1) both; }
-.who.is-entering :is(.who-panes, .who-star, .who-snow) { animation: who-late-in 1.1s ease-out both; }
+/* On the way in (day-builder.js: intoRoom): the window's night comes over the page's and covers the
+   screen, then closes in to the glass (--glass-*) and melts into the window drawn there, while the
+   room, under it from the moment it covers the screen, settles back from a little larger. Only the
+   night's outline and the room's slight size change, so nothing has to be drawn again large. The
+   stockings cannot be tapped until it stops. */
+.who-night {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  display: none;
+  background:
+    radial-gradient(circle at var(--star-x) var(--star-y), #ffd98ab3 0, #ffcf7a40 calc(var(--star-r) * .9), #ffcf7a00 calc(var(--star-r) * 2.6)),
+    radial-gradient(ellipse 90% 9% at 50% var(--aurora-y), #5ff0b052, #9f8cff1f 55%, #9f8cff00 100%),
+    linear-gradient(#0c1529, #1b1a33 60%, #2c2140);
+  pointer-events: none;
+}
+.who.is-entering .who-night { display: block; animation: who-night-in 1.2s linear both; }
+.who.is-entering .who-body { animation: who-settle 1.2s linear both; }
 .who.is-entering .who-choice { pointer-events: none; }
 /* The star, left in the night sky over the page, melts into it. */
 .arrival-star {
@@ -954,12 +967,17 @@ dialog::backdrop { background: rgba(6, 8, 20, .55); backdrop-filter: blur(3px); 
   100% { transform: translate(var(--dx), var(--dy)) scale(calc(var(--zoom) * 1.35)); }
 }
 @keyframes who-fade { 0%, 66% { opacity: 1; } 100% { opacity: 0; } }
-@keyframes who-in {
-  0% { opacity: 0; transform: translate(var(--dx), var(--dy)) scale(var(--zoom)); }
-  28% { opacity: 1; }
+@keyframes who-night-in {
+  0% { opacity: 0; -webkit-clip-path: inset(0); clip-path: inset(0); }
+  18% { opacity: 1; -webkit-clip-path: inset(0); clip-path: inset(0); animation-timing-function: cubic-bezier(.35, .6, .25, 1); }
+  84% { opacity: 1; -webkit-clip-path: inset(var(--glass-top) var(--glass-right) var(--glass-bottom) var(--glass-left)); clip-path: inset(var(--glass-top) var(--glass-right) var(--glass-bottom) var(--glass-left)); }
+  100% { opacity: 0; -webkit-clip-path: inset(var(--glass-top) var(--glass-right) var(--glass-bottom) var(--glass-left)); clip-path: inset(var(--glass-top) var(--glass-right) var(--glass-bottom) var(--glass-left)); }
+}
+@keyframes who-settle {
+  0%, 17.9% { opacity: 0; transform: scale(1.08); }
+  18% { opacity: 1; transform: scale(1.08); animation-timing-function: cubic-bezier(.35, .6, .25, 1); }
   100% { opacity: 1; transform: none; }
 }
-@keyframes who-late-in { 0%, 40% { opacity: 0; } 100% { opacity: 1; } }
 @keyframes who-panes-off { 0% { opacity: 1; } 45%, 100% { opacity: 0; } }
 @keyframes who-fade-quick { to { opacity: 0; } }
 /* The star keeps the room's place for it (the same two stretches), only growing smaller. */

@@ -1639,16 +1639,37 @@ function aimAtWindow(dialog) {
   dialog.style.setProperty('--dx', `${innerWidth / 2 - glass.x}px`);
   dialog.style.setProperty('--dy', `${innerHeight / 2 - glass.y}px`);
   dialog.style.setProperty('--zoom', String(zoom));
-  return { glass, zoom };
+  return { glass, zoom, unit };
 }
 
-// The way in, the way out backwards: the room opens on the night seen through its window, which
-// covers the screen, and draws back until the whole room is there (who-in). The stockings wait
-// until it has stopped, so the way out is measured from the room standing still.
-// (The time is only a backstop, in case its end never comes: who-in itself takes 1.1 seconds.)
-const INTO_ROOM_MS = 1400;
+// The way in, the way out backwards: the window's night covers the screen, then closes in to the
+// glass while the room settles back around it (who-night-in, who-settle). The room itself is only
+// ever a little larger than it is: grown far, as on the way out, a phone (iPhone) has to draw the
+// hand-warped picture again at that size and shows it with pieces missing while it catches up.
+// The way out can grow it because it only enlarges what is already drawn. The stockings wait until
+// it has stopped, so the way out is measured from the room standing still.
+// (The time is only a backstop, in case its end never comes: who-settle itself takes 1.2 seconds.)
+const INTO_ROOM_MS = 1500;
 function intoRoom(dialog) {
-  aimAtWindow(dialog);
+  const { glass, unit } = aimAtWindow(dialog);
+  if (!$('.who-night', dialog)) {
+    const night = node('div', 'who-night');
+    night.setAttribute('aria-hidden', 'true');
+    dialog.append(night);
+  }
+  // Where the night stops: the glass, as insets from the screen's edges.
+  const half = { w: WINDOW_GLASS.w * unit / 2, h: WINDOW_GLASS.h * unit / 2 };
+  dialog.style.setProperty('--glass-top', `${glass.y - half.h}px`);
+  dialog.style.setProperty('--glass-right', `${innerWidth - glass.x - half.w}px`);
+  dialog.style.setProperty('--glass-bottom', `${innerHeight - glass.y - half.h}px`);
+  dialog.style.setProperty('--glass-left', `${glass.x - half.w}px`);
+  // The night carries the window's own light where the window has it (the advent star, the band of
+  // the northern lights), so it melts into the drawn window without a seam.
+  const star = $('[data-who-star]', dialog).getBoundingClientRect();
+  dialog.style.setProperty('--star-x', `${star.left + star.width / 2}px`);
+  dialog.style.setProperty('--star-y', `${star.top + star.height / 2}px`);
+  dialog.style.setProperty('--star-r', `${star.width / 2}px`);
+  dialog.style.setProperty('--aurora-y', `${glass.y - half.h * .25}px`);
   dialog.classList.add('is-entering');
   const done = () => {
     clearTimeout(intoRoom.timer);
@@ -1657,7 +1678,7 @@ function intoRoom(dialog) {
   clearTimeout(intoRoom.timer);
   intoRoom.timer = setTimeout(done, INTO_ROOM_MS);
   $('.who-body', dialog).addEventListener('animationend', function ended(event) {
-    if (event.animationName !== 'who-in') return;
+    if (event.animationName !== 'who-settle') return;
     event.currentTarget.removeEventListener('animationend', ended);
     done();
   });
