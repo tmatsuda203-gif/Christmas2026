@@ -113,6 +113,33 @@ function node(tag, className, text) {
   return result;
 }
 const svgIcon = name => `<svg viewBox="0 0 24 24" aria-hidden="true">${ICONS[name]}</svg>`;
+// A name that wraps between its words, not inside them (with CSS word-break: keep-all): a line may
+// break after a "・" and where the script changes (東京|ミッドタウン), but not before kana that
+// follow (六本木の|イルミネーション). Spaces break as usual.
+const SCRIPT_OF = [[/[ぁ-ゖ]/u, 'hira'], [/[ァ-ヺー]/u, 'kata'], [/[\p{Script=Han}々〆]/u, 'han'], [/[A-Za-z0-9]/, 'latin']];
+// A word longer than seven full-width letters marks the name "is-long" (set smaller in CSS).
+function phrased(className, value) {
+  const element = node('span', className);
+  let word = '';
+  let last = '';
+  let longest = 0;
+  const put = () => {
+    element.append(word);
+    // Half-width letters and spaces take about half the room; a space ends a word.
+    const widths = word.split(' ').map(part => [...part].reduce((sum, char) => sum + (char.charCodeAt(0) < 0x2000 ? .55 : 1), 0));
+    longest = Math.max(longest, ...widths);
+  };
+  for (const char of String(value)) {
+    const kind = SCRIPT_OF.find(([pattern]) => pattern.test(char))?.[1] ?? 'other';
+    const breaks = word && (word.endsWith('・') || (kind !== last && !['hira', 'other'].includes(kind) && last !== 'other'));
+    if (breaks) { put(); element.append(document.createElement('wbr')); word = ''; }
+    word += char;
+    last = kind;
+  }
+  put();
+  element.classList.toggle('is-long', longest > 7);
+  return element;
+}
 const text = element => element ? element.textContent.replace(/\s+/g, ' ').trim() : '';
 const toMinutes = value => { const [h, m] = value.split(':').map(Number); return h * 60 + m; };
 const clock = total => `${Math.floor(total / 60)}:${String(total % 60).padStart(2, '0')}`;
@@ -1951,7 +1978,7 @@ function askAvatar() {
   const dialog = $('#role');
   const other = otherRole(state.role);
   const taken = avatarOf(other);
-  $('[data-role-note]', dialog).textContent = 'キャラを選んでね。枠の色が、二人の軸でのあなたの色になるよ（あとから二人の軸で選び直せるよ）';
+  $('[data-role-note]', dialog).textContent = '枠の色が、ふたりの軸でのあなたの色になるよ。あとから選び直せるよ';
   $('[data-role-choices]', dialog).replaceChildren(...avatarChoices({ taken }));
   $('[data-role-cancel]', dialog).hidden = true;
   return askInDialog(dialog, value => AVATAR_KEYS.includes(value) && value !== taken);
@@ -2553,7 +2580,7 @@ async function chooseAvatarAgain() {
   const taken = avatarOf(otherRole(state.role));
   if (!mine) return;
   const dialog = $('#role');
-  $('[data-role-note]', dialog).textContent = 'キャラを選び直せるよ。枠の色が、二人の軸でのあなたの色になるよ';
+  $('[data-role-note]', dialog).textContent = '枠の色が、ふたりの軸でのあなたの色になるよ';
   $('[data-role-choices]', dialog).replaceChildren(...avatarChoices({ current: mine, taken }));
   const cancel = $('[data-role-cancel]', dialog);
   cancel.hidden = false;
@@ -2889,8 +2916,12 @@ async function drawDayImage(plan) {
   canvas.width = W;
   canvas.height = H;
   const g = canvas.getContext('2d');
-  const serif = '"Hiragino Mincho ProN", "Yu Mincho", "Noto Serif CJK JP", serif';
-  const sans = '"Hiragino Sans", "Yu Gothic", "Noto Sans CJK JP", sans-serif';
+  // The page's own lettering (--round), its letters for this picture loaded first: a canvas does
+  // not wait for a web font, and would draw in another one.
+  const round = getComputedStyle(document.documentElement).getPropertyValue('--round').trim() || 'sans-serif';
+  const words = ['CHRISTMAS 2026', 'ふたりの12/23 ★●＆・…集合', PEOPLE[state.role].name, PEOPLE[otherRole(state.role)].name,
+    area?.name ?? '', countdown() || '全部おそろい！', ...stops.flatMap(stop => [stop.item.name, clock(stop.start), sceneOf(stop.scene)?.label ?? ''])].join('');
+  await Promise.all(['500', '700'].map(weight => document.fonts?.load(`${weight} 40px "Zen Maru Gothic"`, words))).catch(() => {});
   const left = AVATARS[avatarOf(state.role)]?.color ?? NO_AVATAR_COLOR;
   const right = AVATARS[avatarOf(otherRole(state.role))]?.color ?? NO_AVATAR_COLOR;
   const sky = g.createLinearGradient(0, 0, 0, H);
@@ -2906,10 +2937,10 @@ async function drawDayImage(plan) {
   }
   g.textAlign = 'center';
   g.fillStyle = '#f4d394';
-  g.font = `600 30px ${sans}`;
+  g.font = `600 30px ${round}`;
   g.fillText('CHRISTMAS 2026', W / 2, 100);
   g.fillStyle = '#f6f1ff';
-  g.font = `600 76px ${serif}`;
+  g.font = `600 76px ${round}`;
   g.fillText('ふたりの12/23', W / 2, 190);
   const load = src => new Promise(resolve => {
     if (!src) return resolve(null);
@@ -2932,10 +2963,10 @@ async function drawDayImage(plan) {
     g.restore();
   });
   g.fillStyle = '#f4d394';
-  g.font = `40px ${sans}`;
+  g.font = `40px ${round}`;
   g.fillText('★', W / 2, 300);
   g.fillStyle = '#f6f1ff';
-  g.font = `600 34px ${sans}`;
+  g.font = `600 34px ${round}`;
   g.fillText(`${PEOPLE[state.role].name} ＆ ${PEOPLE[otherRole(state.role)].name}・${area?.name ?? ''}`, W / 2, 395);
   // The line and the stops.
   const lineX = 300;
@@ -2965,7 +2996,7 @@ async function drawDayImage(plan) {
       g.drawImage(img, lineX - img.width * scale / 2, cy - img.height * scale / 2, img.width * scale, img.height * scale);
     } else {
       g.fillStyle = '#f4d394';
-      g.font = `52px ${sans}`;
+      g.font = `52px ${round}`;
       g.textAlign = 'center';
       g.fillText(stop.scene === 'meeting' ? '★' : '●', lineX, cy + 18);
     }
@@ -2977,14 +3008,14 @@ async function drawDayImage(plan) {
     g.stroke();
     g.textAlign = 'left';
     g.fillStyle = '#f6f1ff';
-    g.font = `700 36px ${sans}`;
+    g.font = `700 36px ${round}`;
     g.fillText(clock(stop.start), lineX + 90, cy - 14);
-    g.font = `600 40px ${sans}`;
+    g.font = `600 40px ${round}`;
     let name = stop.item.name;
     while (g.measureText(name).width > W - lineX - 160 && name.length > 2) name = `${name.slice(0, -2)}…`;
     g.fillText(name, lineX + 90, cy + 34);
     g.fillStyle = '#b9b0d6';
-    g.font = `28px ${sans}`;
+    g.font = `28px ${round}`;
     g.fillText(stop.scene === 'meeting' ? '集合' : sceneOf(stop.scene).label, lineX + 90, cy + 72);
   });
   // The heart, with the day in it.
@@ -3005,10 +3036,10 @@ async function drawDayImage(plan) {
   g.restore();
   g.textAlign = 'center';
   g.fillStyle = '#ffffff';
-  g.font = `700 64px ${serif}`;
+  g.font = `700 64px ${round}`;
   g.fillText('12/23', hx, hy + 120);
   g.fillStyle = '#f4d394';
-  g.font = `600 36px ${serif}`;
+  g.font = `600 36px ${round}`;
   g.fillText(countdown() || '全部おそろい！', hx, hy + 270);
   // Both colors along the foot, the two lines that became one.
   const foot = g.createLinearGradient(0, 0, W, 0);
@@ -3075,10 +3106,22 @@ function oneLineOf(top, end) {
 // The axes part this long after the heart has begun to break.
 const SPLIT_AT = 950;
 
+// The two characters side by side in the heart, both smiling (the happy half of each picture).
+function heartFaces(avatars, className) {
+  const faces = node('span', className);
+  faces.setAttribute('aria-hidden', 'true');
+  avatars.filter(Boolean).forEach(avatar => {
+    const face = node('span', 'finale-face');
+    face.append(avatarImage(avatar));
+    faces.append(face);
+  });
+  return faces;
+}
+
 // The heart going back into the line as the one axis comes apart (the merge run backwards): its
 // light fades, its two halves draw back up into the dip they came from, and a few small lights
 // rise out of it.
-function fadingHeartOf(top) {
+function fadingHeartOf(top, avatars) {
   const fading = node('div', 'axis-unwind');
   fading.style.top = `${top}px`;
   fading.setAttribute('aria-hidden', 'true');
@@ -3087,7 +3130,8 @@ function fadingHeartOf(top) {
     + `<path class="unwind-fill" d="${FINALE_FILL}"/>`
     + `<path class="unwind-strand" pathLength="1" d="${FINALE_HALF}"/>`
     + `<path class="unwind-strand" pathLength="1" transform="scale(-1 1)" d="${FINALE_HALF}"/>`
-    + '<text class="finale-date unwind-date" x="0" y="40" text-anchor="middle">12/23</text></svg>';
+    + '</svg>';
+  fading.append(heartFaces(avatars, 'finale-faces unwind-faces'));
   [-26, -12, 0, 13, 27].forEach((x, index) => {
     const spark = node('span', 'unwind-spark');
     spark.style.setProperty('--x', `${x}px`);
@@ -3097,9 +3141,9 @@ function fadingHeartOf(top) {
   return fading;
 }
 
-// The heart after dinner, with the day in it and the days left under it. A tap plays the whole
-// merge again.
-function finaleOf(top, played) {
+// The heart after dinner, with the two of them in it and the days left under it. A tap plays the
+// whole merge again.
+function finaleOf(top, played, avatars) {
   const finale = node('button', `axis-finale${played ? ' is-new' : ''}`);
   finale.type = 'button';
   finale.style.top = `${top}px`;
@@ -3109,7 +3153,8 @@ function finaleOf(top, played) {
     + `<path class="finale-fill" d="${FINALE_FILL}"/>`
     + `<path class="finale-strand" pathLength="1" d="${FINALE_HALF}"/>`
     + `<path class="finale-strand" pathLength="1" transform="scale(-1 1)" d="${FINALE_HALF}"/>`
-    + '<text class="finale-date" x="0" y="40" text-anchor="middle">12/23</text></svg>';
+    + '</svg>';
+  finale.append(heartFaces(avatars, 'finale-faces'));
   const note = countdown();
   if (note) finale.append(node('span', 'finale-note', note));
   finale.addEventListener('click', () => {
@@ -3306,14 +3351,14 @@ function renderAxes() {
     if (one) {
       const first = tops[0][0];
       const heartTop = tops[0][rows[0].stops.length - 1] + 56;
-      ties.append(oneLineOf(first - 40, heartTop + FINALE_CUSP), finaleOf(heartTop, played));
+      ties.append(oneLineOf(first - 40, heartTop + FINALE_CUSP), finaleOf(heartTop, played, rows.map(row => row.avatar)));
       const cardTop = heartTop + FINALE_HEIGHT + 48;
       ties.append(reserveCardOf(cardTop, rows[1].stops.filter(stop => ['cafe', 'dinner'].includes(stop.scene)), played));
       bottom = Math.max(bottom, cardTop + 190);
     } else if (split) {
       const first = tops[0][0];
       const heartTop = tops[0][rows[0].stops.length - 1] + 56;
-      ties.append(oneLineOf(first - 40, heartTop + FINALE_CUSP), fadingHeartOf(heartTop));
+      ties.append(oneLineOf(first - 40, heartTop + FINALE_CUSP), fadingHeartOf(heartTop, rows.map(row => row.avatar)));
       bottom = Math.max(bottom, heartTop + FINALE_HEIGHT + 60);
     }
     body.append(ties);
@@ -3370,7 +3415,9 @@ function renderAxes() {
       if (stop.scene === 'meeting' || !stop.item.photo) ball.innerHTML = svgIcon(stop.scene === 'meeting' ? 'area' : stop.scene);
       else ball.append(image(stop.item.photo));
       const text = node('span', 'axis-text');
-      text.append(node('span', 'axis-time', clock(stop.start)), node('span', 'axis-name', stop.item.name),
+      // The meeting says 集合 under its name already ("東京ミッドタウン集合" → "東京ミッドタウン").
+      const name = stop.scene === 'meeting' ? stop.item.name.replace(/(.)集合$/u, '$1') : stop.item.name;
+      text.append(node('span', 'axis-time', clock(stop.start)), phrased('axis-name', name),
         node('span', 'axis-kind', stop.scene === 'meeting' ? '集合' : sceneOf(stop.scene).label));
       if (canTake) {
         const take = () => takeFromOther(stop.scene === 'meeting' ? { area: stop.area.id } : { [stop.scene]: choices[stop.scene] });
@@ -3438,8 +3485,10 @@ function renderAxes() {
     ? (one ? '<strong>全部おそろい！</strong>やったね！'
       : chosen ? `おそろいが<strong>${chosen}つ</strong>` : '選んだ候補を見くらべてみて')
     : '相手が確定すると、となりの列に並ぶよ')
-    + (offered ? `<small class="axes-hint">${PEOPLE[otherRole(state.role)].name}の★やお店を自分の軸へドラッグするか、タップすると、もらえるよ</small>` : '')
-    + (picking ? '<small class="axes-hint">自分のカフェやディナーをタップすると、ここで選び直せるよ</small>' : '');
+    // One short line of help: what a tap does here.
+    + (offered && picking ? `<small class="axes-hint">お店をタップすると、${PEOPLE[otherRole(state.role)].name}のをもらったり、自分のを選び直したりできるよ</small>`
+      : offered ? `<small class="axes-hint">${PEOPLE[otherRole(state.role)].name}の★やお店をタップすると、もらえるよ</small>`
+      : picking ? '<small class="axes-hint">カフェやディナーをタップすると、選び直せるよ</small>' : '');
 }
 
 // Log out, then show the login page. A form would not do: this page sends no referrer, so a
@@ -3448,6 +3497,30 @@ async function logOut(event) {
   event.currentTarget.disabled = true;
   await fetch(new URL('logout', BASE), { method: 'POST', redirect: 'manual' }).catch(() => {});
   location.replace(new URL('login.html', BASE));
+}
+
+// The "…" menus (over the tree, under the axes): the actions seldom needed. One closes when one of
+// its items is chosen, on a tap elsewhere and on Escape; opening one closes the other.
+function setUpMenus() {
+  const menus = [...document.querySelectorAll('[data-more]')];
+  const closeAll = except => menus.forEach(menu => { if (menu !== except) menu.open = false; });
+  menus.forEach(menu => {
+    menu.addEventListener('toggle', () => { if (menu.open) closeAll(menu); });
+    menu.querySelector('.more-list').addEventListener('click', event => {
+      if (event.target.closest('button, a')) menu.open = false;
+    });
+  });
+  document.addEventListener('pointerdown', event => {
+    if (!event.target.closest?.('[data-more]')) closeAll();
+  });
+  document.addEventListener('keydown', event => {
+    const open = menus.find(menu => menu.open);
+    if (event.key !== 'Escape' || !open) return;
+    // Escape closes the menu only, not the axes under it.
+    event.stopImmediatePropagation();
+    open.open = false;
+    open.querySelector('summary').focus();
+  }, true);
 }
 
 function resetAll() {
@@ -3525,6 +3598,7 @@ function paceRepaintingAnimations() {
 async function start() {
   // First, so logging out works even when the area pages cannot be read.
   $('[data-logout]').addEventListener('click', logOut);
+  setUpMenus();
   buildSkylines($('[data-skyline]'));
   paceRepaintingAnimations();
   // A device that does not know who it is opens the room at once, before the tree is read, so the

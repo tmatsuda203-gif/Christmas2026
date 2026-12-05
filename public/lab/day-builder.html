@@ -7,6 +7,11 @@
   <meta name="theme-color" content="#0c1529">
   <meta name="referrer" content="no-referrer">
   <title>12/23をつくる</title>
+  <!-- The page's round lettering (Zen Maru Gothic). Without it, the Mac's and iPhone's own round
+       gothic (day-builder.css: --round). -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@500;700&display=swap">
   <link rel="stylesheet" href="../css/sky-weather.css">
   <link rel="stylesheet" href="day-builder.css">
   <script type="module" src="day-builder.js"></script>
@@ -34,11 +39,17 @@
     <header class="top">
       <div class="title-row">
         <h1 class="sr-only" id="builder-title">12/23 をつくる</h1>
-        <button class="pill pill-logout" type="button" data-logout>ログアウト</button>
+        <p class="top-date" aria-hidden="true">Christmas 2026 · 12/23</p>
         <div class="top-actions">
-          <a class="pill" href="../?list">旧サイト</a>
           <button class="pill" type="button" data-open-axes hidden>ふたりの軸</button>
-          <button class="pill" type="button" data-reset>やり直す</button>
+          <details class="more" data-more>
+            <summary class="more-toggle" aria-label="そのほかの操作"><span aria-hidden="true"></span></summary>
+            <div class="more-list">
+              <button type="button" data-reset>やり直す</button>
+              <a href="../?list">旧サイト</a>
+              <button class="is-quiet" type="button" data-logout>ログアウト</button>
+            </div>
+          </details>
         </div>
       </div>
       <nav class="chips" aria-label="選ぶもの" data-chips></nav>
@@ -46,23 +57,83 @@
     </header>
     <div class="tree-wrap">
       <section class="tree" aria-label="ツリー（上から時間の順）" data-tree>
+        <!-- The tree, in the same flat night style as the town and the village behind it: no outlines,
+             lit by the moon on its left and rounding into shade on its right (each tier also shading
+             the one under it), warmed from inside by its own lights,
+             its snow moonlit blue, and a warm pool of light on the ground under it (as under the
+             village's lanterns). Still, so it is painted once; the twinkling garland is a picture of
+             its own. Its tips stay where day-builder.js expects them (TREE_TIPS). -->
         <svg class="tree-art" viewBox="0 0 300 360" aria-hidden="true">
           <defs>
             <linearGradient id="tree-green" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0" stop-color="#2f7a5c"/>
-              <stop offset="1" stop-color="#123f31"/>
+              <stop offset="0" stop-color="#2b6650"/>
+              <stop offset="1" stop-color="#133a32"/>
             </linearGradient>
             <radialGradient id="tree-glow" cx=".5" cy=".55" r=".55">
               <stop offset="0" stop-color="#ffe7b3" stop-opacity=".22"/>
               <stop offset="1" stop-color="#ffe7b3" stop-opacity="0"/>
             </radialGradient>
+            <radialGradient id="tree-warm" cx=".5" cy=".5" r=".5">
+              <stop offset="0" stop-color="#ffcf8a" stop-opacity=".22"/>
+              <stop offset="1" stop-color="#ffcf8a" stop-opacity="0"/>
+            </radialGradient>
+            <radialGradient id="tree-pool" cx=".5" cy=".5" r=".5">
+              <stop offset="0" stop-color="#ffd98a" stop-opacity=".4"/>
+              <stop offset=".6" stop-color="#ffd98a" stop-opacity=".14"/>
+              <stop offset="1" stop-color="#ffd98a" stop-opacity="0"/>
+            </radialGradient>
+            <!-- Across the tree: moonlight on the left, rounding off into shade on the right. -->
+            <linearGradient id="tree-round" x1="0" y1="0" x2="1" y2="0">
+              <stop offset="0" stop-color="#e8f4ff" stop-opacity=".12"/>
+              <stop offset=".3" stop-color="#e8f4ff" stop-opacity="0"/>
+              <stop offset=".55" stop-color="#06141c" stop-opacity=".08"/>
+              <stop offset="1" stop-color="#06141c" stop-opacity=".5"/>
+            </linearGradient>
+            <!-- Under a tier's hem, its shadow on the tier below. -->
+            <linearGradient id="tree-hem" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stop-color="#06141c" stop-opacity=".38"/>
+              <stop offset="1" stop-color="#06141c" stop-opacity="0"/>
+            </linearGradient>
+            <clipPath id="tree-shape">
+              <path d="M150 168 L38 322 q16 12 32 0 q16 12 32 0 q16 12 32 0 q16 12 32 0 q16 12 32 0 q16 12 32 0 q16 12 32 0 Z"/>
+              <path d="M150 94 L68 232 q16.4 11 32.8 0 q16.4 11 32.8 0 q16.4 11 32.8 0 q16.4 11 32.8 0 q16.4 11 32.8 0 Z"/>
+              <path d="M150 40 L94 142 q14 9 28 0 q14 9 28 0 q14 9 28 0 q14 9 28 0 Z"/>
+            </clipPath>
           </defs>
           <ellipse cx="150" cy="200" rx="150" ry="170" fill="url(#tree-glow)"/>
-          <rect x="136" y="318" width="28" height="34" rx="4" fill="#5b3b2b"/>
-          <path d="M150 168 L38 322 Q150 300 262 322 Z" fill="url(#tree-green)"/>
-          <path d="M150 94 L68 232 Q150 214 232 232 Z" fill="url(#tree-green)"/>
-          <path d="M150 40 L94 142 Q150 130 206 142 Z" fill="url(#tree-green)"/>
-          <path d="M94 142 Q150 130 206 142 M68 232 Q150 214 232 232 M38 322 Q150 300 262 322" fill="none" stroke="#f4f7ff" stroke-opacity=".55" stroke-width="3" stroke-linecap="round"/>
+          <ellipse cx="150" cy="348" rx="128" ry="17" fill="url(#tree-pool)"/>
+          <rect x="139" y="314" width="22" height="38" fill="#3d2a2c"/>
+          <g fill="url(#tree-green)">
+            <path d="M150 168 L38 322 q16 12 32 0 q16 12 32 0 q16 12 32 0 q16 12 32 0 q16 12 32 0 q16 12 32 0 q16 12 32 0 Z"/>
+            <path d="M150 94 L68 232 q16.4 11 32.8 0 q16.4 11 32.8 0 q16.4 11 32.8 0 q16.4 11 32.8 0 q16.4 11 32.8 0 Z"/>
+            <path d="M150 40 L94 142 q14 9 28 0 q14 9 28 0 q14 9 28 0 q14 9 28 0 Z"/>
+          </g>
+          <g clip-path="url(#tree-shape)">
+            <rect x="30" y="30" width="240" height="310" fill="url(#tree-round)"/>
+            <rect x="30" y="143" width="240" height="22" fill="url(#tree-hem)"/>
+            <rect x="30" y="234" width="240" height="26" fill="url(#tree-hem)"/>
+          </g>
+          <ellipse cx="150" cy="225" rx="115" ry="135" fill="url(#tree-warm)" clip-path="url(#tree-shape)"/>
+          <path d="M38 322 q16 12 32 0 q16 12 32 0 q16 12 32 0 q16 12 32 0 q16 12 32 0 q16 12 32 0 q16 12 32 0 M68 232 q16.4 11 32.8 0 q16.4 11 32.8 0 q16.4 11 32.8 0 q16.4 11 32.8 0 q16.4 11 32.8 0 M94 142 q14 9 28 0 q14 9 28 0 q14 9 28 0 q14 9 28 0" fill="none" stroke="#dfe6f7" stroke-opacity=".9" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
+          <g fill="#e8eefb">
+            <circle cx="38" cy="321" r="4.6"/><circle cx="262" cy="321" r="4.6"/>
+            <circle cx="68" cy="231" r="4.2"/><circle cx="232" cy="231" r="4.2"/>
+            <circle cx="94" cy="141" r="3.8"/><circle cx="206" cy="141" r="3.8"/>
+          </g>
+          <g>
+            <ellipse cx="122" cy="351" rx="30" ry="3" fill="#06101c" fill-opacity=".35"/>
+            <ellipse cx="227" cy="351" rx="16" ry="2.5" fill="#06101c" fill-opacity=".35"/>
+            <rect x="97" y="327" width="30" height="23" rx="2" fill="#a9465c"/>
+            <path d="M112 327 v23 M97 337.5 h30" stroke="#e6c47e" stroke-width="3"/>
+            <path d="M112 327 c-7 -9 -14 -3 -8 1 M112 327 c7 -9 14 -3 8 1" fill="none" stroke="#e6c47e" stroke-width="2.2" stroke-linecap="round"/>
+            <rect x="125" y="337" width="17" height="14" rx="2" fill="#4a69a6"/>
+            <path d="M133.5 337 v14" stroke="#dfe6f7" stroke-width="2.4"/>
+            <rect x="214" y="332" width="26" height="19" rx="2" fill="#c79f5c"/>
+            <path d="M227 332 v19 M214 340.5 h26" stroke="#a9465c" stroke-width="2.8"/>
+            <path d="M227 332 c-6 -8 -12 -2 -7 1 M227 332 c6 -8 12 -2 7 1" fill="none" stroke="#a9465c" stroke-width="2" stroke-linecap="round"/>
+          </g>
+        </svg>
+        <svg class="tree-art tree-lights" viewBox="0 0 300 360" aria-hidden="true">
           <path class="garland" d="M112 96 Q150 118 190 100 M86 180 Q150 210 214 176 M60 270 Q150 300 242 262"/>
         </svg>
         <button class="star" type="button" data-star>
@@ -110,11 +181,16 @@
     <p class="axes-foot">移動時間は直線距離からの目安です</p>
     <div class="axes-actions">
       <button class="primary" type="button" data-axes-back>ツリーに戻る</button>
-      <button class="secondary" type="button" data-axes-image hidden>画像で保存</button>
-      <button class="secondary" type="button" data-axes-take hidden>まるごともらう</button>
-      <button class="secondary" type="button" data-axes-refresh>相手の選択を更新</button>
-      <button class="secondary" type="button" data-axes-clear hidden>自分の軸をクリア</button>
-      <button class="secondary" type="button" data-axes-start-over hidden>はじめからにする</button>
+      <button class="soft" type="button" data-axes-image hidden>画像で保存</button>
+      <button class="soft" type="button" data-axes-take hidden>まるごともらう</button>
+      <details class="more is-up" data-more>
+        <summary class="more-toggle" aria-label="そのほかの操作"><span aria-hidden="true"></span></summary>
+        <div class="more-list">
+          <button type="button" data-axes-refresh>相手の選択を更新</button>
+          <button type="button" data-axes-clear hidden>自分の軸をクリア</button>
+          <button class="is-danger" type="button" data-axes-start-over hidden>はじめからにする</button>
+        </div>
+      </details>
     </div>
   </section>
   <dialog class="sheet" id="sheet" aria-labelledby="sheet-title">
