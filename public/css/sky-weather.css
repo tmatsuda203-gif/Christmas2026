@@ -1,4 +1,5 @@
-/* Shared snow crystals and meteor visuals for the itinerary and login. */
+/* Shared snow crystals and meteor visuals for the itinerary and login, and Santa's sleigh for the
+   itinerary and the day builder (js/effects/santa-flight.js). */
 .shooting-star {
   --meteor-travel: clamp(10rem, 48vw, 25rem);
   position: absolute;
@@ -31,6 +32,63 @@
     opacity: 0;
     transform: translate3d(calc(-1 * var(--meteor-travel)), calc(var(--meteor-travel) * .67), 0) rotate(-34deg);
   }
+}
+
+.santa-sleigh {
+  position: absolute;
+  z-index: 1;
+  top: var(--santa-y, 12%);
+  left: 100%;
+  width: clamp(9rem, 25vw, 15rem);
+  height: auto;
+  opacity: 0;
+  filter: drop-shadow(0 0 1px #c7d5ed66);
+}
+.santa-sleigh.is-flying { animation: santa-crossing 7s linear both; }
+/* From the right edge across to the left, sinking a little (the itinerary); a page may send it up
+   instead, nose up (--santa-drop, --santa-tilt: js/effects/santa-flight.js). */
+@keyframes santa-crossing {
+  0% { opacity: 0; transform: translate3d(0, 0, 0) rotate(var(--santa-tilt, -5deg)); }
+  10%, 85% { opacity: .88; }
+  100% { opacity: 0; transform: translate3d(calc(-100vw - 100%), var(--santa-drop, 20vh), 0) rotate(var(--santa-tilt, -5deg)); }
+}
+/* Gold dust shaken off the sleigh stays where it fell and fades away. */
+.santa-dust { position: absolute; inset: 0; }
+.santa-dust span {
+  position: absolute;
+  width: var(--dust-size);
+  height: var(--dust-size);
+  margin: calc(var(--dust-size) / -2);
+  border-radius: 50%;
+  background: #fff1c9;
+  box-shadow: 0 0 4px 1px #ffd57a80;
+  animation: santa-dust var(--dust-life) ease-out both;
+}
+/* A present tumbling out of the sack (day builder): a small box with a ribbon, falling away. */
+.santa-dust .santa-gift {
+  width: 9px;
+  height: 8px;
+  margin: -4px;
+  border-radius: 2px;
+  background:
+    linear-gradient(90deg, transparent 40%, #fff6dd 40% 60%, transparent 60%),
+    linear-gradient(transparent 38%, #fff6dd 38% 62%, transparent 62%),
+    var(--gift-color);
+  box-shadow: 0 0 4px #ffe7b380;
+  animation: santa-gift var(--gift-life) cubic-bezier(.45, 0, .8, .6) both;
+}
+@keyframes santa-gift {
+  0% { opacity: 0; transform: translate3d(0, 0, 0) rotate(0) scale(.6); }
+  10% { opacity: 1; transform: translate3d(calc(var(--gift-dx) * .1), 2px, 0) rotate(calc(var(--gift-spin) * .1)) scale(1); }
+  80% { opacity: .9; }
+  100% { opacity: 0; transform: translate3d(var(--gift-dx), var(--gift-fall), 0) rotate(var(--gift-spin)) scale(.9); }
+}
+@keyframes santa-dust {
+  0% { opacity: 0; transform: translate3d(0, 0, 0) scale(1); }
+  8% { opacity: var(--dust-opacity); }
+  35% { opacity: calc(var(--dust-opacity) * .55); }
+  50% { opacity: var(--dust-opacity); }
+  100% { opacity: 0; transform: translate3d(var(--dust-dx), var(--dust-fall), 0) scale(.35); }
 }
 
 .sky-snow span {

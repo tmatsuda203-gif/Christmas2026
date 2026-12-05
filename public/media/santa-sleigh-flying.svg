@@ -1,0 +1,81 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 120" fill="#060912">
+  <!-- santa-sleigh.svg in motion, for the day builder: the reindeer gallop (legs reaching and
+       gathering, a little rise and fall, each a beat apart), the lead one's nose glows, the sleigh
+       rides up and down and Santa waves. Shown only while it flies (lab/day-builder.css). -->
+  <style>
+    .deer { animation: deer-bob .5s ease-in-out infinite alternate; }
+    .front { transform-box: fill-box; transform-origin: 100% 0; animation: front-swing .5s ease-in-out infinite alternate; }
+    .hind { transform-box: fill-box; transform-origin: 0 0; animation: hind-swing .5s ease-in-out infinite alternate; }
+    .d2 .deer, .d2 .front, .d2 .hind { animation-delay: -.17s; }
+    .d3 .deer, .d3 .front, .d3 .hind { animation-delay: -.34s; }
+    .nose { animation: nose-glow 1.2s ease-in-out infinite alternate; }
+    .ride { animation: ride-bob 1s ease-in-out infinite alternate; }
+    .wave { transform-box: view-box; transform-origin: 291px 60px; animation: wave .45s ease-in-out infinite alternate; }
+    @keyframes deer-bob { from { transform: translateY(1.2px); } to { transform: translateY(-1.6px); } }
+    @keyframes front-swing { from { transform: rotate(-16deg); } to { transform: rotate(22deg); } }
+    @keyframes hind-swing { from { transform: rotate(18deg); } to { transform: rotate(-20deg); } }
+    @keyframes nose-glow { from { opacity: .55; } to { opacity: 1; } }
+    @keyframes ride-bob { from { transform: translateY(-1px); } to { transform: translateY(1.4px); } }
+    @keyframes wave { from { transform: rotate(-14deg); } to { transform: rotate(16deg); } }
+  </style>
+  <defs>
+    <radialGradient id="nose"><stop offset="0" stop-color="#ffd9c9"/><stop offset=".35" stop-color="#ff5a4a"/><stop offset="1" stop-color="#ff3b30" stop-opacity="0"/></radialGradient>
+    <path id="deer-body" d="M17-5C8-8 0-9-8-7C-11-10-13-14-14-17L-12-20L-16-18.5C-19-19.5-23-17.5-27-15.5C-28.5-14.5-28-12.5-26-12.3C-22-12-19-11.5-17.5-9C-18.5-5-19-2-17 1C-14 4-8 4-2 3L8 3C11 4 13 5 15 4.5C19 4 21.5 1 21-2.5C23-3.5 24.5-6 23.5-8C22-6 20-5.5 17-5Z"/>
+    <path id="deer-front" d="M-12 0L-20 4.5L-27.5 4M-9.5 1.5L-14 8.5L-9.5 12.5"/>
+    <path id="deer-hind" d="M14 1.5L22 5L31 6M11 2.5L17 8L25.5 11"/>
+    <path id="deer-antlers" d="M-14.5-18C-14-24-11-28-5-30.5M-12.5-23.5L-17-28.5M-10-27L-12-32.5M-7.5-29.5L-7-34M-16.5-18C-18-23-17.5-27-14-31M-17.5-24L-21.5-27M-16-28.5L-19-33"/>
+  </defs>
+  <path d="M30 57Q60 66 96 58Q130 70 166 63Q205 74 262 63" fill="none" stroke="#2a3550" stroke-width="1"/>
+  <g transform="translate(44 50) scale(.92) rotate(-6)">
+    <g class="deer">
+      <use href="#deer-body"/>
+      <g fill="none" stroke="#060912" stroke-linecap="round" stroke-linejoin="round">
+        <g class="front"><use href="#deer-front" stroke-width="2.3"/></g>
+        <g class="hind"><use href="#deer-hind" stroke-width="2.3"/></g>
+        <use href="#deer-antlers" stroke-width="1.3"/>
+      </g>
+      <circle class="nose" cx="-25.9" cy="-18.6" r="5.4" fill="url(#nose)"/>
+    </g>
+  </g>
+  <g class="d2" transform="translate(112 56) scale(.92) rotate(-3)">
+    <g class="deer">
+      <use href="#deer-body"/>
+      <g fill="none" stroke="#060912" stroke-linecap="round" stroke-linejoin="round">
+        <g class="front"><use href="#deer-front" stroke-width="2.3"/></g>
+        <g class="hind"><use href="#deer-hind" stroke-width="2.3"/></g>
+        <use href="#deer-antlers" stroke-width="1.3"/>
+      </g>
+    </g>
+  </g>
+  <g class="d3" transform="translate(180 62) scale(.92)">
+    <g class="deer">
+      <use href="#deer-body"/>
+      <g fill="none" stroke="#060912" stroke-linecap="round" stroke-linejoin="round">
+        <g class="front"><use href="#deer-front" stroke-width="2.3"/></g>
+        <g class="hind"><use href="#deer-hind" stroke-width="2.3"/></g>
+        <use href="#deer-antlers" stroke-width="1.3"/>
+      </g>
+    </g>
+  </g>
+  <g class="ride">
+    <!-- sack -->
+    <path d="M305 76C302 66 305 58 313 55.5L311 50.5L319.5 51L317.5 56C325 59 328 68 325 76Z"/>
+    <!-- sleigh -->
+    <path d="M262 74L300 75C306 75 309 70 311 64C313 58 320 56 325 58C331 61 331 70 327 78C322 88 313 94 300 95L262 95C252 95 247 88 246 78C246 70 248 64 250 62C254 66 257 71 262 74Z"/>
+    <!-- santa, holding the reins in one hand and waving with the other -->
+    <path d="M271.5 77C269.5 67 272 60 279 57C276 54 275.5 49 278 46.5C277.5 38 284 33.5 290.5 35C295.5 36.5 299 40.5 301 46.5L298.5 46.5C296 43.5 293 42.5 289.5 43.5C290 47.5 289 52 286.5 54.5C294.5 56 299.5 63 299 77Z"/>
+    <circle cx="301.5" cy="48.5" r="2.7"/>
+    <path d="M280 47.5C272.5 50 271.5 58.5 277.5 63L287 55Z"/>
+    <path d="M287 61L277 65L268.5 59.5" fill="none" stroke="#060912" stroke-width="4.4" stroke-linecap="round" stroke-linejoin="round"/>
+    <g class="wave">
+      <path d="M291 60L301 51L308 37" fill="none" stroke="#060912" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round"/>
+      <circle cx="308.8" cy="35" r="2.7"/>
+    </g>
+    <g fill="none" stroke="#060912" stroke-linecap="round">
+      <path d="M251 63C248 58 245 54 241 54C237 54 236 59 240 60.5C242 61 243.5 59.5 242.5 58" stroke-width="3"/>
+      <path d="M256 94L258 102.5M308 94L306 102.5" stroke-width="3"/>
+      <path d="M241 96C233 96 233 104.5 242 104.5L320 104.5C327 104.5 331 102 333 99" stroke-width="3.2"/>
+    </g>
+    <path d="M268.5 59.5Q245 66 202 64" fill="none" stroke="#2a3550" stroke-width="1"/>
+  </g>
+</svg>

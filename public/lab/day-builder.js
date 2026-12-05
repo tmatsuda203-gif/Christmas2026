@@ -5,6 +5,7 @@ import { WALK_MAPS } from '../js/walk-map/walk-maps.js';
 import { buildSkylines, showSkyline } from './day-skyline.js';
 import { blowBlizzard } from './day-blizzard.js';
 import { fireplaceArt, WINDOW_GLASS } from './day-room.js';
+import { startMeteors } from './day-meteors.js';
 
 const BASE = new URL('../', location.href);
 const CUSTOM_KEY = 'christmas2026-day-builder-custom-v1';
@@ -3599,6 +3600,8 @@ async function start() {
   // First, so logging out works even when the area pages cannot be read.
   $('[data-logout]').addEventListener('click', logOut);
   setUpMenus();
+  // Not over the room on a new device: the night is hidden behind it.
+  startMeteors($('[data-meteors]'), { reducedMotion: reduceMotion, covered: () => document.body.classList.contains('is-identifying') });
   buildSkylines($('[data-skyline]'));
   paceRepaintingAnimations();
   // A device that does not know who it is opens the room at once, before the tree is read, so the
