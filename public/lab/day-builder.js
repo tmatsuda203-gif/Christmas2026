@@ -20,6 +20,10 @@ const ROLE_KEY = 'christmas2026-day-builder-person';
 // they were started over (by the other person), and the device asks again.
 const RESET_KEY = 'christmas2026-day-builder-person-reset';
 const LOCAL_PLANS_KEY = 'christmas2026-day-builder-plans';
+const DAY = new Date(2026, 11, 23);
+// The whole day (area, cafe, dinner) this device last saw the two axes as one for ('' when they
+// were last seen as two): the merge plays only when they become one, not on opening them so.
+const ONE_SEEN_KEY = 'christmas2026-day-builder-one-seen';
 // Ornaments, top to bottom = time order.
 const SCENES = [
   { key: 'skate', label: 'スケート' },
@@ -58,7 +62,8 @@ const AVATARS = {
 const AVATAR_KEYS = Object.keys(AVATARS);
 const NO_AVATAR_COLOR = '#9a9cc0';
 const ICONS = {
-  area: '<path d="M12 21s-6.5-5.6-6.5-10.5a6.5 6.5 0 0 1 13 0C18.5 15.4 12 21 12 21Z"/><circle cx="12" cy="10.5" r="2.3"/>',
+  // The area goes on the tree's star: the same star wherever an area is meant.
+  area: '<path d="m12 2.6 2.7 6 6.5.6-4.9 4.3 1.5 6.4L12 16.6l-5.8 3.3 1.5-6.4-4.9-4.3 6.5-.6Z"/>',
   skate: '<path d="M6 3.5h4.5v6l6.2 2.2a2.6 2.6 0 0 1 1.8 2.5V16H6Z"/><path d="M3.5 19.5h14.8a2.6 2.6 0 0 0 2.2-1.2"/><path d="M8.5 16v3.5M15.5 16v3.5"/>',
   cafe: '<path d="M4.5 9.5h12v3.5a5 5 0 0 1-5 5h-2a5 5 0 0 1-5-5Z"/><path d="M16.5 11h1.3a2.4 2.4 0 0 1 0 4.8h-1.9"/><path d="M8.5 3.5c-.8 1 .8 1.8 0 3M12.5 3.5c-.8 1 .8 1.8 0 3"/>',
   lights: '<path d="m12 3 1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9Z"/><path d="m18.5 15 .7 1.8 1.8.7-1.8.7-.7 1.8-.7-1.8-1.8-.7 1.8-.7Z"/>',
@@ -85,7 +90,13 @@ const state = {
   // Ids of the area pages' listed stores the server has already received (see seedListedStores).
   seeded: [],
   // The area pages' listed stores (day-stores.json), and their chosen photos by store id.
-  listed: [], listedPhotos: new Map()
+  listed: [], listedPhotos: new Map(),
+  // The axes' ties already drawn since they were opened (each is drawn in once).
+  tiesShown: new Set(),
+  // The timer that merges the two axes once the ties are drawn.
+  oneTimer: 0,
+  // Whether the axes were last drawn as one: a store changed on them then parts the one axis.
+  wasOne: false
 };
 
 function node(tag, className, text) {
@@ -339,8 +350,9 @@ function renderTree() {
 
   const star = $('[data-star]');
   star.classList.toggle('is-filled', Boolean(chosen));
-  // The town behind the tree follows the star: the chosen area's, or Tokyo.
-  showSkyline($('[data-skyline]'), state.area);
+  // The town behind the tree follows the star: the chosen area's, or Tokyo. Over the axes it is
+  // the confirmed day's (renderAxes).
+  showSkyline($('[data-skyline]'), $('[data-axes]').hidden ? state.area : axesArea());
   star.classList.toggle('is-active', state.step === 'area');
   star.style.setProperty('--area', chosen?.color ?? '#fff');
   $('[data-star-label]').textContent = chosen ? chosen.name : 'エリア';
@@ -586,7 +598,9 @@ function relayout() {
   if (!active.length) return;
   const band = ornamentBand();
   const grid = ornamentGrid(active.length, band);
-  const largest = viewport().width < 600 ? 62 : 84;
+  // The areas (a handful of stars, whose photo shows only inside the star) may hang larger than stores.
+  const areas = active.every(b => b.kind === 'area');
+  const largest = viewport().width < 600 ? (areas ? 80 : 62) : (areas ? 110 : 84);
   if (grid.size >= 38) {
     const size = Math.min(largest, grid.size);
     const tall = size * 1.25 + 20;
@@ -1393,7 +1407,8 @@ function sheetButton(label, onClick, className = 'secondary') {
 }
 
 // An area's sheet: its photo, the day's times there, and what the star brings (skate and lights).
-function openAreaSheet(areaId) {
+// take: { label, run } when opened from the other person's axis, in place of the tree's buttons.
+function openAreaSheet(areaId, take = null) {
   const area = state.areaById.get(areaId);
   if (!area) return;
   const dialog = $('#sheet');
@@ -1424,7 +1439,9 @@ function openAreaSheet(areaId) {
   $('[data-sheet-facts]', dialog).replaceChildren(...(photos.length ? [node('li', '', '写真の出典は元のページに載っています')] : []));
 
   const buttons = [];
-  if (area.id !== state.area) {
+  if (take) {
+    buttons.push(sheetButton(take.label, () => { dialog.close(); take.run(); }, 'primary'));
+  } else if (area.id !== state.area) {
     buttons.push(sheetButton('星に飾る', () => {
       dialog.close();
       chooseArea(area.id, state.bubbles.find(bubble => bubble.kind === 'area' && bubble.area === area.id && !bubble.leaving));
@@ -1451,7 +1468,7 @@ function resetSheetScroll(dialog) {
   $('[data-sheet-gallery]', dialog).scrollLeft = 0;
 }
 
-function openSheet(item) {
+function openSheet(item, take = null) {
   const dialog = $('#sheet');
   $('[data-sheet-gallery]', dialog).hidden = true;
   const area = state.areaById.get(item.area);
@@ -1472,7 +1489,9 @@ function openSheet(item) {
 
   const close = then => () => { dialog.close(); then(); };
   const buttons = [];
-  if (AUTO_SCENES.includes(item.scene)) {
+  if (take) {
+    buttons.push(sheetButton(take.label, close(take.run), 'primary'));
+  } else if (AUTO_SCENES.includes(item.scene)) {
     if (item.area !== state.area) buttons.push(sheetButton(`${area.name}で過ごす`, close(() => chooseArea(item.area)), 'primary'));
   } else if (state.picks[item.scene] === item.id) {
     buttons.push(sheetButton('ツリーから外す', close(() => unpick(item.scene)), 'primary'));
@@ -1487,7 +1506,7 @@ function openSheet(item) {
   link.target = '_blank';
   link.rel = 'noopener noreferrer';
   buttons.push(link);
-  if (item.custom) {
+  if (item.custom && !take) {
     buttons.push(sheetButton(item.scene === 'cafe' ? 'ディナー候補に移す' : 'カフェ候補に移す', close(() => moveCustom(item))));
     buttons.push(sheetButton('このオーナメントを消す', close(() => removeItem(item))));
   }
@@ -2003,10 +2022,13 @@ async function confirmPlan() {
 
 // revealIn: after a blizzard, the axes come out of the snow from the left once it has passed.
 function openAxes(revealIn = null) {
-  renderAxes();
+  state.tiesShown.clear();
+  state.wasOne = false;
   const axes = $('[data-axes]');
+  // Before drawing: the merge waits for the snow as the ties do.
   axes.classList.toggle('is-blown-in', revealIn != null);
   if (revealIn != null) axes.style.setProperty('--reveal-in', `${revealIn}ms`);
+  renderAxes();
   axes.hidden = false;
   document.body.classList.add('is-axes');
   $('[data-axes-back]').focus({ preventScroll: true });
@@ -2018,9 +2040,446 @@ function closeAxes() {
   renderTree();
 }
 
+// ---- Taking the other person's choices -----------------------------------------------------------
+
+// What this tree can take from the other person's confirmed day: their area, and their cafe and
+// dinner while those stores are still among the shared ones (null for one that is not).
+function otherChoices() {
+  const plan = state.role ? state.plans[otherRole(state.role)]?.plan : null;
+  if (!plan || !state.areaById.has(plan.area)) return null;
+  const known = (snapshot, scene) => {
+    const item = snapshot && state.items.get(snapshot.id);
+    return item?.scene === scene ? item : null;
+  };
+  return { area: plan.area, cafe: known(plan.cafe, 'cafe'), dinner: known(plan.dinner, 'dinner') };
+}
+
+const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
+
+// Take some of the other person's choices onto this tree ({ area, cafe, dinner }, any of them): the
+// tree comes back and they fly to it one by one, the same as hanging them by hand. Confirming is
+// left to this person. A bare tree first takes this person's own confirmed day, so that only what
+// is taken changes.
+async function takeFromOther(take) {
+  const mine = state.plans[state.role]?.plan;
+  // Stores of this person's own confirmed area change their day here on the axes (the star stays,
+  // so nothing else comes off); only a new star goes back to the tree.
+  const storesOnly = mine && (take.area ?? take.cafe?.area ?? take.dinner?.area) === mine.area;
+  if (storesOnly) {
+    const change = Object.fromEntries(['cafe', 'dinner'].filter(scene => take[scene] && take[scene].id !== mine[scene]?.id)
+      .map(scene => [scene, take[scene]]));
+    const other = otherRole(state.role);
+    if (!Object.keys(change).length) {
+      showToast('もうおそろいだよ', { face: avatarOf(other) });
+      return;
+    }
+    if (await changeMine(change)) {
+      afterChange(() => showToast(`${PEOPLE[other].call}から${Object.keys(change).map(scene => sceneOf(scene).label).join('と')}をもらったよ`, { face: avatarOf(other) }));
+    }
+    return;
+  }
+  if (!state.area && mine && state.areaById.has(mine.area)) {
+    state.area = mine.area;
+    for (const scene of ['cafe', 'dinner']) {
+      const item = mine[scene] && state.items.get(mine[scene].id);
+      state.picks[scene] = item?.scene === scene && item.area === mine.area ? item.id : null;
+    }
+  }
+  const area = take.area ?? take.cafe?.area ?? take.dinner?.area;
+  // Stores belong to their area: a new star takes this tree's stores of the old one off, unless
+  // they are being replaced anyway. Ask before that.
+  const lost = area === state.area ? []
+    : ['cafe', 'dinner'].map(pickOf).filter(item => item && !take[item.scene] && item.area !== area);
+  const areaName = state.areaById.get(area).name;
+  if (lost.length && !await askChoice({
+    title: `星が${areaName}に変わるよ`,
+    text: `ツリーには${areaName}のお店しかかけられないから、いまの${lost.map(item => sceneOf(item.scene).label).join('と')}は外れちゃうよ。それでももらう？`,
+    art: takeArt(area, take, lost)
+  })) return;
+
+  const steps = [];
+  if (area !== state.area) steps.push('area');
+  for (const scene of ['cafe', 'dinner']) if (take[scene] && state.picks[scene] !== take[scene].id) steps.push(scene);
+  const other = otherRole(state.role);
+  const face = avatarOf(other);
+  const names = steps.map(key => key === 'area' ? '★' : sceneOf(key).label).join('と');
+  // The whole day (star, cafe and dinner) is said in fewer words.
+  const whole = steps.length === 3;
+  // Say where this goes before going there: the note stays over the axes, then over the tree.
+  showToast(!steps.length ? 'もうツリーにかかっているよ'
+    : whole ? `${PEOPLE[other].call}の候補をまるごともらうね` : `${PEOPLE[other].call}から${names}をもらうね`,
+    { sub: 'ツリーに戻るよ', face, duration: 0 });
+  // Nothing else is taken meanwhile.
+  $('[data-axes]').inert = true;
+  await pause(reduceMotion.matches ? 900 : 1400);
+  await leaveAxes();
+  if (!steps.length) {
+    // The step's candidates again, for a tree that has just taken this person's own day.
+    switchStep(state.step);
+    renderTree();
+    showToast('もうツリーにかかっているよ', { face });
+    return;
+  }
+  showToast(whole ? 'もらった候補をかけるね' : `${PEOPLE[other].call}からもらった${names}をかけるね`, { face, duration: 0 });
+  // The tree shows first; then each goes up from among that step's candidates (or comes in from above).
+  await pause(reduceMotion.matches ? 0 : 450);
+  for (const key of steps) {
+    clearTimeout(state.advanceTimer);
+    if (state.step !== key) {
+      switchStep(key);
+      renderTree();
+    }
+    if (key === 'area') {
+      const bubble = state.bubbles.find(entry => entry.kind === 'area' && entry.area === area && !entry.leaving);
+      chooseArea(area, bubble ?? addAreaBubble(state.areaById.get(area)));
+    } else {
+      const item = take[key];
+      placeItem(item, state.bubbles.find(entry => entry.item === item && !entry.leaving) ?? addItemBubble(item));
+    }
+    // A hang finishes within its flight (flyTo's timer).
+    await pause(reduceMotion.matches ? 60 : 900);
+  }
+  const next = STEPS.find(entry => !stepDone(entry.key));
+  showToast(whole ? 'ぜんぶかけたよ' : `${names}をかけたよ`, { sub: next ? `あとは${next.label}を選んでね` : 'よければ「確定」してね', face, duration: 4200 });
+}
+
+// Change this person's confirmed day from the axes ({ cafe, dinner }: items of its area): saved at
+// once (it stays confirmed), the tree kept in step, the axes drawn again (a new tie draws itself).
+async function changeMine(change) {
+  const mine = state.plans[state.role]?.plan;
+  if (!mine) return false;
+  const plan = { ...mine };
+  for (const [scene, item] of Object.entries(change)) plan[scene] = snapshotOf(item);
+  const saved = await savePlan({ avatar: avatarOf(state.role), plan });
+  if (!saved) {
+    showToast('保存できなかったよ', { sub: 'ページを開き直してから、もう一度ためしてね' });
+    renderAxes();
+    return false;
+  }
+  state.area = plan.area;
+  for (const scene of ['cafe', 'dinner']) {
+    const item = state.items.get(plan[scene].id);
+    state.picks[scene] = item?.scene === scene ? item.id : null;
+  }
+  // The tree's candidates again (unseen under the axes): the new pick is not among them.
+  switchStep(state.step);
+  renderTree();
+  renderAxes();
+  return true;
+}
+
+// A note about a change made on the axes, once the one axis (if it is coming apart) has parted:
+// shown at once it would sit over the heart going back into the line.
+function afterChange(show) {
+  const parting = $('[data-axes-track]').querySelector('.axis-unwind');
+  if (parting) setTimeout(show, SPLIT_AT + 900); else show();
+}
+
+// Choosing this person's cafe or dinner on the axes: the area's candidates in a list, the one now
+// chosen marked, and the other person's choice too. A row chooses; "くわしく" shows its sheet.
+function openPicker(scene) {
+  const mine = state.plans[state.role]?.plan;
+  const area = mine && state.areaById.get(mine.area);
+  if (!area) return;
+  const theirs = state.plans[otherRole(state.role)]?.plan?.[scene]?.id;
+  const dialog = $('#pick');
+  dialog.style.setProperty('--area', area.color);
+  $('[data-pick-meta]', dialog).textContent = `${area.name} · ${sceneOf(scene).label}`;
+  $('[data-pick-title]', dialog).textContent = `${sceneOf(scene).label}を選ぶ`;
+  const choose = item => {
+    dialog.close();
+    if (item.id !== mine[scene]?.id) changeMine({ [scene]: item }).then(saved => {
+      if (saved) afterChange(() => showToast(`${sceneOf(scene).label}を${item.label}にしたよ`));
+    });
+  };
+  const items = [...state.items.values()].filter(item => item.custom && item.scene === scene && item.area === area.id);
+  $('[data-pick-list]', dialog).replaceChildren(...items.map(item => {
+    const current = item.id === mine[scene]?.id;
+    const row = node('li', `pick-row${current ? ' is-current' : ''}`);
+    const pick = node('button', 'pick-choose');
+    pick.type = 'button';
+    const ball = node('span', 'pick-ball');
+    if (item.photo) ball.append(image(item.photo)); else ball.innerHTML = svgIcon(scene);
+    const text = node('span', 'pick-text');
+    text.append(node('strong', '', item.name), node('small', '', [item.rating ? `★${item.rating.toFixed(2)}` : '', item.place].filter(Boolean).join(' · ')));
+    pick.append(ball, text);
+    const tags = node('span', 'pick-tags');
+    if (current) tags.append(node('span', 'pick-tag is-mine', 'いまの'));
+    if (item.id === theirs) {
+      const tag = node('span', 'pick-tag is-theirs', `${PEOPLE[otherRole(state.role)].name}も選んでるよ`);
+      tags.prepend(tag);
+    }
+    if (tags.childElementCount) pick.append(tags);
+    pick.addEventListener('click', () => choose(item));
+    const more = node('button', 'pick-more', 'くわしく');
+    more.type = 'button';
+    more.addEventListener('click', () => openSheet(item, { label: current ? 'いまのお店' : 'これにする', run: () => choose(item) }));
+    row.append(pick, more);
+    return row;
+  }));
+  dialog.showModal();
+  dialog.scrollTop = 0;
+}
+
+// The ask dialog's picture for taking: what comes off the tree, and what comes onto it.
+function takeArt(areaId, take, lost) {
+  const area = state.areaById.get(areaId);
+  const piece = (item, className = '') => {
+    const color = state.areaById.get(item?.area ?? areaId).color;
+    const wrap = node('span', `ask-piece ${className}`.trim());
+    const ball = node('span', 'ask-ball');
+    ball.style.setProperty('--area', color);
+    if (!item) ball.innerHTML = svgIcon('area');
+    else if (item.photo) ball.append(image(item.photo));
+    else ball.innerHTML = svgIcon(item.scene);
+    wrap.append(ball, node('small', '', item ? item.label ?? item.name : area.name));
+    return wrap;
+  };
+  const group = (className, caption, pieces) => {
+    const result = node('div', `ask-group ${className}`);
+    const row = node('div', 'ask-row');
+    row.append(...pieces);
+    result.append(row, node('p', 'ask-caption', caption));
+    return result;
+  };
+  const arrow = node('span', 'ask-arrow');
+  arrow.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h15M13 6l6 6-6 6"/></svg>';
+  return [
+    group('is-lose', 'はずれる', lost.map(item => piece(item, 'is-lost'))),
+    arrow,
+    group('is-get', 'もらう', [piece(null, 'is-star'), ...['cafe', 'dinner'].filter(scene => take[scene]).map(scene => piece(take[scene]))])
+  ];
+}
+
+// ---- Asking and telling --------------------------------------------------------------------------
+
+// A yes-or-no question in the page's own look (not the browser's confirm). Resolves true for yes;
+// Escape, a tap outside or the other button is no.
+function askChoice({ title, text, art = [], yes = 'もらう', no = 'やめておく' }) {
+  const dialog = $('#ask');
+  const picture = $('[data-ask-art]', dialog);
+  picture.replaceChildren(...art);
+  picture.hidden = !art.length;
+  $('[data-ask-title]', dialog).textContent = title;
+  $('[data-ask-text]', dialog).textContent = text;
+  $('[data-ask-yes]', dialog).textContent = yes;
+  $('[data-ask-no]', dialog).textContent = no;
+  dialog.returnValue = '';
+  dialog.showModal();
+  return new Promise(resolve => {
+    dialog.addEventListener('close', () => resolve(dialog.returnValue === 'yes'), { once: true });
+  });
+}
+
+// A short note at the top, over the tree or the axes, with a face when it is about someone.
+// duration 0 keeps it until the next note.
+let toastTimer = 0;
+function showToast(text, { sub = '', face = null, duration = 3200 } = {}) {
+  const toast = $('[data-toast]');
+  clearTimeout(toastTimer);
+  $('[data-toast-face]', toast).replaceChildren(...(face ? [avatarImage(face)] : []));
+  $('[data-toast-text]', toast).textContent = text;
+  $('[data-toast-sub]', toast).textContent = sub;
+  toast.classList.add('is-shown');
+  if (duration) toastTimer = setTimeout(() => toast.classList.remove('is-shown'), duration);
+}
+
+// Back from the axes to the tree with a short crossing: the axes sink away, the tree rises.
+async function leaveAxes() {
+  const axes = $('[data-axes]');
+  if (axes.hidden) {
+    axes.inert = false;
+    return;
+  }
+  if (!reduceMotion.matches) {
+    axes.classList.add('is-leaving');
+    await pause(380);
+    axes.classList.remove('is-leaving');
+  }
+  closeAxes();
+  axes.inert = false;
+  document.body.classList.add('is-back');
+  setTimeout(() => document.body.classList.remove('is-back'), 600);
+}
+
+// ---- Dragging on the axes ------------------------------------------------------------------------
+
+// The other person's ornament dragged onto this person's own axis is taken, as one is hung on the
+// tree by dragging; a tap (no move) still opens its sheet. While it is held, this person's axis is
+// marked and a dashed line runs to the ornament of the same kind there.
+function startAxisDrag(event, { ball, scene, run }) {
+  if (event.button > 0) return;
+  const lane = $('.axis-lane.is-left');
+  if (!lane) return;
+  const target = lane.querySelector(`.axis-stop[data-scene="${scene}"] .axis-ball`);
+  const start = { x: event.clientX, y: event.clientY };
+  const lift = event.pointerType !== 'mouse' ? -46 : 0;
+  const listening = new AbortController();
+  let ghost = null;
+  let guide = null;
+  let at = start;
+  ball.setPointerCapture(event.pointerId);
+
+  const over = point => {
+    const rect = lane.getBoundingClientRect();
+    return point.x > rect.left - 16 && point.x < rect.right + 28 && point.y > rect.top && point.y < rect.bottom;
+  };
+  const aim = point => {
+    if (target) return targetCenter(target);
+    const rect = lane.getBoundingClientRect();
+    return { x: rect.right - 25.6, y: point.y };
+  };
+  const place = (point, scale = 1.12) => {
+    ghost.style.transform = `translate(${point.x}px, ${point.y}px) translate(-50%, -50%) scale(${scale})`;
+  };
+  const move = moved => {
+    if (moved.pointerId !== event.pointerId) return;
+    if (!ghost) {
+      if (Math.hypot(moved.clientX - start.x, moved.clientY - start.y) <= DRAG_THRESHOLD) return;
+      ghost = node('div', `axis-ghost${scene === 'meeting' ? ' is-area' : ''}`);
+      ghost.style.setProperty('--area', getComputedStyle(ball).getPropertyValue('--area'));
+      ghost.append(ball.cloneNode(true));
+      guide = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+      guide.setAttribute('class', 'guide axis-guide');
+      guide.setAttribute('aria-hidden', 'true');
+      guide.innerHTML = '<path d=""/>';
+      document.body.append(guide, ghost);
+      ball.classList.add('is-lifted');
+      lane.classList.add('is-drop-target');
+      target?.closest('.axis-stop').classList.add('is-target');
+    }
+    at = { x: moved.clientX, y: moved.clientY + lift };
+    place(at);
+    const near = over(at);
+    lane.classList.toggle('is-near', near);
+    target?.closest('.axis-stop').classList.toggle('is-near', near);
+    const to = aim(at);
+    guide.firstChild.setAttribute('d', `M${at.x} ${at.y}L${to.x} ${to.y}`);
+  };
+  const end = async (ended, cancelled) => {
+    if (ended.pointerId !== event.pointerId) return;
+    listening.abort();
+    if (!ghost) return;
+    // The click that follows the drag must not open the sheet.
+    state.suppressClickUntil = performance.now() + 400;
+    const drop = !cancelled && over(at);
+    lane.classList.remove('is-drop-target', 'is-near');
+    target?.closest('.axis-stop').classList.remove('is-target', 'is-near');
+    guide.remove();
+    const to = drop ? aim(at) : targetCenter(ball);
+    if (!reduceMotion.matches) {
+      await ghost.animate([
+        { transform: ghost.style.transform },
+        { transform: `translate(${to.x}px, ${to.y}px) translate(-50%, -50%) scale(${drop ? .9 : 1})`, opacity: drop ? 1 : .6 }
+      ], { duration: drop ? 240 : 300, easing: 'cubic-bezier(.3, .8, .3, 1)' }).finished.catch(() => {});
+    }
+    ghost.remove();
+    ball.classList.remove('is-lifted');
+    if (drop) {
+      if (target) bounce(target);
+      run();
+    }
+  };
+  ball.addEventListener('pointermove', move, { signal: listening.signal });
+  ball.addEventListener('pointerup', ended => end(ended, false), { signal: listening.signal });
+  ball.addEventListener('pointercancel', ended => end(ended, true), { signal: listening.signal });
+}
+
+// ---- One axis -------------------------------------------------------------------------------------
+
+// The merge starts once the last tie (the dinner's heart) has lit up.
+const ONE_AT = 3000;
+// The heart that closes the day: 7rem (112px) across, its top dip (where the one line comes in)
+// and its height in pixels (its picture runs from y -10 to 82 at 1.12px each: the dip at y 14 is
+// 24 down). Its halves are drawn from the dip in the one line's violet and meet at the bottom point.
+const FINALE_CUSP = 27;
+const FINALE_HEIGHT = 103;
+const FINALE_HALF = 'M0 14C-8 -2 -46 -2 -46 26C-46 48 -18 62 0 80';
+const FINALE_FILL = `${FINALE_HALF}C18 62 46 48 46 26C46 -2 8 -2 0 14Z`;
+
+// The days until 12/23, said for under the heart ('' once it has passed).
+function countdown() {
+  const now = new Date();
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const days = Math.round((DAY - today) / 86400000);
+  return days > 0 ? `12/23まで、あと${days}日` : days === 0 ? '今日がその日！' : '';
+}
+
+// The two lines become one, their colors mixed, from just above the first stop down to the
+// heart's dip.
+function oneLineOf(top, end) {
+  const line = node('span', 'axis-one-line');
+  line.style.top = `${top}px`;
+  line.style.height = `${Math.max(0, end - top)}px`;
+  return line;
+}
+
+// The axes part this long after the heart has begun to break.
+const SPLIT_AT = 950;
+
+// The heart going back into the line as the one axis comes apart (the merge run backwards): its
+// light fades, its two halves draw back up into the dip they came from, and a few small lights
+// rise out of it.
+function fadingHeartOf(top) {
+  const fading = node('div', 'axis-unwind');
+  fading.style.top = `${top}px`;
+  fading.setAttribute('aria-hidden', 'true');
+  fading.innerHTML = '<svg viewBox="-50 -10 100 92">'
+    + '<defs><linearGradient id="unwind-fill" x1="0" x2="0" y1="0" y2="1"><stop offset="0" class="finale-stop-top"/><stop offset="1" class="finale-stop-bottom"/></linearGradient></defs>'
+    + `<path class="unwind-fill" d="${FINALE_FILL}"/>`
+    + `<path class="unwind-strand" pathLength="1" d="${FINALE_HALF}"/>`
+    + `<path class="unwind-strand" pathLength="1" transform="scale(-1 1)" d="${FINALE_HALF}"/>`
+    + '<text class="finale-date unwind-date" x="0" y="40" text-anchor="middle">12/23</text></svg>';
+  [-26, -12, 0, 13, 27].forEach((x, index) => {
+    const spark = node('span', 'unwind-spark');
+    spark.style.setProperty('--x', `${x}px`);
+    spark.style.setProperty('--delay', `${index % 2 ? 180 : 60 + index * 40}ms`);
+    fading.append(spark);
+  });
+  return fading;
+}
+
+// The heart after dinner, with the day in it and the days left under it. A tap plays the whole
+// merge again.
+function finaleOf(top, played) {
+  const finale = node('button', `axis-finale${played ? ' is-new' : ''}`);
+  finale.type = 'button';
+  finale.style.top = `${top}px`;
+  finale.setAttribute('aria-label', 'ふたりの一日（タップするともう一度）');
+  finale.innerHTML = '<svg viewBox="-50 -10 100 92" aria-hidden="true">'
+    + '<defs><linearGradient id="finale-fill" x1="0" x2="0" y1="0" y2="1"><stop offset="0" class="finale-stop-top"/><stop offset="1" class="finale-stop-bottom"/></linearGradient></defs>'
+    + `<path class="finale-fill" d="${FINALE_FILL}"/>`
+    + `<path class="finale-strand" pathLength="1" d="${FINALE_HALF}"/>`
+    + `<path class="finale-strand" pathLength="1" transform="scale(-1 1)" d="${FINALE_HALF}"/>`
+    + '<text class="finale-date" x="0" y="40" text-anchor="middle">12/23</text></svg>';
+  const note = countdown();
+  if (note) finale.append(node('span', 'finale-note', note));
+  finale.addEventListener('click', () => {
+    localStorage.removeItem(ONE_SEEN_KEY);
+    state.tiesShown.clear();
+    renderAxes();
+  });
+  return finale;
+}
+
+// The town behind the axes: the area on the star of this person's confirmed day, else the other
+// person's, else the tree's.
+function axesArea() {
+  return state.plans[state.role]?.plan?.area ?? state.plans[otherRole(state.role)]?.plan?.area ?? state.area;
+}
+
 // The time scale runs down the page: minutes to pixels, and the least room between two stops.
 const PX_PER_MIN = 1.5;
 const MIN_GAP = 66;
+// A tie between two stops both chose, from one ball's center (x -50) to the other's (x 50); the CSS
+// keeps the balls that far apart. For a choice, a thread in each person's color draws half a heart
+// from their ball and the halves meet in the middle; skate and lights get a plain thread.
+const TIE_HALF = '<path class="tie-strand" pathLength="1" d="M-26 0H-16C-16 6 -6 10 0 15"/>'
+  + '<path class="tie-lobe" pathLength="1" d="M-16 0C-16 -5.5 -12.5 -8.5 -8 -8.5C-4 -8.5 -1.2 -6 0 -3"/>';
+const TIE_HEART = '<svg viewBox="-50 -20 100 40" aria-hidden="true">'
+  + '<path class="tie-fill" d="M0 -3C-1.2 -6 -4 -8.5 -8 -8.5C-12.5 -8.5 -16 -5.5 -16 0C-16 6 -6 10 0 15C6 10 16 6 16 0C16 -5.5 12.5 -8.5 8 -8.5C4 -8.5 1.2 -6 0 -3Z"/>'
+  + `<g class="tie-left">${TIE_HALF}</g><g class="tie-right" transform="scale(-1 1)">${TIE_HALF}</g></svg>`;
+const TIE_THREAD = '<svg viewBox="-50 -20 100 40" aria-hidden="true"><path class="tie-thread" d="M-26 0H26"/></svg>';
 
 function renderAxes() {
   const roles = state.role ? [state.role, otherRole(state.role)] : ROLE_KEYS;
@@ -2041,14 +2500,15 @@ function renderAxes() {
   const y = minutes => 28 + (minutes - from) * PX_PER_MIN;
 
   const track = $('[data-axes-track]');
+  showSkyline($('[data-skyline]'), axesArea());
   track.replaceChildren();
   track.style.setProperty('--cols', String(rows.length));
 
   // Who is in each column: held at the top while the day scrolls.
   const head = node('div', 'axes-head');
   head.append(node('span', 'axes-corner'));
-  rows.forEach(row => {
-    const label = node('div', 'axis-label');
+  rows.forEach((row, index) => {
+    const label = node('div', `axis-label${rows.length === 2 ? (index ? ' is-right' : ' is-left') : ''}`);
     const face = node('span', 'axis-avatar');
     if (row.avatar) face.append(avatarImage(row.avatar));
     const meta = node('span', 'axis-meta');
@@ -2073,23 +2533,112 @@ function renderAxes() {
     body.append(tick);
   }
 
-  // Same store, same scene, in both columns: mark it in both.
-  const ids = rows.map(row => new Map(row.stops.filter(stop => stop.scene !== 'meeting').map(stop => [stop.scene, stop.item.id])));
-  const matches = new Set(SCENE_KEYS.filter(scene => ids[0].get(scene) && ids[0].get(scene) === ids[1]?.get(scene)));
+  // Same scene, same choice, in both columns: the area's star (its meeting row), the same store.
+  const keyOf = stop => stop.scene === 'meeting' ? stop.area.id : stop.item.id;
+  const ids = rows.map(row => new Map(row.stops.map(stop => [stop.scene, keyOf(stop)])));
+  const matches = ['meeting', ...SCENE_KEYS].filter(scene => ids[0].get(scene) && ids[0].get(scene) === ids[1]?.get(scene));
+  // What the two chose themselves (the steps: area, cafe, dinner) is tied with a heart; skate and
+  // lights only come with the area.
+  const sameArea = Boolean(rows[0].area && rows[0].area === rows[1]?.area);
+  const chosen = (sameArea ? 1 : 0) + matches.filter(scene => scene === 'cafe' || scene === 'dinner').length;
+  const colorOf = row => row.avatar ? AVATARS[row.avatar].color : NO_AVATAR_COLOR;
+
+  // Keep the time scale, but never let two stops overlap; a move between them needs room for its
+  // label. A stop both chose sits at one height in both columns, so the tie between them runs straight.
+  const place = (stops, floors) => {
+    let lastY = -Infinity;
+    return stops.map(stop => {
+      lastY = Math.max(y(stop.start), lastY + (stop.travel > 0 ? MIN_GAP + 46 : MIN_GAP), floors.get(stop.scene) ?? -Infinity);
+      return lastY;
+    });
+  };
+  const floors = new Map();
+  const indexOf = (row, scene) => row.stops.findIndex(stop => stop.scene === scene);
+  let tops = rows.map(row => place(row.stops, floors));
+  for (const scene of matches) {
+    floors.set(scene, Math.max(...rows.map((row, index) => tops[index][indexOf(row, scene)])));
+    tops = rows.map(row => place(row.stops, floors));
+  }
   let bottom = y(to);
 
+  // The other person's choices this person does not share can be taken (tapped on their axis).
+  const choices = otherChoices();
+  const takeable = (row, stop) => Boolean(choices) && row.role !== state.role && !matches.includes(stop.scene)
+    && (stop.scene === 'meeting' || (['cafe', 'dinner'].includes(stop.scene) && choices[stop.scene]?.id === stop.item.id));
+  let offered = false;
+  let picking = false;
+
+  // Two people face each other (names outward), and the ties run across the room between them.
+  const pair = rows.length === 2;
+  // The whole day the same: the two axes become one, and a violet heart closes the day. When they
+  // become one (last seen as two on this device) it plays out: ties, then the merge, then the
+  // heart. Already one (a reload, opening them again, a redraw) shows it merged at once.
+  const one = pair && chosen === 3 && rows.every(row => row.stops.length);
+  const oneKey = one ? [rows[0].area.id, ids[0].get('cafe'), ids[0].get('dinner')].join('|') : '';
+  const played = one && !reduceMotion.matches && localStorage.getItem(ONE_SEEN_KEY) !== oneKey;
+  // Remembered only once both days are known (not while the other's is still on its way).
+  if (pair && rows.every(row => row.stops.length)) localStorage.setItem(ONE_SEEN_KEY, oneKey);
+  // The one axis comes apart when a store chosen on it is no longer the same: the heart goes back
+  // into the line, then the axes part again.
+  const split = pair && !one && state.wasOne && !reduceMotion.matches && !$('[data-axes]').hidden;
+  state.wasOne = one;
+  clearTimeout(state.oneTimer);
+  track.classList.remove('is-one', 'is-settled');
+  if ((one && !played) || split) track.classList.add('is-one', 'is-settled');
+  if (split) {
+    state.oneTimer = setTimeout(() => {
+      track.classList.remove('is-settled');
+      void track.offsetWidth;
+      track.classList.remove('is-one');
+    }, SPLIT_AT);
+  }
+  if (played) {
+    const axes = $('[data-axes]');
+    const snow = axes.classList.contains('is-blown-in') ? (parseFloat(axes.style.getPropertyValue('--reveal-in')) || 0) + 800 : 0;
+    state.oneTimer = setTimeout(() => track.classList.add('is-one'), ONE_AT + snow);
+  }
+  if (pair) {
+    const ties = node('div', 'axis-ties');
+    ties.style.setProperty('--left', colorOf(rows[0]));
+    ties.style.setProperty('--right', colorOf(rows[1]));
+    // New ties draw one after another; one added later (a store taken) draws at once.
+    let order = 0;
+    matches.forEach(scene => {
+      const key = `${scene}:${ids[0].get(scene)}`;
+      const heart = !AUTO_SCENES.includes(scene);
+      // Drawn once when it first appears: a redraw (a resize, say) keeps it as it is.
+      const tie = node('div', `axis-tie${heart ? ' is-heart' : ''}${state.tiesShown.has(key) ? '' : ' is-new'}`);
+      state.tiesShown.add(key);
+      tie.style.top = `${tops[0][indexOf(rows[0], scene)]}px`;
+      if (tie.classList.contains('is-new')) tie.style.setProperty('--i', String(order++));
+      tie.innerHTML = heart ? TIE_HEART : TIE_THREAD;
+      ties.append(tie);
+    });
+    if (one) {
+      const first = tops[0][0];
+      const heartTop = tops[0][rows[0].stops.length - 1] + 56;
+      ties.append(oneLineOf(first - 40, heartTop + FINALE_CUSP), finaleOf(heartTop, played));
+      bottom = Math.max(bottom, heartTop + FINALE_HEIGHT + 60);
+    } else if (split) {
+      const first = tops[0][0];
+      const heartTop = tops[0][rows[0].stops.length - 1] + 56;
+      ties.append(oneLineOf(first - 40, heartTop + FINALE_CUSP), fadingHeartOf(heartTop));
+      bottom = Math.max(bottom, heartTop + FINALE_HEIGHT + 60);
+    }
+    body.append(ties);
+  }
+
   rows.forEach((row, index) => {
-    const lane = node('div', 'axis-lane');
+    const lane = node('div', `axis-lane${pair ? (index ? ' is-right' : ' is-left') : ''}`);
     lane.style.gridColumn = String(index + 2);
-    lane.style.setProperty('--row', row.avatar ? AVATARS[row.avatar].color : NO_AVATAR_COLOR);
+    lane.style.setProperty('--row', colorOf(row));
     if (!row.stops.length) {
       lane.append(node('p', 'axis-empty', state.online || row.role === state.role
         ? 'まだツリーを飾っていないよ' : 'まだ届いていないよ（相手の選択は通信が完了すると見られるよ）'));
     }
     let lastY = -Infinity;
-    row.stops.forEach(stop => {
-      // Keep the time scale, but never let two stops overlap; a move between them needs room for its label.
-      const top = Math.max(y(stop.start), lastY + (stop.travel > 0 ? MIN_GAP + 46 : MIN_GAP));
+    row.stops.forEach((stop, at) => {
+      const top = tops[index][at];
       if (stop.travel > 0) {
         const late = stop.late > LATE_MARGIN;
         const move = node('span', `axis-move${late ? ' is-late' : ''}`, late ? `約${stop.late}分遅れ` : `移動 約${stop.travel}分`);
@@ -2097,7 +2646,31 @@ function renderAxes() {
         lane.append(move);
       }
       lastY = top;
-      const item = node('div', `axis-stop${matches.has(stop.scene) ? ' is-match' : ''}`);
+      const canTake = takeable(row, stop);
+      offered ||= canTake;
+      // This person's own cafe and dinner are chosen again here; merged, the one axis shown is the
+      // right one (the same stores).
+      const canPick = !canTake && Boolean(state.plans[state.role]?.plan) && ['cafe', 'dinner'].includes(stop.scene)
+        && (one ? index === 1 : row.role === state.role);
+      picking ||= canPick;
+      const item = node(canTake || canPick ? 'button' : 'div', `axis-stop${matches.includes(stop.scene) ? ' is-match' : ''}${stop.scene === 'meeting' ? ' is-area' : ''}${canTake ? ' is-takeable' : ''}${canPick ? ' is-pickable' : ''}`);
+      if (canPick) {
+        item.type = 'button';
+        item.setAttribute('aria-label', `自分の${sceneOf(stop.scene).label}：${stop.item.name}（タップして選び直す）`);
+        item.addEventListener('click', () => openPicker(stop.scene));
+      }
+      if (canTake) {
+        item.type = 'button';
+        const kind = stop.scene === 'meeting' ? `${stop.area.name}の★` : `${sceneOf(stop.scene).label}の${stop.item.name}`;
+        item.setAttribute('aria-label', `${PEOPLE[row.role].name}の${kind}（タップして、もらうか見る）`);
+        const take = () => takeFromOther(stop.scene === 'meeting' ? { area: stop.area.id } : { [stop.scene]: choices[stop.scene] });
+        item.addEventListener('click', () => {
+          if (performance.now() < state.suppressClickUntil) return;
+          if (stop.scene === 'meeting') openAreaSheet(stop.area.id, { label: 'この★をもらう', run: take });
+          else openSheet(choices[stop.scene], { label: 'このお店をもらう', run: take });
+        });
+      }
+      item.dataset.scene = stop.scene;
       item.style.top = `${top}px`;
       item.style.setProperty('--area', stop.area.color);
       const ball = node('span', 'axis-ball');
@@ -2106,6 +2679,10 @@ function renderAxes() {
       const text = node('span', 'axis-text');
       text.append(node('span', 'axis-time', clock(stop.start)), node('span', 'axis-name', stop.item.name),
         node('span', 'axis-kind', stop.scene === 'meeting' ? '集合' : sceneOf(stop.scene).label));
+      if (canTake) {
+        const take = () => takeFromOther(stop.scene === 'meeting' ? { area: stop.area.id } : { [stop.scene]: choices[stop.scene] });
+        ball.addEventListener('pointerdown', event => startAxisDrag(event, { ball, scene: stop.scene, run: take }));
+      }
       item.append(ball, text);
       lane.append(item);
     });
@@ -2114,15 +2691,31 @@ function renderAxes() {
   });
   body.style.height = `${bottom}px`;
   track.append(body);
+  if (one || split) {
+    // Both names come together over the one axis (and part with it).
+    const and = node('span', 'axes-and');
+    and.innerHTML = svgIcon('area');
+    and.setAttribute('aria-hidden', 'true');
+    head.append(and);
+  }
 
   $('[data-axes-clear]').hidden = !(state.role && state.plans[state.role]?.plan);
   const startOver = $('[data-axes-start-over]');
   startOver.hidden = !(state.online && PEOPLE[state.role]?.startsOver);
   if (!startOver.hidden) startOver.textContent = `${PEOPLE[otherRole(state.role)].name}をはじめからにする`;
+  // The whole day, unless it is already this person's confirmed one.
+  const mine = state.role ? state.plans[state.role]?.plan : null;
+  const takeAll = $('[data-axes-take]');
+  takeAll.hidden = !choices || Boolean(mine && mine.area === choices.area
+    && mine.cafe?.id === choices.cafe?.id && mine.dinner?.id === choices.dinner?.id);
+  if (!takeAll.hidden) takeAll.textContent = `${PEOPLE[otherRole(state.role)].name}の候補をまるごともらう`;
   const both = rows.every(row => row.stops.length);
-  $('[data-axes-note]').innerHTML = both
-    ? (matches.size ? `おそろいが<strong>${matches.size}つ</strong>。♥の玉がふたりとも選んだもの` : '選んだ一日を見くらべてみて')
-    : '相手が確定すると、となりの列に並ぶよ';
+  $('[data-axes-note]').innerHTML = (both
+    ? (one ? '<strong>全部おそろい！</strong>やったね！'
+      : chosen ? `おそろいが<strong>${chosen}つ</strong>` : '選んだ候補を見くらべてみて')
+    : '相手が確定すると、となりの列に並ぶよ')
+    + (offered ? `<small class="axes-hint">${PEOPLE[otherRole(state.role)].name}の★やお店を自分の軸へドラッグするか、タップすると、もらえるよ</small>` : '')
+    + (picking ? '<small class="axes-hint">自分のカフェやディナーをタップすると、ここで選び直せるよ</small>' : '');
 }
 
 // Log out, then show the login page. A form would not do: this page sends no referrer, so a
@@ -2239,6 +2832,10 @@ async function start() {
   $('[data-axes-back]').addEventListener('click', closeAxes);
   $('[data-axes-refresh]').addEventListener('click', () => fetchPlans().then(renderAxes));
   $('[data-axes-clear]').addEventListener('click', clearMyPlan);
+  $('[data-axes-take]').addEventListener('click', () => {
+    const choices = otherChoices();
+    if (choices) takeFromOther(choices);
+  });
   $('[data-greeting-switch]').addEventListener('click', switchPerson);
   $('[data-axes-start-over]').addEventListener('click', startOtherOver);
   $('[data-greeting]').addEventListener('animationend', event => {
@@ -2248,6 +2845,8 @@ async function start() {
     if (event.key === 'Escape' && !$('[data-axes]').hidden && !document.querySelector('dialog[open]')) closeAxes();
   });
   $('#sheet').addEventListener('click', event => { if (event.target === event.currentTarget) event.currentTarget.close(); });
+  $('#ask').addEventListener('click', event => { if (event.target === event.currentTarget) event.currentTarget.close(); });
+  $('#pick').addEventListener('click', event => { if (event.target === event.currentTarget) event.currentTarget.close(); });
   $('#sheet').addEventListener('close', event => resetSheetScroll(event.currentTarget));
 
   const form = $('[data-link-form]');
@@ -2285,6 +2884,15 @@ async function start() {
     measureObstacles();
     if (!$('[data-axes]').hidden) renderAxes();
   }));
+  // When the two days are the same in full, the page opens on the two axes (as one).
+  if (sameDay()) openAxes();
+}
+
+// Both people have confirmed the same day: the same area, cafe and dinner.
+function sameDay() {
+  const [mine, theirs] = ROLE_KEYS.map(role => state.plans[role]?.plan);
+  return Boolean(mine && theirs && mine.area === theirs.area
+    && mine.cafe?.id === theirs.cafe?.id && mine.dinner?.id === theirs.dinner?.id);
 }
 
 start();

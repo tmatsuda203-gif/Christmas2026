@@ -109,6 +109,7 @@
     <p class="axes-foot">移動時間は直線距離からの目安です</p>
     <div class="axes-actions">
       <button class="primary" type="button" data-axes-back>ツリーに戻る</button>
+      <button class="secondary" type="button" data-axes-take hidden>まるごともらう</button>
       <button class="secondary" type="button" data-axes-refresh>相手の選択を更新</button>
       <button class="secondary" type="button" data-axes-clear hidden>自分の軸をクリア</button>
       <button class="secondary" type="button" data-axes-start-over hidden>はじめからにする</button>
@@ -157,6 +158,31 @@
     <span class="greeting-face" data-greeting-face></span>
     <span data-greeting-text></span>
     <button class="greeting-switch" type="button" data-greeting-switch>ちがう？</button>
+  </div>
+  <dialog class="sheet pick" id="pick" aria-labelledby="pick-title">
+    <form method="dialog" class="sheet-close-form">
+      <button class="sheet-close" type="submit" aria-label="閉じる">×</button>
+    </form>
+    <div class="pick-body">
+      <p class="sheet-meta" data-pick-meta></p>
+      <h2 id="pick-title" data-pick-title></h2>
+      <ul class="pick-list" data-pick-list></ul>
+    </div>
+  </dialog>
+  <dialog class="ask" id="ask" aria-labelledby="ask-title">
+    <form method="dialog" class="ask-body">
+      <div class="ask-art" aria-hidden="true" data-ask-art></div>
+      <h2 id="ask-title" data-ask-title></h2>
+      <p class="ask-text" data-ask-text></p>
+      <div class="ask-actions">
+        <button class="secondary" value="no" data-ask-no>やめておく</button>
+        <button class="primary" value="yes" autofocus data-ask-yes>もらう</button>
+      </div>
+    </form>
+  </dialog>
+  <div class="toast" role="status" data-toast>
+    <span class="toast-face" data-toast-face></span>
+    <span class="toast-text"><span data-toast-text></span><small data-toast-sub></small></span>
   </div>
   <p class="sr-only" aria-live="polite" data-live></p>
 </body>
