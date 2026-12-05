@@ -144,7 +144,7 @@ node scripts/check_interactions.cjs
 node scripts/check_architecture.cjs
 ```
 
-`npm test` は2つのJavaScriptチェックを実行する。Node.js 20以降を使う。パッケージのインストールは不要。
+`npm test` は操作・設計・認証・ツリー画面の4つのJavaScriptチェックを実行する。Node.js 20以降を使う。パッケージのインストールは不要。
 
 構造チェックはHTMLとモジュールの参照・exportを確認する。操作チェックは模擬DOMで、初期化順・タブ・フォーカス・写真・演出の起動条件・チェック項目と、一日の流れの共有値の表示・本文時刻の上書き・編集・追加・削除・入力中の保護を確認する。設計チェックは、DOMを使わず未送信操作の復元・再送、古い応答、編集との順序、入力検証、KV互換性、原子的な保存アダプターと初回インポート、一日の流れの初期データ・並び順・入力検証・楽観的な変更・KV保存を検証する。
 
@@ -161,3 +161,11 @@ Pagesは`functions/_middleware.js`と`public/_routes.json`で全パスを通す�
 パスワードと署名キーはCloudflareのSecretから渡す。CookieはHttpOnly・SameSite=Lax、HTTPSではSecure・__Host-。POST等はOrigin一致を必須とし、保護された応答にprivate/no-storeを付ける。新しいエンドポイントはこの認証境界の内側へ置く。補助的な失敗回数制限のMapは実行環境ローカルで、共有データの保存先とは分ける。
 
 `scripts/check_auth.cjs`で両配信経路と署名・期限・改変・CSRF・ログアウトを検証する。`scripts/preview-auth.cjs`は同じWorkerをローカルHTTPへ接続し、Secretと共有データはプロセス内だけに保持する。
+
+## ツリー画面の共有同期
+
+`public/lab/day-plans-sync.js` はDOMから独立した通信キュー・確定キャッシュ・未送信予定を管理する。`day-builder.js` は保存状態を画面へ表示し、端末保存失敗／競合時は確定画面へ進まない。取得とすべての共有更新は同じキューを使う。未送信の予定は確定値に重ねて表示し、接続後に再送する。リセット回数はサーバーでも確認して、古い予定による復活を防ぐ。
+
+`DAY_PLANS_STORE` は専用Workerの `DayPlansStore` を指す。固定名 `shared-day-plans` のObjectが予定・店舗・マークを1つのdocumentとしてトランザクションで更新する。既存KVを初回だけ取り込み、再起動時には取り込まない。バインディングがなければGETのみ既存KVを読み、POSTは503で止める。KVアダプターの更新は互換テスト用で、本番入口からは使用しない。移行手順はREADMEの「ツリー画面の共有保存と移行」を参照。
+
+`node scripts/check_day_plans.cjs` は通信失敗・端末保存失敗・再読み込み・再送・競合・実際の確定画面の分岐とObjectの同時更新を検証する。ブラウザーの描画とCloudflare本番の動作確認は別途必要。

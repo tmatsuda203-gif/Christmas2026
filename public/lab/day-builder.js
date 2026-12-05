@@ -1,6 +1,7 @@
 // Prototype: hang an area on the tree's star and cafe / dinner ornaments on its hooks,
 // then confirm to see both people's choices side by side on one time line running down the page.
 // Reads the published area fragments; it never writes to them or to the shared schedule.
+import { createDayPlansSync } from './day-plans-sync.js';
 import { WALK_MAPS } from '../js/walk-map/walk-maps.js';
 import { buildSkylines, showSkyline } from './day-skyline.js';
 import { blowBlizzard } from './day-blizzard.js';
@@ -20,7 +21,6 @@ const ROLE_KEY = 'christmas2026-day-builder-person';
 // The person's reset count when this device learned who it is: a higher one on the server means
 // they were started over (by the other person), and the device asks again.
 const RESET_KEY = 'christmas2026-day-builder-person-reset';
-const LOCAL_PLANS_KEY = 'christmas2026-day-builder-plans';
 const DAY = new Date(2026, 11, 23);
 // The whole day (area, cafe, dinner) this device last saw the two axes as one for ('' when they
 // were last seen as two): the merge plays only when they become one, not on opening them so.
@@ -99,8 +99,6 @@ const state = {
   tiesShown: new Set(),
   // The timer that merges the two axes once the ties are drawn.
   oneTimer: 0,
-  // The tag of the plans last read (fetchPlans).
-  plansTag: null,
   // Hearts just sent or received ('role:id'): the next drawing of the axes brings them in with a pop.
   newHearts: new Set(),
   // Whether the axes were last drawn as one: a store changed on them then parts the one axis.
@@ -113,6 +111,28 @@ function node(tag, className, text) {
   if (text) result.textContent = text;
   return result;
 }
+const plansSync = createDayPlansSync({
+  fetcher: (...args) => fetch(...args),
+  storage: { getItem: key => localStorage.getItem(key), setItem: (key, value) => localStorage.setItem(key, value) },
+  url: new URL('api/day-plans', BASE),
+  onData(data) {
+    state.plans = data.plans;
+    if (Array.isArray(data.stores)) applyStores(data.stores);
+    if (Array.isArray(data.seeded)) state.seeded = data.seeded;
+  },
+  onStatus(status) {
+    state.saveStatus = status;
+    if (status === 'shared') state.online = true;
+    if (status === 'offline' || status === 'pending') state.online = false;
+    document.querySelectorAll('[data-sync-status]').forEach(label => { label.textContent = ({
+      pending: '端末に保存済み・共有待ち。接続できたら自動で送るよ',
+      shared: '共有済み', offline: 'サーバーに接続できません。保存済みの予定を表示しています',
+      conflict: '共有内容が変わっています。予定やキャラクターを確認して、もう一度保存してね',
+      failed: 'この端末に保存できませんでした。ページを閉じずに、もう一度ためしてね'
+    })[status] || ''; });
+  }
+});
+
 const svgIcon = name => `<svg viewBox="0 0 24 24" aria-hidden="true">${ICONS[name]}</svg>`;
 // A name that wraps between its words, not inside them (with CSS word-break: keep-all): a line may
 // break after a "・" and where the script changes (東京|ミッドタウン), but not before kana that
@@ -1263,10 +1283,7 @@ async function changeStores(body) {
     applyStores(list);
     return;
   }
-  const response = await fetch(new URL('api/day-plans', BASE), {
-    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body)
-  });
-  const data = await response.json().catch(() => null);
+  const { data } = await plansSync.request(body);
   if (Array.isArray(data?.stores)) applyStores(data.stores);
   if (Array.isArray(data?.seeded)) state.seeded = data.seeded;
   if (!data?.ok) throw new Error(data?.error ?? 'お店を保存できませんでした');
@@ -1304,10 +1321,13 @@ async function seedListedStores() {
 async function shareLocalStores() {
   const local = loadJSON(CUSTOM_KEY, []);
   if (!state.online || !Array.isArray(local) || !local.length) return;
+  const remaining = [];
   for (const store of local) {
-    if (!state.items.has(store?.id)) await changeStores({ op: 'add-store', store }).catch(() => {});
+    if (!state.items.has(store?.id)) {
+      try { await changeStores({ op: 'add-store', store }); } catch { remaining.push(store); }
+    }
   }
-  localStorage.removeItem(CUSTOM_KEY);
+  if (remaining.length) saveJSON(CUSTOM_KEY, remaining); else localStorage.removeItem(CUSTOM_KEY);
 }
 
 function linkStatus(message, isError = false, duration = isError ? 8000 : 4200) {
@@ -1612,64 +1632,19 @@ function itemFromSnapshot(snapshot, scene) {
 }
 
 async function fetchPlans() {
-  try {
-    // The last reply's tag: unchanged plans come back as 304, with nothing to read.
-    const response = await fetch(new URL('api/day-plans', BASE), {
-      cache: 'no-store', headers: state.plansTag ? { 'If-None-Match': state.plansTag } : {}
-    });
-    if (response.status === 304) {
-      state.online = true;
-      return;
-    }
-    const data = await response.json();
-    if (!data?.ok) throw new Error('No plans API');
-    state.plans = { reindeer: data.plans.reindeer ?? null, snowman: data.plans.snowman ?? null };
-    state.online = true;
-    applyStores(data.stores);
-    state.seeded = Array.isArray(data.seeded) ? data.seeded : [];
-    state.plansTag = response.headers.get('ETag');
-  } catch {
-    state.plansTag = null;
-    // Without the API (static hosting), only this device's own plan and stores are shown.
-    state.online = false;
-    const local = loadJSON(LOCAL_PLANS_KEY, {});
-    state.plans = { reindeer: local.reindeer ?? null, snowman: local.snowman ?? null };
-    applyStores(loadJSON(CUSTOM_KEY, []));
-  }
+  state.online = await plansSync.read();
 }
 
-// Resolves false when the server refuses the character: the other person took it, or this slot,
-// first. The plans it sends back are kept, so the next choice shows them.
 async function savePlan(entry, role = state.role) {
-  try {
-    const response = await fetch(new URL('api/day-plans', BASE), {
-      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ role, ...entry })
-    });
-    const data = await response.json();
-    if (response.status === 409 && data?.plans) {
-      state.plans = { reindeer: data.plans.reindeer ?? null, snowman: data.plans.snowman ?? null };
-      state.online = true;
-      return false;
-    }
-    if (!data?.ok) throw new Error(data?.error ?? 'save failed');
-    state.plans = data.plans;
-    state.online = true;
-    if (Array.isArray(data.stores)) applyStores(data.stores);
-  } catch {
-    state.online = false;
-    const local = loadJSON(LOCAL_PLANS_KEY, {});
-    local[role] = entry;
-    saveJSON(LOCAL_PLANS_KEY, local);
-    state.plans = { ...state.plans, [role]: entry };
-  }
-  return true;
+  const result = await plansSync.save(role, entry);
+  return result === 'shared' || result === 'pending';
 }
 
 // Clear this person's own confirmed day (the character stays); the other person's axis is theirs.
 async function clearMyPlan() {
   if (!state.role || !state.plans[state.role]?.plan) return;
   if (!await askChoice({ title: '自分の軸をクリアする？', text: '確定した一日を消すよ。キャラクターはそのままだよ', yes: 'クリアする' })) return;
-  await savePlan({ avatar: avatarOf(state.role), plan: null });
+  if (!await savePlan({ avatar: avatarOf(state.role), plan: null })) return;
   renderAxes();
   renderTree();
   announce('あなたの軸をクリアしました');
@@ -2000,7 +1975,9 @@ async function identify(asked = null) {
     const avatar = await askAvatar();
     // A plan saved before characters could be chosen is kept.
     if (await savePlan({ avatar, plan: state.plans[state.role]?.plan ?? null })) break;
-    await askChoice({ title: 'そのキャラクターは選ばれちゃった', text: `${PEOPLE[otherRole(state.role)].name}が先にそのキャラクターを選んでるよ。選び直してね`, yes: '選び直す', no: null });
+    await askChoice(state.saveStatus === 'failed'
+      ? { title: '端末に保存できなかったよ', text: 'ブラウザーの保存設定を確認して、もう一度ためしてね', yes: 'もう一度', no: null }
+      : { title: 'そのキャラクターは選ばれちゃった', text: `${PEOPLE[otherRole(state.role)].name}が先にそのキャラクターを選んでるよ。選び直してね`, yes: '選び直す', no: null });
   }
   revealPage();
   renderTree();
@@ -2051,10 +2028,7 @@ async function startOtherOver() {
     yes: 'はじめからにする'
   })) return;
   try {
-    const response = await fetch(new URL('api/day-plans', BASE), {
-      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ op: 'reset-person', role: other })
-    });
-    const data = await response.json();
+    const { data } = await plansSync.request({ op: 'reset-person', role: other });
     if (!data?.ok) throw new Error(data?.error ?? 'reset failed');
     state.plans = { reindeer: data.plans.reindeer ?? null, snowman: data.plans.snowman ?? null };
   } catch {
@@ -2071,32 +2045,25 @@ async function confirmPlan() {
   if (!state.role) await identify();
   const finish = $('[data-finish]');
   finish.disabled = true;
-  // Refused only when this person's character changed on the server meanwhile.
+  // Advance only after the save is acknowledged or safely queued on this device.
   const saving = savePlan({ avatar: avatarOf(state.role), plan });
-  saving.then(saved => {
-    if (!saved) showToast('保存できなかったよ', { sub: 'ページを開き直してから、もう一度「確定」を押してね', duration: 6000 });
-  });
+  if (!await saving) {
+    finish.disabled = false;
+    showToast('保存できなかったよ', { sub: '予定やキャラクターを確認して、もう一度ためしてね', duration: 6000 });
+    return;
+  }
   const show = revealIn => {
     finish.disabled = false;
     renderTree();
     openAxes(revealIn);
-    announce('確定したよ。ふたりの軸を表示するね');
+    announce(state.saveStatus === 'shared' ? '共有できたよ。ふたりの軸を表示するね' : '端末に保存したよ。共有できるまで待ってね');
   };
   if (reduceMotion.matches) {
-    await saving;
     show();
     return;
   }
-  // A blizzard blows the tree away; the axes take its place in the white-out (once the plan is
-  // saved: the snow holds until then) and come out of the snow as it passes.
-  let shown = false;
-  // A save slower than the snow's longest wait arrives after the axes are up: draw them again.
-  saving.then(() => {
-    if (!shown) return;
-    renderTree();
-    if (!$('[data-axes]').hidden) renderAxes();
-  });
-  await blowBlizzard({ ready: saving, onCover: ({ revealIn }) => { shown = true; show(revealIn); } });
+  // Reveal the safely saved (or queued) plan through the snow.
+  await blowBlizzard({ ready: saving, onCover: ({ revealIn }) => show(revealIn) });
 }
 
 // revealIn: after a blizzard, the axes come out of the snow from the left once it has passed.
@@ -2592,11 +2559,7 @@ async function chooseAvatarAgain() {
   if (!AVATAR_KEYS.includes(value) || value === mine || value === taken) return;
   if (state.online) {
     try {
-      const response = await fetch(new URL('api/day-plans', BASE), {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ op: 'change-avatar', role: state.role, from: mine, avatar: value })
-      });
-      const data = await response.json();
+      const { data } = await plansSync.request({ op: 'change-avatar', role: state.role, from: mine, avatar: value });
       if (data?.plans) state.plans = { reindeer: data.plans.reindeer ?? null, snowman: data.plans.snowman ?? null };
       if (!data?.ok) throw new Error(data?.error ?? '');
     } catch (error) {
@@ -2605,10 +2568,8 @@ async function chooseAvatarAgain() {
       return;
     }
   } else {
-    state.plans = { ...state.plans, [state.role]: { ...state.plans[state.role], avatar: value } };
-    const local = loadJSON(LOCAL_PLANS_KEY, {});
-    local[state.role] = state.plans[state.role];
-    saveJSON(LOCAL_PLANS_KEY, local);
+    showToast('キャラを変えられなかったよ', { sub: 'サーバーに接続してから、もう一度ためしてね' });
+    return;
   }
   renderAxes();
   renderTree();
@@ -2713,28 +2674,19 @@ const marksOf = (role, kind) => state.plans[role]?.[kind] ?? [];
 const likedBy = (role, id) => Boolean(role) && marksOf(role, 'likes').includes(id);
 const reservedBy = id => ROLE_KEYS.filter(role => marksOf(role, 'reserved').includes(id));
 
-// Set one of this person's marks ('likes' or 'reserved'): shown at once, then kept by the server
-// (or on this device without it).
+// Marks need a shared connection; roll back optimistic changes on a network failure.
 async function sendMark(kind, id, on) {
   const role = state.role;
   const entry = state.plans[role];
-  if (!role || !entry) return false;
+  if (!role || !entry || !state.online) return false;
   const list = (entry[kind] ?? []).filter(item => item !== id);
   state.plans = { ...state.plans, [role]: { ...entry, [kind]: on ? [...list, id] : list } };
-  if (!state.online) {
-    const local = loadJSON(LOCAL_PLANS_KEY, {});
-    local[role] = state.plans[role];
-    saveJSON(LOCAL_PLANS_KEY, local);
-    return true;
-  }
   try {
-    const response = await fetch(new URL('api/day-plans', BASE), {
-      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ op: 'mark', role, kind, id, on })
-    });
-    const data = await response.json();
+    const { data } = await plansSync.request({ op: 'mark', role, kind, id, on });
     if (data?.plans) state.plans = { reindeer: data.plans.reindeer ?? null, snowman: data.plans.snowman ?? null };
     return Boolean(data?.ok);
   } catch {
+    state.plans = { ...state.plans, [role]: entry };
     return false;
   }
 }
@@ -3699,6 +3651,7 @@ async function start() {
     if (document.hidden) clearTimeout(pollTimer);
     else pollPlans().then(schedulePoll);
   });
+  window.addEventListener('online', () => pollPlans());
   $('[data-axes-image]').addEventListener('click', saveDayImage);
 }
 

@@ -274,7 +274,24 @@ macOS/Linuxでは `py -3` を `python3` に読み替える。本文をHTTPで読
   - `/api/tabelog` で店の情報を読めないときは、貼り付けた店名・住所を使い、住所を国土地理院の住所検索（`msearch.gsi.go.jp`）で位置に直す。このとき写真・点数・ジャンルはなく、カフェ／ディナーは選んでいる途中の段に入る。
 - `/api/day-plans`（`scripts/day_plans_preview.py`）：2人分の枠（キーは以前の固定キャラの名残で `reindeer`＝たくや・`snowman`＝あかり）ごとの選んだキャラクター（`avatar`。相手と同じもの・枠と違うものは409で断る。キャラクター導入前の保存は枠と同じキャラ扱い）と確定内容（エリアとカフェ・ディナーの店の写し）と、2人で共有する店（本文の店と食べログから作った店、エリアごと各段10個まで）と、送られた本文の店のIDを、サーバーの起動中だけメモリーに保存する。`op` 付きのPOST（`add-store`・`remove-store`・`move-store`・`seed-stores`）が店を変え、`reset-person` が1人をはじめからにし、それ以外が確定内容を変える。サーバーがないとき（静的配信）は、店はその端末だけに保存する。
 
-本番（Cloudflare）では同じ2つを `functions/api/tabelog.js`・`functions/api/day-plans.js`（中身は `server/tabelog/`・`server/day-plans/`）が受け、確認事項と同じKVバインディング `CHECKS` を使う（キー `day-plans` に2人分の確定内容と共有の店、`tabelog:<店舗URL>` に読み取り結果を7日間）。Cloudflareの設定追加は不要。ルールを変えるときは、プレビュー用のPythonとサーバー用のJavaScriptを同時に直す。ログイン後やサイトのトップ（`/`）を開いたときは、この「12/23をつくる」が最初に開く（`index.html` の先頭のスクリプトが、アドレスに `#エリア` も `?list` もないときだけ切り替える）。リストは「12/23をつくる」の「リスト」（`/?list`）やエリアの詳細のリンク（`#エリア`）から開き、リストの操作パネルの「12/23をつくる」で戻れる。
+本番（Cloudflare）では同じ2つを `functions/api/tabelog.js`・`functions/api/day-plans.js`（中身は `server/tabelog/`・`server/day-plans/`）が受け、予定・共有店舗は `DAY_PLANS_STORE`（Durable Object）に保存し、既存KVの `day-plans` は初回だけ取り込む。食べログの読み取り結果は既存の `CHECKS`（`tabelog:<店舗URL>`）に7日間保存する。予定の共有保存には下記のバインディング設定が必要。ルールを変えるときは、プレビュー用のPythonとサーバー用のJavaScriptを同時に直す。ログイン後やサイトのトップ（`/`）を開いたときは、この「12/23をつくる」が最初に開く（`index.html` の先頭のスクリプトが、アドレスに `#エリア` も `?list` もないときだけ切り替える）。リストは「12/23をつくる」の「リスト」（`/?list`）やエリアの詳細のリンク（`#エリア`）から開き、リストの操作パネルの「12/23をつくる」で戻れる。
+
+### ツリー画面の共有保存と移行
+
+`public/lab/day-plans-sync.js` が通信の順序・確定値のキャッシュ・未送信の予定を管理する。予定を端末に保存できた段階では「端末に保存済み・共有待ち」、サーバーの成功応答後に「共有済み」を表示する。通信失敗を共有成功として扱わない。未送信分はlocalStorageの `christmas2026-day-builder-sync-v1` に保持し、再読み込み後も復元する。定期取得・オンライン復帰時に再送する。端末保存にも失敗したら確定画面へ進まない。キャラクター競合やリセット後の古い保存は自動で上書きせず、利用者に確認を促す。ハート・予約マーク・キャラクター変更は接続中だけ保存できる。
+
+本番の更新は `server/day-plans/day-plans-object.js` の `DayPlansStore` がトランザクションで確定する。予定・キャラクター・店舗・マークを同じObjectで扱う。保存先を接続するまでは、既存KVの読み取りだけを提供し、POSTは503を返す。端末の未送信予定は接続後に再送される。
+
+移行は次の順序で行う。コードの変更だけでは本番設定へ反映されない。
+
+1. 編集を止め、現在の `/api/day-plans` のJSONを退避する。
+2. `wrangler.checklist.jsonc` の既存KVを確認し、`npx wrangler deploy --config wrangler.checklist.jsonc` で専用Workerを更新する（v2で `DayPlansStore` を追加。既存の `ChecklistStore` は維持）。
+3. PagesのProduction／Previewで、Durable Objectバインディング `DAY_PLANS_STORE` を追加し、Worker `christmas-checklist-store` の `DayPlansStore` を選ぶ。`CHECKS` は残す。サイトを再デプロイする。Workers配信の場合は `wrangler.jsonc` に同じバインディングを記載済み。
+4. 初回GETの予定・店舗・seededが退避内容と一致すること、2端末の同時保存、再読み込み、通信失敗からの再送を確認して編集を再開する。
+
+初回取り込み後はObjectが正本。バインディングを外すと古いKVの読み取りに戻るため、戻す場合はObjectの最新値を退避してから別途移行する。認証付きローカルプレビューも、メモリー上のトランザクションで同じ保存アダプターを使用する。本番の移行・公開は自動実行しない。
+
+`node scripts/check_day_plans.cjs` は未送信の再読み込み・復旧後再送・取得と保存の順序・競合・リセット保護・同時保存・初回移行と再起動・実際の確定画面の分岐を検証する。`npm test` にも含む。
 
 ## 変更後の確認
 
@@ -300,7 +317,7 @@ node scripts/check_architecture.cjs
 node scripts/check_auth.cjs
 ```
 
-Node.js 20以降では `npm test` でも上記3つを実行できる（パッケージのインストール不要）。未送信チェックの再読み込み後の復元・再送、通信と編集の順序、入力検証、保存アダプターの同時更新も確認する。Cloudflare実環境への接続・データ移行は行わない。
+Node.js 20以降では `npm test` でもJavaScriptの4つのチェックを実行できる（パッケージのインストール不要）。未送信チェックの再読み込み後の復元・再送、通信と編集の順序、入力検証、保存アダプターの同時更新も確認する。Cloudflare実環境への接続・データ移行は行わない。
 
 ## 共通パスワードでログインする
 

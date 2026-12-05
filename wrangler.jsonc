@@ -4,6 +4,9 @@
   "compatibility_date": "2026-11-29",
   "workers_dev": false,
   "preview_urls": false,
+  "durable_objects": {
+    "bindings": [{ "name": "DAY_PLANS_STORE", "class_name": "DayPlansStore", "script_name": "christmas-checklist-store" }]
+  },
   "assets": {
     "directory": "./public",
     "binding": "ASSETS",

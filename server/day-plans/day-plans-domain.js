@@ -67,6 +67,9 @@ export function applyDayPlan(current, body) {
   const entry = cleanDayPlanEntry(body);
   const fail = (status, error) => ({ status, error, plans, changed: false });
   if (!DAY_PLAN_ROLES.includes(role) || !entry) return fail(400, '送信内容が正しくありません');
+  if (body.expectedReset !== undefined && body.expectedReset !== resetCount(plans, role)) {
+    return fail(409, '予定がリセットされています。確認してから保存してね');
+  }
   const other = DAY_PLAN_ROLES.find(key => key !== role);
   const held = dayPlanAvatar(plans, role);
   if (dayPlanAvatar(plans, other) === entry.avatar || (held && held !== entry.avatar)) {

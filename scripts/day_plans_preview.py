@@ -91,6 +91,8 @@ def write_plan(role, raw):
     if role not in ROLES or entry is None:
         return 400, read_plans(), '送信内容が正しくありません'
     with _lock:
+        if 'expectedReset' in raw and raw['expectedReset'] != _reset_count(role):
+            return 409, dict(_plans), '予定がリセットされています。確認してから保存してね'
         other = next(key for key in ROLES if key != role)
         held = _avatar(role)
         if _avatar(other) == entry['avatar'] or (held and held != entry['avatar']):

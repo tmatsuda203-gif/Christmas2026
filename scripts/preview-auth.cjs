@@ -12,6 +12,7 @@ const load = createModuleLoader(vm.createContext({ Request, Response, Headers, U
 const { default: worker } = load(path.join(root, 'worker.js'));
 const password = `preview-${randomBytes(6).toString('hex')}`;
 const values = new Map();
+const { DayPlansStore } = load(path.join(root, 'server/day-plans/day-plans-object.js'));
 const env = {
   SITE_PASSWORD: password,
   SESSION_SECRET: randomBytes(32).toString('hex'),
@@ -30,6 +31,20 @@ const env = {
     return new Response(request.method === 'HEAD' ? null : fs.readFileSync(file), { headers: { 'Content-Type': types[path.extname(file)] || 'application/octet-stream' } });
   } }
 };
+// Match the production atomic adapter, using process-local storage in this preview.
+const documents = new Map();
+let transactions = Promise.resolve();
+const storage = {
+  get: async key => structuredClone(documents.get(key)),
+  put: async (key, value) => documents.set(key, structuredClone(value)),
+  transaction(work) {
+    const result = transactions.then(() => work(storage));
+    transactions = result.catch(() => {});
+    return result;
+  }
+};
+const dayPlans = new DayPlansStore({ storage, blockConcurrencyWhile: work => work() }, env);
+env.DAY_PLANS_STORE = { idFromName: name => name, get: () => dayPlans };
 const port = Number(process.argv[2] || 8001);
 const server = http.createServer(async (incoming, outgoing) => {
   try {

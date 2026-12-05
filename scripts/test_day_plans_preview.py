@@ -99,6 +99,13 @@ class DayPlansTests(unittest.TestCase):
         self.assertEqual(write_plan('reindeer', {'avatar': 'snowman', 'plan': None})[0], 200)
         self.assertEqual(write_plan('snowman', {'avatar': 'tree', 'plan': None})[0], 200)
 
+    def test_pending_plan_cannot_undo_a_reset(self):
+        write_plan('snowman', {'avatar': 'elf', 'plan': None})
+        day_plans_preview.reset_person('snowman')
+        self.assertEqual(write_plan('snowman', {'avatar': 'elf', 'plan': None, 'expectedReset': 0})[0], 409)
+        self.assertEqual(day_plans_preview.read_plans()['snowman'], {'reset': 1, 'plan': None})
+        self.assertEqual(write_plan('snowman', {'avatar': 'elf', 'plan': None, 'expectedReset': 1})[0], 200)
+
     def test_stores_are_shared_checked_and_limited(self):
         def shop(n, scene='cafe'):
             return {'id': 'tabelog-1318{:04d}'.format(n), 'url': 'https://tabelog.com/tokyo/A1307/A130701/1318{:04d}/'.format(n),
