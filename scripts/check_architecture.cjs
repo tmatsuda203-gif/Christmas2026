@@ -20,7 +20,7 @@ const { createScheduleCache, createScheduleGateway } = load(path.join(root, 'pub
 const { buildWalkMap } = load(path.join(root, 'public/js/walk-map/walk-map-layout.js'));
 const { normalizeTabelogUrl, parseTabelogStore } = load(path.join(root, 'server/tabelog/tabelog-store.js'));
 const { handleTabelogRequest, fetchTabelogPage, createKVTabelogCache } = load(path.join(root, 'server/tabelog/tabelog-http.js'));
-const { applyDayPlan, applyDayPlanReset, applyDayStore, applyDayStoreSeed } = load(path.join(root, 'server/day-plans/day-plans-domain.js'));
+const { applyDayPlan, applyDayPlanMark, applyDayPlanReset, applyDayStore, applyDayStoreSeed } = load(path.join(root, 'server/day-plans/day-plans-domain.js'));
 const { handleDayPlansRequest } = load(path.join(root, 'server/day-plans/day-plans-http.js'));
 const { createKVDayPlansRepository } = load(path.join(root, 'server/day-plans/day-plans-kv.js'));
 const { WALK_MAPS } = load(path.join(root, 'public/js/walk-map/walk-maps.js'));
@@ -446,6 +446,29 @@ async function checkDayBuilderApis() {
   assert.equal(chosenAgain.plans.snowman.reset, 1, 'The reset count stays through later saves');
   assert.equal(applyDayPlanReset(chosenAgain.plans, { role: 'snowman' }).plans.snowman.reset, 2);
   assert.equal(applyDayPlanReset({}, { role: 'santa' }).status, 400);
+  // Hearts and bookings: kept with the slot through later saves, cleared by starting over.
+  const liked = applyDayPlanMark(chosenAgain.plans, { op: 'mark', role: 'snowman', kind: 'likes', id: 'tabelog-13274556', on: true });
+  assert.deepEqual(clone(liked.plans.snowman.likes), ['tabelog-13274556']);
+  const booked = applyDayPlanMark(liked.plans, { op: 'mark', role: 'snowman', kind: 'reserved', id: 'roppongi', on: true });
+  const markedSave = applyDayPlan(booked.plans, { role: 'snowman', avatar: 'tree', plan: null });
+  assert.deepEqual(clone([markedSave.plans.snowman.likes, markedSave.plans.snowman.reserved]), [['tabelog-13274556'], ['roppongi']], 'Marks stay through a save');
+  const unliked = applyDayPlanMark(markedSave.plans, { op: 'mark', role: 'snowman', kind: 'likes', id: 'tabelog-13274556', on: false });
+  assert.deepEqual(clone(unliked.plans.snowman.likes), []);
+  assert.equal(applyDayPlanMark(markedSave.plans, { op: 'mark', role: 'snowman', kind: 'likes', id: 'a b', on: true }).status, 400);
+  assert.equal(applyDayPlanMark(markedSave.plans, { op: 'mark', role: 'snowman', kind: 'notes', id: 'x', on: true }).status, 400);
+  assert.equal(applyDayPlanMark(markedSave.plans, { op: 'mark', role: 'snowman', kind: 'likes', id: 'x', on: 'yes' }).status, 400);
+  assert.equal(applyDayPlanMark({ reindeer: null }, { op: 'mark', role: 'reindeer', kind: 'likes', id: 'x', on: true }).status, 409, 'A slot without a character has no marks');
+  assert.equal(applyDayPlanReset(markedSave.plans, { role: 'snowman' }).plans.snowman.likes, undefined, 'Starting over clears marks');
+  const many = Array.from({ length: 25 }, (_, i) => `s${i}`).reduce((plans, id) =>
+    applyDayPlanMark(plans, { op: 'mark', role: 'snowman', kind: 'likes', id, on: true }).plans, markedSave.plans);
+  assert.equal(many.snowman.likes.length, 20, 'Marks are kept short');
+  const first = await handleDayPlansRequest({ method: 'GET' }, repository);
+  const tag = first.headers.get('ETag');
+  assert.ok(tag, 'The plans carry a tag');
+  assert.equal((await handleDayPlansRequest({ method: 'GET', headers: new Headers({ 'If-None-Match': tag }) }, repository)).status, 304, 'Unchanged plans send no body');
+  const markReply = await (await post({ op: 'mark', role: 'snowman', kind: 'likes', id: 'roppongi', on: true })).json();
+  assert.deepEqual(clone(markReply.plans.snowman.likes), ['roppongi'], 'The API sets a mark');
+  assert.equal((await handleDayPlansRequest({ method: 'GET', headers: new Headers({ 'If-None-Match': tag }) }, repository)).status, 200, 'A change is sent again');
   const resetReply = await (await post({ op: 'reset-person', role: 'snowman' })).json();
   assert.equal(resetReply.plans.snowman.avatar, undefined, 'The API resets a person');
   assert.equal(resetReply.plans.snowman.reset, 1);

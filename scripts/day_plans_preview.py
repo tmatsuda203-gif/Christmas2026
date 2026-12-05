@@ -96,7 +96,44 @@ def write_plan(role, raw):
         if _avatar(other) == entry['avatar'] or (held and held != entry['avatar']):
             return 409, dict(_plans), '相手が先にキャラクターを選びました。選び直してね'
         reset = _reset_count(role)
-        _plans[role] = {**entry, 'reset': reset} if reset else entry
+        _plans[role] = {**entry, **_kept_marks(_plans.get(role)), **({'reset': reset} if reset else {})}
+        return 200, dict(_plans), None
+
+
+# Marks one person puts on the shared day, kept with their slot through later saves (starting over
+# clears them): 'likes' (hearts sent for the other person's choices) and 'reserved' (stores of the
+# day they have booked). Same rules as server/day-plans.
+MARK_KINDS = ('likes', 'reserved')
+MARK_MAX = 20
+
+
+def clean_marks(raw):
+    if not isinstance(raw, list):
+        return []
+    seen = []
+    for value in raw:
+        if isinstance(value, str) and _ID.match(value) and value not in seen:
+            seen.append(value)
+    return seen[-MARK_MAX:]
+
+
+def _kept_marks(entry):
+    entry = entry or {}
+    return {kind: clean_marks(entry.get(kind)) for kind in MARK_KINDS if clean_marks(entry.get(kind))}
+
+
+def mark(body):
+    """Set one heart or booking: { op: 'mark', role, kind, id, on }. Returns (status, plans, error)."""
+    body = body if isinstance(body, dict) else {}
+    role, kind, value, on = body.get('role'), body.get('kind'), body.get('id'), body.get('on')
+    if role not in ROLES or kind not in MARK_KINDS or not isinstance(value, str) or not _ID.match(value) or not isinstance(on, bool):
+        return 400, read_plans(), '送信内容が正しくありません'
+    with _lock:
+        entry = _plans.get(role)
+        if not entry or not entry.get('avatar'):
+            return 409, dict(_plans), '先にキャラクターを選んでね'
+        others = [item for item in clean_marks(entry.get(kind)) if item != value]
+        _plans[role] = {**entry, kind: clean_marks(others + [value] if on else others)}
         return 200, dict(_plans), None
 
 

@@ -1,8 +1,17 @@
-import { DAY_PLAN_MAX_BODY, applyDayPlan, applyDayPlanReset, applyDayStore, applyDayStoreSeed } from './day-plans-domain.js';
+import { DAY_PLAN_MAX_BODY, applyDayPlan, applyDayPlanMark, applyDayPlanReset, applyDayStore, applyDayStoreSeed } from './day-plans-domain.js';
+
+// A short tag for a reply's text (FNV-1a), so a client polling the plans gets 304 and no body
+// when nothing changed.
+function tagOf(text) {
+  let hash = 0x811c9dc5;
+  for (let i = 0; i < text.length; i++) hash = Math.imul(hash ^ text.charCodeAt(i), 0x01000193);
+  return `"${(hash >>> 0).toString(16)}-${text.length.toString(16)}"`;
+}
 
 // Repository contract: read() and update(transform), as for the schedule. Both hold
 // { plans, stores, seeded }. A POST body with op changes the shared stores ('seed-stores' adds
-// the area pages' listed stores once each; 'reset-person' starts one person over); any other sets a plan.
+// the area pages' listed stores once each; 'reset-person' starts one person over; 'mark' sets one
+// of a person's hearts or bookings); any other sets a plan.
 export async function handleDayPlansRequest(request, repository) {
   const json = (body, status = 200) => new Response(JSON.stringify(body), { status,
     headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' } });
@@ -19,11 +28,18 @@ export async function handleDayPlansRequest(request, repository) {
     try { body = JSON.parse(raw); } catch { return json({ ok: false, error: '送信内容を読めませんでした' }, 400); }
   }
   try {
-    if (request.method === 'GET') return json({ ok: true, ...await repository.read() });
+    if (request.method === 'GET') {
+      const text = JSON.stringify({ ok: true, ...await repository.read() });
+      const tag = tagOf(text);
+      const headers = { 'Cache-Control': 'no-store', ETag: tag };
+      if (request.headers?.get?.('If-None-Match') === tag) return new Response(null, { status: 304, headers });
+      return new Response(text, { status: 200, headers: { ...headers, 'Content-Type': 'application/json; charset=utf-8' } });
+    }
     const result = await repository.update(current => {
       const keep = { plans: current.plans, stores: current.stores, seeded: current.seeded };
       if (body?.op === 'seed-stores') return { ...keep, ...applyDayStoreSeed(current.stores, current.seeded, body) };
       if (body?.op === 'reset-person') return { ...keep, ...applyDayPlanReset(current.plans, body) };
+      if (body?.op === 'mark') return { ...keep, ...applyDayPlanMark(current.plans, body) };
       if (body?.op) return { ...keep, ...applyDayStore(current.stores, body) };
       return { ...keep, ...applyDayPlan(current.plans, body) };
     });

@@ -73,7 +73,36 @@ export function applyDayPlan(current, body) {
     return fail(409, '相手が先にキャラクターを選びました。選び直してね');
   }
   const reset = resetCount(plans, role);
-  return { status: 200, plans: { ...plans, [role]: reset ? { ...entry, reset } : entry }, changed: true };
+  const marks = keptMarks(plans[role]);
+  return { status: 200, plans: { ...plans, [role]: { ...entry, ...marks, ...(reset ? { reset } : {}) } }, changed: true };
+}
+
+// Marks one person puts on the shared day, kept with their slot through later saves (starting
+// over clears them): 'likes', the ids of the other person's choices they sent a heart for (an area
+// or a store), and 'reserved', the stores of the day they have booked. Each is a short list of
+// ids. The body is { op: 'mark', role, kind, id, on }.
+export const DAY_PLAN_MARK_KINDS = ['likes', 'reserved'];
+const DAY_PLAN_MARK_MAX = 20;
+
+export function cleanDayPlanMarks(list) {
+  return Array.isArray(list) ? [...new Set(list.filter(id => ID.test(String(id))))].slice(-DAY_PLAN_MARK_MAX) : [];
+}
+
+function keptMarks(entry) {
+  return Object.fromEntries(DAY_PLAN_MARK_KINDS.map(kind => [kind, cleanDayPlanMarks(entry?.[kind])]).filter(([, list]) => list.length));
+}
+
+export function applyDayPlanMark(current, body) {
+  const plans = { ...emptyDayPlans(), ...current };
+  const role = body?.role;
+  const fail = (status, error) => ({ status, error, plans, changed: false });
+  if (!DAY_PLAN_ROLES.includes(role) || !DAY_PLAN_MARK_KINDS.includes(body?.kind) || !ID.test(String(body?.id ?? ''))
+    || typeof body?.on !== 'boolean') return fail(400, '送信内容が正しくありません');
+  const entry = plans[role];
+  if (!entry?.avatar) return fail(409, '先にキャラクターを選んでね');
+  const others = cleanDayPlanMarks(entry[body.kind]).filter(id => id !== body.id);
+  const list = cleanDayPlanMarks(body.on ? [...others, body.id] : others);
+  return { status: 200, plans: { ...plans, [role]: { ...entry, [body.kind]: list } }, changed: true };
 }
 
 const resetCount = (plans, role) => Number.isInteger(plans?.[role]?.reset) && plans[role].reset > 0 ? plans[role].reset : 0;

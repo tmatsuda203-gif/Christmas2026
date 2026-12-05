@@ -102,6 +102,7 @@
       <p class="eyebrow">Christmas 2026 · 12/23</p>
       <h2 id="axes-title">ふたりの12/23</h2>
       <p class="axes-note" data-axes-note></p>
+      <p class="axes-weather" data-axes-weather hidden></p>
     </header>
     <div class="axes-scroll" role="region" aria-label="ふたりの予定（上から時間の順）">
       <div class="axes-track" data-axes-track></div>
@@ -109,6 +110,7 @@
     <p class="axes-foot">移動時間は直線距離からの目安です</p>
     <div class="axes-actions">
       <button class="primary" type="button" data-axes-back>ツリーに戻る</button>
+      <button class="secondary" type="button" data-axes-image hidden>画像で保存</button>
       <button class="secondary" type="button" data-axes-take hidden>まるごともらう</button>
       <button class="secondary" type="button" data-axes-refresh>相手の選択を更新</button>
       <button class="secondary" type="button" data-axes-clear hidden>自分の軸をクリア</button>
@@ -183,6 +185,7 @@
   <div class="toast" role="status" data-toast>
     <span class="toast-face" data-toast-face></span>
     <span class="toast-text"><span data-toast-text></span><small data-toast-sub></small></span>
+    <button class="toast-action" type="button" data-toast-action hidden></button>
   </div>
   <p class="sr-only" aria-live="polite" data-live></p>
 </body>

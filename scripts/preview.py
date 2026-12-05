@@ -4,6 +4,7 @@ import argparse
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 import json
+import zlib
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
@@ -29,8 +30,7 @@ class PreviewHandler(SimpleHTTPRequestHandler):
         if path == '/api/tabelog':
             return self.send_tabelog()
         if path == '/api/day-plans':
-            return self.send_json(200, {'ok': True, 'plans': day_plans_preview.read_plans(),
-                                        'stores': day_plans_preview.read_stores(), 'seeded': day_plans_preview.read_seeded()})
+            return self.send_plans()
         return super().do_GET()
 
     # Prototype only: the two people's confirmed plans and shared stores, kept in memory while
@@ -46,8 +46,9 @@ class PreviewHandler(SimpleHTTPRequestHandler):
             body = json.loads(self.rfile.read(length).decode('utf-8'))
         except ValueError:
             return self.send_json(400, {'ok': False, 'error': '送信内容を読めませんでした'})
-        if isinstance(body, dict) and body.get('op') == 'reset-person':
-            status, plans, error = day_plans_preview.reset_person(body.get('role'))
+        if isinstance(body, dict) and body.get('op') in ('reset-person', 'mark'):
+            status, plans, error = (day_plans_preview.reset_person(body.get('role')) if body['op'] == 'reset-person'
+                                    else day_plans_preview.mark(body))
             reply = {'ok': status == 200, 'plans': plans, 'stores': day_plans_preview.read_stores(),
                      'seeded': day_plans_preview.read_seeded()}
             return self.send_json(status, {**reply, 'error': error} if error else reply)
@@ -71,6 +72,25 @@ class PreviewHandler(SimpleHTTPRequestHandler):
         except Exception as error:  # noqa: BLE001 - any network or parse failure is reported the same way
             return self.send_json(502, {'ok': False, 'error': 'お店の情報を読めませんでした', 'reason': failure_reason(error)})
         return self.send_json(200, {'ok': True, 'store': store})
+
+    # The plans with a tag (same idea as server/day-plans): the same tag back gets 304 and no body.
+    def send_plans(self):
+        body = json.dumps({'ok': True, 'plans': day_plans_preview.read_plans(), 'stores': day_plans_preview.read_stores(),
+                           'seeded': day_plans_preview.read_seeded()}, ensure_ascii=False).encode('utf-8')
+        tag = '"%08x-%x"' % (zlib.crc32(body), len(body))
+        if self.headers.get('If-None-Match') == tag:
+            self.send_response(304)
+            self.send_header('ETag', tag)
+            self.send_header('Cache-Control', 'no-store')
+            self.end_headers()
+            return
+        self.send_response(200)
+        self.send_header('Content-Type', 'application/json; charset=utf-8')
+        self.send_header('Content-Length', str(len(body)))
+        self.send_header('ETag', tag)
+        self.send_header('Cache-Control', 'no-store')
+        self.end_headers()
+        self.wfile.write(body)
 
     def send_json(self, status, payload):
         body = json.dumps(payload, ensure_ascii=False).encode('utf-8')

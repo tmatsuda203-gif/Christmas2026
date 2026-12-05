@@ -54,6 +54,27 @@ class DayPlansTests(unittest.TestCase):
         self.assertEqual(write_plan('snowman', {'avatar': 'tree', 'plan': None})[0], 409, 'A slot keeps its character')
         self.assertEqual(write_plan('reindeer', {'avatar': 'tree', 'plan': None})[0], 200)
 
+    def test_marks_are_kept_through_saves_and_cleared_by_a_reset(self):
+        write_plan('snowman', {'avatar': 'elf', 'plan': None})
+        self.assertEqual(day_plans_preview.mark({'op': 'mark', 'role': 'snowman', 'kind': 'likes', 'id': 'roppongi', 'on': True})[0], 200)
+        day_plans_preview.mark({'op': 'mark', 'role': 'snowman', 'kind': 'reserved', 'id': DINNER['id'], 'on': True})
+        _, plans, _ = write_plan('snowman', {'avatar': 'elf', 'plan': None})
+        self.assertEqual((plans['snowman']['likes'], plans['snowman']['reserved']), (['roppongi'], [DINNER['id']]))
+        _, plans, _ = day_plans_preview.mark({'op': 'mark', 'role': 'snowman', 'kind': 'likes', 'id': 'roppongi', 'on': False})
+        self.assertEqual(plans['snowman']['likes'], [])
+        for body in ({'role': 'snowman', 'kind': 'likes', 'id': 'a b', 'on': True},
+                     {'role': 'snowman', 'kind': 'notes', 'id': 'x', 'on': True},
+                     {'role': 'snowman', 'kind': 'likes', 'id': 'x', 'on': 'yes'},
+                     {'role': 'santa', 'kind': 'likes', 'id': 'x', 'on': True}):
+            with self.subTest(body=body):
+                self.assertEqual(day_plans_preview.mark({'op': 'mark', **body})[0], 400)
+        self.assertEqual(day_plans_preview.mark({'op': 'mark', 'role': 'reindeer', 'kind': 'likes', 'id': 'x', 'on': True})[0], 409)
+        for index in range(25):
+            day_plans_preview.mark({'op': 'mark', 'role': 'snowman', 'kind': 'likes', 'id': f's{index}', 'on': True})
+        self.assertEqual(len(day_plans_preview.read_plans()['snowman']['likes']), 20)
+        _, plans, _ = day_plans_preview.reset_person('snowman')
+        self.assertNotIn('likes', plans['snowman'])
+
     def test_reset_starts_a_person_over(self):
         write_plan('snowman', {'avatar': 'elf', 'plan': None})
         status, plans, _ = day_plans_preview.reset_person('snowman')
@@ -132,6 +153,13 @@ class DayPlansTests(unittest.TestCase):
             self.assertEqual(reply['plans']['snowman']['avatar'], 'polarbear')
             with urlopen(url, timeout=5) as response:
                 self.assertEqual(json.load(response)['stores'][0]['id'], DINNER['id'])
+                tag = response.headers['ETag']
+            with self.assertRaises(HTTPError) as error:
+                urlopen(Request(url, headers={'If-None-Match': tag}), timeout=5)
+            self.assertEqual(error.exception.code, 304, 'Unchanged plans send no body')
+            urlopen(Request(url, data=json.dumps({'op': 'remove-store', 'id': DINNER['id']}).encode(), headers={'Content-Type': 'application/json'}), timeout=5).close()
+            with urlopen(Request(url, headers={'If-None-Match': tag}), timeout=5) as response:
+                self.assertEqual(json.load(response)['stores'], [], 'A change is sent again')
         finally:
             server.shutdown()
             server.server_close()

@@ -95,6 +95,8 @@ const state = {
   tiesShown: new Set(),
   // The timer that merges the two axes once the ties are drawn.
   oneTimer: 0,
+  // The tag of the plans last read (fetchPlans).
+  plansTag: null,
   // Whether the axes were last drawn as one: a store changed on them then parts the one axis.
   wasOne: false
 };
@@ -701,6 +703,7 @@ function createBubble({ kind, item = null, area, photo, label, ariaLabel, badge,
   });
   $('[data-bubbles]').append(element);
   state.bubbles.push(bubble);
+  markTheirs(bubble);
   relayout();
   render(bubble);
   wake();
@@ -1372,6 +1375,7 @@ async function createFromLink(raw, pasted = null) {
 // Take a store off the list, for both people.
 async function removeItem(item) {
   const spots = state.bubbles.filter(bubble => bubble.item === item).map(bubble => [bubble.x, bubble.y]);
+  const entry = state.custom.find(stored => stored.id === item.id);
   try {
     await changeStores({ op: 'remove-store', id: item.id });
   } catch (error) {
@@ -1380,7 +1384,24 @@ async function removeItem(item) {
   }
   spots.forEach(([x, y]) => pop(x, y, state.areaById.get(item.area).color, 10));
   renderTree();
-  announce(`${item.name}のオーナメントを消しました`);
+  // A few seconds to take it back.
+  if (entry) showToast(`${item.label}を消したよ`, { duration: 6000, action: { label: '元に戻す', run: () => restoreStore(entry) } });
+}
+
+// Put a removed store back among the shared ones, and among the candidates when it is this step's.
+async function restoreStore(entry) {
+  try {
+    await changeStores({ op: 'add-store', store: entry });
+  } catch (error) {
+    showToast(error.message);
+    return;
+  }
+  const item = state.items.get(entry.id);
+  if (item && item.area === state.area && item.scene === state.step && !state.bubbles.some(bubble => bubble.item === item && !bubble.leaving)) {
+    addItemBubble(item);
+  }
+  renderTree();
+  showToast(`${item?.label ?? entry.name}を元に戻したよ`);
 }
 
 async function moveCustom(item) {
@@ -1437,10 +1458,16 @@ function openAreaSheet(areaId, take = null) {
   $('[data-sheet-line]', dialog).textContent = [skate && `スケート：${skate.name}`, lights && `イルミ：${lights.name}`].filter(Boolean).join('／');
   $('[data-sheet-quote]', dialog).hidden = true;
   $('[data-sheet-facts]', dialog).replaceChildren(...(photos.length ? [node('li', '', '写真の出典は元のページに載っています')] : []));
+  // The forecast for the day, once it is near (added when it arrives, if the sheet is still this area's).
+  weatherFor(area.id).then(weather => {
+    if (!weather || !dialog.open || $('[data-sheet-title]', dialog).textContent !== area.name) return;
+    $('[data-sheet-facts]', dialog).prepend(node('li', 'sheet-weather', weatherText(weather, area.id)));
+  });
 
   const buttons = [];
   if (take) {
     buttons.push(sheetButton(take.label, () => { dialog.close(); take.run(); }, 'primary'));
+    if (take.like) buttons.push(likeButton(dialog, take.like));
   } else if (area.id !== state.area) {
     buttons.push(sheetButton('星に飾る', () => {
       dialog.close();
@@ -1491,6 +1518,7 @@ function openSheet(item, take = null) {
   const buttons = [];
   if (take) {
     buttons.push(sheetButton(take.label, close(take.run), 'primary'));
+    if (take.like) buttons.push(likeButton(dialog, take.like));
   } else if (AUTO_SCENES.includes(item.scene)) {
     if (item.area !== state.area) buttons.push(sheetButton(`${area.name}で過ごす`, close(() => chooseArea(item.area)), 'primary'));
   } else if (state.picks[item.scene] === item.id) {
@@ -1536,14 +1564,23 @@ function itemFromSnapshot(snapshot, scene) {
 
 async function fetchPlans() {
   try {
-    const response = await fetch(new URL('api/day-plans', BASE), { cache: 'no-store' });
+    // The last reply's tag: unchanged plans come back as 304, with nothing to read.
+    const response = await fetch(new URL('api/day-plans', BASE), {
+      cache: 'no-store', headers: state.plansTag ? { 'If-None-Match': state.plansTag } : {}
+    });
+    if (response.status === 304) {
+      state.online = true;
+      return;
+    }
     const data = await response.json();
     if (!data?.ok) throw new Error('No plans API');
     state.plans = { reindeer: data.plans.reindeer ?? null, snowman: data.plans.snowman ?? null };
     state.online = true;
     applyStores(data.stores);
     state.seeded = Array.isArray(data.seeded) ? data.seeded : [];
+    state.plansTag = response.headers.get('ETag');
   } catch {
+    state.plansTag = null;
     // Without the API (static hosting), only this device's own plan and stores are shown.
     state.online = false;
     const local = loadJSON(LOCAL_PLANS_KEY, {});
@@ -1582,7 +1619,7 @@ async function savePlan(entry, role = state.role) {
 // Clear this person's own confirmed day (the character stays); the other person's axis is theirs.
 async function clearMyPlan() {
   if (!state.role || !state.plans[state.role]?.plan) return;
-  if (!confirm('あなたの軸をクリアします。よろしいですか？')) return;
+  if (!await askChoice({ title: '自分の軸をクリアする？', text: '確定した一日を消すよ。キャラクターはそのままだよ', yes: 'クリアする' })) return;
   await savePlan({ avatar: avatarOf(state.role), plan: null });
   renderAxes();
   renderTree();
@@ -1925,7 +1962,7 @@ async function identify(asked = null) {
     const avatar = await askAvatar();
     // A plan saved before characters could be chosen is kept.
     if (await savePlan({ avatar, plan: state.plans[state.role]?.plan ?? null })) break;
-    alert(`${PEOPLE[otherRole(state.role)].name}が先にそのキャラクターを選んでるよ。選び直してね`);
+    await askChoice({ title: 'そのキャラクターは選ばれちゃった', text: `${PEOPLE[otherRole(state.role)].name}が先にそのキャラクターを選んでるよ。選び直してね`, yes: '選び直す', no: null });
   }
   revealPage();
   renderTree();
@@ -1970,7 +2007,11 @@ function switchPerson() {
 // offered on one person's screen rather than guarded.
 async function startOtherOver() {
   const other = otherRole(state.role);
-  if (!confirm(`${PEOPLE[other].call}のキャラクターと確定した一日を消して、初めて開いたときの状態に戻します。よろしいですか？`)) return;
+  if (!await askChoice({
+    title: `${PEOPLE[other].name}をはじめからにする？`,
+    text: `${PEOPLE[other].call}のキャラクターと確定した一日を消して、初めて開いたときの状態に戻すよ`,
+    yes: 'はじめからにする'
+  })) return;
   try {
     const response = await fetch(new URL('api/day-plans', BASE), {
       method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ op: 'reset-person', role: other })
@@ -1979,7 +2020,7 @@ async function startOtherOver() {
     if (!data?.ok) throw new Error(data?.error ?? 'reset failed');
     state.plans = { reindeer: data.plans.reindeer ?? null, snowman: data.plans.snowman ?? null };
   } catch {
-    alert('サーバーにつながらないため、はじめからにできませんでした');
+    showToast('はじめからにできなかったよ', { sub: 'サーバーにつながらないみたい' });
     return;
   }
   renderAxes();
@@ -1995,7 +2036,7 @@ async function confirmPlan() {
   // Refused only when this person's character changed on the server meanwhile.
   const saving = savePlan({ avatar: avatarOf(state.role), plan });
   saving.then(saved => {
-    if (!saved) alert('保存できませんでした。ページを開き直してから、もう一度「確定」を押してね');
+    if (!saved) showToast('保存できなかったよ', { sub: 'ページを開き直してから、もう一度「確定」を押してね', duration: 6000 });
   });
   const show = revealIn => {
     finish.disabled = false;
@@ -2031,11 +2072,14 @@ function openAxes(revealIn = null) {
   renderAxes();
   axes.hidden = false;
   document.body.classList.add('is-axes');
+  schedulePoll();
   $('[data-axes-back]').focus({ preventScroll: true });
 }
 
 function closeAxes() {
   $('[data-axes]').hidden = true;
+  $('[data-axes-weather]').hidden = true;
+  schedulePoll();
   document.body.classList.remove('is-axes');
   renderTree();
 }
@@ -2263,7 +2307,9 @@ function askChoice({ title, text, art = [], yes = 'もらう', no = 'やめて�
   $('[data-ask-title]', dialog).textContent = title;
   $('[data-ask-text]', dialog).textContent = text;
   $('[data-ask-yes]', dialog).textContent = yes;
-  $('[data-ask-no]', dialog).textContent = no;
+  // no: null asks nothing (a notice with one button).
+  $('[data-ask-no]', dialog).hidden = no === null;
+  if (no !== null) $('[data-ask-no]', dialog).textContent = no;
   dialog.returnValue = '';
   dialog.showModal();
   return new Promise(resolve => {
@@ -2274,12 +2320,18 @@ function askChoice({ title, text, art = [], yes = 'もらう', no = 'やめて�
 // A short note at the top, over the tree or the axes, with a face when it is about someone.
 // duration 0 keeps it until the next note.
 let toastTimer = 0;
-function showToast(text, { sub = '', face = null, duration = 3200 } = {}) {
+// action: { label, run } adds a button (an undo).
+function showToast(text, { sub = '', face = null, duration = 3200, action = null } = {}) {
   const toast = $('[data-toast]');
   clearTimeout(toastTimer);
   $('[data-toast-face]', toast).replaceChildren(...(face ? [avatarImage(face)] : []));
   $('[data-toast-text]', toast).textContent = text;
   $('[data-toast-sub]', toast).textContent = sub;
+  const button = $('[data-toast-action]', toast);
+  button.hidden = !action;
+  button.onclick = action ? () => { toast.classList.remove('is-shown'); action.run(); } : null;
+  if (action) button.textContent = action.label;
+  toast.classList.toggle('has-action', Boolean(action));
   toast.classList.add('is-shown');
   if (duration) toastTimer = setTimeout(() => toast.classList.remove('is-shown'), duration);
 }
@@ -2307,7 +2359,7 @@ async function leaveAxes() {
 // The other person's ornament dragged onto this person's own axis is taken, as one is hung on the
 // tree by dragging; a tap (no move) still opens its sheet. While it is held, this person's axis is
 // marked and a dashed line runs to the ornament of the same kind there.
-function startAxisDrag(event, { ball, scene, run }) {
+function startAxisDrag(event, { ball, scene, run, hold = null }) {
   if (event.button > 0) return;
   const lane = $('.axis-lane.is-left');
   if (!lane) return;
@@ -2319,6 +2371,12 @@ function startAxisDrag(event, { ball, scene, run }) {
   let guide = null;
   let at = start;
   ball.setPointerCapture(event.pointerId);
+  // Held still a moment: a heart instead of a drag.
+  const holding = hold && setTimeout(() => {
+    listening.abort();
+    state.suppressClickUntil = performance.now() + 700;
+    hold();
+  }, HOLD_MS);
 
   const over = point => {
     const rect = lane.getBoundingClientRect();
@@ -2336,6 +2394,7 @@ function startAxisDrag(event, { ball, scene, run }) {
     if (moved.pointerId !== event.pointerId) return;
     if (!ghost) {
       if (Math.hypot(moved.clientX - start.x, moved.clientY - start.y) <= DRAG_THRESHOLD) return;
+      clearTimeout(holding);
       ghost = node('div', `axis-ghost${scene === 'meeting' ? ' is-area' : ''}`);
       ghost.style.setProperty('--area', getComputedStyle(ball).getPropertyValue('--area'));
       ghost.append(ball.cloneNode(true));
@@ -2358,6 +2417,7 @@ function startAxisDrag(event, { ball, scene, run }) {
   };
   const end = async (ended, cancelled) => {
     if (ended.pointerId !== event.pointerId) return;
+    clearTimeout(holding);
     listening.abort();
     if (!ghost) return;
     // The click that follows the drag must not open the sheet.
@@ -2385,6 +2445,453 @@ function startAxisDrag(event, { ball, scene, run }) {
   ball.addEventListener('pointercancel', ended => end(ended, true), { signal: listening.signal });
 }
 
+// ---- The other person's changes ------------------------------------------------------------------
+
+// How often the plans are read again: often over the axes (where the other person's changes show),
+// seldom over the tree, never while the page is hidden.
+const POLL_MS = 15000;
+const POLL_TREE_MS = 45000;
+const HOLD_MS = 550;
+let polling = false;
+let polledMinute = -1;
+let pollTimer = 0;
+
+function schedulePoll() {
+  clearTimeout(pollTimer);
+  if (document.hidden) return;
+  pollTimer = setTimeout(async () => {
+    await pollPlans();
+    schedulePoll();
+  }, $('[data-axes]').hidden ? POLL_TREE_MS : POLL_MS);
+}
+
+// Read the plans again (quietly) and say what the other person changed: a new choice, a confirmed
+// or cleared day, a heart received. The axes are drawn again when anything shown changed (and each
+// minute on 12/23 itself); the tree marks the other person's choices again. Not while a sheet or
+// question is open or something is held: the next round picks it up.
+async function pollPlans() {
+  if (polling || document.hidden || !state.role || state.drag || $('.axis-ghost') || document.querySelector('dialog[open]')) return;
+  polling = true;
+  const other = otherRole(state.role);
+  const before = JSON.stringify(state.plans);
+  const theirsBefore = state.plans[other];
+  try {
+    await fetchPlans();
+  } finally {
+    polling = false;
+  }
+  const theirs = state.plans[other];
+  const changed = JSON.stringify(state.plans) !== before;
+  const minute = Math.floor(nowDate().getTime() / 60000);
+  const axesOpen = !$('[data-axes]').hidden;
+  if (axesOpen && (changed || (isTheDay(nowDate()) && minute !== polledMinute))) renderAxes();
+  polledMinute = minute;
+  if (!axesOpen && changed) {
+    renderTree();
+    state.bubbles.forEach(markTheirs);
+  }
+  const said = describeChange(theirsBefore?.plan, theirs?.plan);
+  const face = avatarOf(other);
+  if (said) showToast(`${PEOPLE[other].name}が${said}`, { face });
+  else {
+    const hearts = (theirs?.likes ?? []).filter(id => !(theirsBefore?.likes ?? []).includes(id) && myChoiceIds().includes(id));
+    if (hearts.length) showToast(`${PEOPLE[other].name}から♥が届いたよ`, { sub: hearts.map(choiceLabel).join('と'), face });
+  }
+}
+
+// What changed between two of the other person's plans, said short ('' for nothing).
+function describeChange(before, after) {
+  if (!before && after) return '一日を確定したよ';
+  if (before && !after) return '軸をクリアしたよ';
+  if (!before || !after) return '';
+  if (before.area !== after.area) return `★を${state.areaById.get(after.area)?.name ?? ''}に変えたよ`;
+  const scenes = ['cafe', 'dinner'].filter(scene => before[scene]?.id !== after[scene]?.id);
+  return scenes.length ? `${scenes.map(scene => sceneOf(scene).label).join('と')}を変えたよ` : '';
+}
+
+const myChoiceIds = () => {
+  const plan = state.plans[state.role]?.plan;
+  return plan ? [plan.area, plan.cafe?.id, plan.dinner?.id].filter(Boolean) : [];
+};
+const choiceLabel = id => {
+  const plan = state.plans[state.role]?.plan;
+  if (id === plan?.area) return '★';
+  return ['cafe', 'dinner'].filter(scene => plan?.[scene]?.id === id).map(scene => sceneOf(scene).label)[0] ?? '';
+};
+
+// ---- Hearts and bookings -------------------------------------------------------------------------
+
+const marksOf = (role, kind) => state.plans[role]?.[kind] ?? [];
+const likedBy = (role, id) => Boolean(role) && marksOf(role, 'likes').includes(id);
+const reservedBy = id => ROLE_KEYS.filter(role => marksOf(role, 'reserved').includes(id));
+
+// Set one of this person's marks ('likes' or 'reserved'): shown at once, then kept by the server
+// (or on this device without it).
+async function sendMark(kind, id, on) {
+  const role = state.role;
+  const entry = state.plans[role];
+  if (!role || !entry) return false;
+  const list = (entry[kind] ?? []).filter(item => item !== id);
+  state.plans = { ...state.plans, [role]: { ...entry, [kind]: on ? [...list, id] : list } };
+  if (!state.online) {
+    const local = loadJSON(LOCAL_PLANS_KEY, {});
+    local[role] = state.plans[role];
+    saveJSON(LOCAL_PLANS_KEY, local);
+    return true;
+  }
+  try {
+    const response = await fetch(new URL('api/day-plans', BASE), {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ op: 'mark', role, kind, id, on })
+    });
+    const data = await response.json();
+    if (data?.plans) state.plans = { reindeer: data.plans.reindeer ?? null, snowman: data.plans.snowman ?? null };
+    return Boolean(data?.ok);
+  } catch {
+    return false;
+  }
+}
+
+// A heart for one of the other person's choices (or taken back): a long press on their ornament,
+// or the button in its sheet. A small burst of hearts rises from the ornament.
+async function toggleLike(id, ball = null) {
+  const on = !likedBy(state.role, id);
+  if (ball && on && !reduceMotion.matches) {
+    const at = ball.getBoundingClientRect();
+    for (let i = 0; i < 6; i++) {
+      const heart = node('span', 'like-burst', '♥');
+      heart.style.left = `${at.left + at.width / 2}px`;
+      heart.style.top = `${at.top + at.height / 2}px`;
+      heart.style.setProperty('--dx', `${(i - 2.5) * 14}px`);
+      heart.style.setProperty('--delay', `${i * 40}ms`);
+      document.body.append(heart);
+      heart.addEventListener('animationend', () => heart.remove());
+    }
+  }
+  const saved = await sendMark('likes', id, on);
+  if (!$('[data-axes]').hidden) renderAxes();
+  const other = otherRole(state.role);
+  showToast(!saved ? '送れなかったよ' : on ? `${PEOPLE[other].name}に♥を送ったよ` : '♥を取り消したよ', { face: on && saved ? avatarOf(other) : null });
+}
+
+function likeButton(dialog, id) {
+  const liked = likedBy(state.role, id);
+  return sheetButton(liked ? '♥ 送ったよ（取り消す）' : '♡ いいねを送る', () => {
+    dialog.close();
+    toggleLike(id);
+  }, `secondary like-button${liked ? ' is-liked' : ''}`);
+}
+
+// The other person's choice marked on the tree's candidates (a small face on the ornament).
+function markTheirs(bubble) {
+  const plan = state.plans[otherRole(state.role)]?.plan;
+  const theirs = Boolean(plan) && (bubble.kind === 'area' ? plan.area === bubble.area
+    : [plan.cafe?.id, plan.dinner?.id].includes(bubble.item?.id));
+  bubble.element.classList.toggle('is-theirs', theirs);
+  let badge = bubble.element.querySelector('.bubble-theirs');
+  if (theirs && !badge) {
+    badge = node('span', 'bubble-theirs');
+    badge.title = `${PEOPLE[otherRole(state.role)].name}も選んでるよ`;
+    const face = avatarOf(otherRole(state.role));
+    if (face) badge.append(avatarImage(face));
+    bubble.element.append(badge);
+  } else if (!theirs) badge?.remove();
+}
+
+// The bookings for the day, under the heart once the whole day is the same: the cafe and the
+// dinner, each ticked by either person, with its page to book on.
+function reserveCardOf(top, stops, played) {
+  const card = node('div', `axis-reserve${played ? ' is-new' : ''}`);
+  card.style.top = `${top}px`;
+  const done = stops.filter(stop => reservedBy(stop.item.id).length);
+  card.append(node('p', 'reserve-title', done.length === stops.length ? '予約もばっちり！' : '予約した？'));
+  stops.forEach(stop => {
+    const by = reservedBy(stop.item.id);
+    const row = node('div', `reserve-row${by.length ? ' is-done' : ''}`);
+    const check = node('button', 'reserve-check');
+    check.type = 'button';
+    check.setAttribute('aria-pressed', String(by.length > 0));
+    const label = node('span', 'reserve-text');
+    label.append(node('small', '', `${sceneOf(stop.scene).label} ${clock(stop.start)}`), node('strong', '', stop.item.name));
+    check.append(node('span', 'reserve-box'), label,
+      node('span', 'reserve-state', by.length ? (by.includes(state.role) ? '予約済み' : `${PEOPLE[by[0]].name}が予約`) : 'まだ'));
+    check.addEventListener('click', async () => {
+      if (by.length && !by.includes(state.role)) {
+        showToast(`${PEOPLE[by[0]].name}が予約済みにしているよ`);
+        return;
+      }
+      const saved = await sendMark('reserved', stop.item.id, !by.length);
+      renderAxes();
+      const name = stop.item.label ?? stop.item.name;
+      showToast(!saved ? '保存できなかったよ' : by.length ? `${name}を「まだ」に戻したよ` : `${name}を予約済みにしたよ`);
+    });
+    row.append(check);
+    if (stop.item.url) {
+      const link = node('a', 'reserve-link', '予約ページ');
+      link.href = stop.item.url;
+      link.target = '_blank';
+      link.rel = 'noopener noreferrer';
+      row.append(link);
+    }
+    card.append(row);
+  });
+  return card;
+}
+
+// ---- The day itself, the weather, the picture ----------------------------------------------------
+
+// Now, or the time given in the address for a preview (?now=2026-12-23T16:10).
+function nowDate() {
+  const given = new URLSearchParams(location.search).get('now');
+  const date = given ? new Date(given) : new Date();
+  return Number.isNaN(date.getTime()) ? new Date() : date;
+}
+const isTheDay = date => date.getFullYear() === DAY.getFullYear() && date.getMonth() === DAY.getMonth() && date.getDate() === DAY.getDate();
+const daysUntilDay = date => Math.round((DAY - new Date(date.getFullYear(), date.getMonth(), date.getDate())) / 86400000);
+
+const escapeHtml = value => String(value).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch]);
+
+// The forecast for 12/23 at an area, from a week before (Open-Meteo: only the area's place is
+// sent).
+const WEATHER_DAYS = 7;
+const weatherCache = new Map();
+const WEATHER_KINDS = [
+  [[0], '☀', '晴れ'], [[1, 2], '🌤', '晴れ時々くもり'], [[3], '☁', 'くもり'], [[45, 48], '🌫', 'きり'],
+  [[51, 53, 55, 56, 57, 61, 63, 65, 66, 67, 80, 81, 82], '☂', '雨'], [[71, 73, 75, 77, 85, 86], '❄', '雪'], [[95, 96, 99], '⚡', '雷雨']
+];
+async function weatherFor(areaId) {
+  const days = daysUntilDay(nowDate());
+  const center = centerOf(areaId);
+  if (!center || days < 0 || days > WEATHER_DAYS || daysUntilDay(new Date()) > 15) return null;
+  // Kept an hour; a miss (no answer) is not asked again for a quarter of an hour.
+  const cached = weatherCache.get(areaId);
+  if (cached && Date.now() < cached.until) return cached.value;
+  const day = '2026-12-23';
+  const url = `https://api.open-meteo.com/v1/forecast?latitude=${center[0].toFixed(3)}&longitude=${center[1].toFixed(3)}`
+    + `&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=Asia%2FTokyo&start_date=${day}&end_date=${day}`;
+  try {
+    const data = await (await fetch(url, { referrerPolicy: 'no-referrer' })).json();
+    const value = readForecast(data);
+    weatherCache.set(areaId, { until: Date.now() + (value ? 3600000 : 900000), value });
+    return value;
+  } catch {
+    weatherCache.set(areaId, { until: Date.now() + 900000, value: null });
+    return null;
+  }
+}
+function readForecast(data) {
+  const daily = data?.daily;
+  if (!daily?.weather_code?.length) return null;
+  const code = daily.weather_code[0];
+  const [, icon, label] = WEATHER_KINDS.find(([codes]) => codes.includes(code)) ?? [[], '☁', 'くもり'];
+  return { icon, label, max: Math.round(daily.temperature_2m_max[0]), min: Math.round(daily.temperature_2m_min[0]),
+    rain: daily.precipitation_probability_max?.[0] ?? null };
+}
+const weatherText = (weather, areaId) => `12/23の${state.areaById.get(areaId)?.name ?? ''}は ${weather.icon} ${weather.label}`
+  + ` ${weather.max}° / ${weather.min}°${weather.rain != null ? `・降水${weather.rain}%` : ''}`;
+
+async function showWeather(element, areaId) {
+  if (!element || !areaId) return;
+  const weather = await weatherFor(areaId);
+  element.hidden = !weather;
+  if (weather) element.textContent = weatherText(weather, areaId);
+}
+
+// The day as one picture (once it is the same in full), to send or keep: the two characters, the
+// stops down a violet line, the heart with the day in it. Shared where the device can, else saved.
+async function saveDayImage() {
+  const plan = state.plans[state.role]?.plan;
+  if (!plan || !sameDay()) return;
+  const canvas = await drawDayImage(plan);
+  const blob = await new Promise(resolve => {
+    try { canvas.toBlob(resolve, 'image/png'); } catch { resolve(null); }
+  });
+  if (!blob) {
+    showToast('画像をつくれなかったよ');
+    return;
+  }
+  const file = new File([blob], 'futari-1223.png', { type: 'image/png' });
+  if (navigator.canShare?.({ files: [file] })) {
+    try {
+      await navigator.share({ files: [file], title: 'ふたりの12/23' });
+      return;
+    } catch (error) {
+      if (error?.name === 'AbortError') return;
+    }
+  }
+  const link = document.createElement('a');
+  link.href = URL.createObjectURL(blob);
+  link.download = file.name;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 4000);
+  showToast('画像を保存したよ');
+}
+
+async function drawDayImage(plan) {
+  const area = state.areaById.get(plan.area);
+  const stops = dayStopsOf(plan);
+  const W = 1080;
+  // Tall enough for every stop, the heart under them and the days left under it.
+  const H = 470 + 150 * stops.length + 400;
+  const canvas = document.createElement('canvas');
+  canvas.width = W;
+  canvas.height = H;
+  const g = canvas.getContext('2d');
+  const serif = '"Hiragino Mincho ProN", "Yu Mincho", "Noto Serif CJK JP", serif';
+  const sans = '"Hiragino Sans", "Yu Gothic", "Noto Sans CJK JP", sans-serif';
+  const left = AVATARS[avatarOf(state.role)]?.color ?? NO_AVATAR_COLOR;
+  const right = AVATARS[avatarOf(otherRole(state.role))]?.color ?? NO_AVATAR_COLOR;
+  const sky = g.createLinearGradient(0, 0, 0, H);
+  sky.addColorStop(0, '#11172d');
+  sky.addColorStop(1, '#2b1e3d');
+  g.fillStyle = sky;
+  g.fillRect(0, 0, W, H);
+  for (let i = 0; i < 90; i++) {
+    g.fillStyle = `rgba(255,255,255,${(.2 + (i * 37 % 60) / 100).toFixed(2)})`;
+    g.beginPath();
+    g.arc((i * 211) % W, (i * 97) % (H * .6), 1 + (i % 3), 0, Math.PI * 2);
+    g.fill();
+  }
+  g.textAlign = 'center';
+  g.fillStyle = '#f4d394';
+  g.font = `600 30px ${sans}`;
+  g.fillText('CHRISTMAS 2026', W / 2, 100);
+  g.fillStyle = '#f6f1ff';
+  g.font = `600 76px ${serif}`;
+  g.fillText('ふたりの12/23', W / 2, 190);
+  const load = src => new Promise(resolve => {
+    if (!src) return resolve(null);
+    const img = new Image();
+    if (/^https?:/.test(src) && !src.startsWith(location.origin)) img.crossOrigin = 'anonymous';
+    img.onload = () => resolve(img);
+    img.onerror = () => resolve(null);
+    img.src = src;
+  });
+  const faces = await Promise.all([state.role, otherRole(state.role)].map(role =>
+    load(avatarOf(role) ? new URL(`media/characters/${avatarOf(role)}.svg`, BASE).href : '')));
+  faces.forEach((face, i) => {
+    if (!face) return;
+    const x = W / 2 + (i ? 70 : -190);
+    g.save();
+    g.beginPath();
+    g.rect(x, 225, 120, 120);
+    g.clip();
+    g.drawImage(face, x - 120, 225, 240, 120);
+    g.restore();
+  });
+  g.fillStyle = '#f4d394';
+  g.font = `40px ${sans}`;
+  g.fillText('★', W / 2, 300);
+  g.fillStyle = '#f6f1ff';
+  g.font = `600 34px ${sans}`;
+  g.fillText(`${PEOPLE[state.role].name} ＆ ${PEOPLE[otherRole(state.role)].name}・${area?.name ?? ''}`, W / 2, 395);
+  // The line and the stops.
+  const lineX = 300;
+  const top = 470;
+  const gap = 150;
+  const mixed = g.createLinearGradient(0, top, 0, top + gap * stops.length);
+  mixed.addColorStop(0, '#e9dcff');
+  mixed.addColorStop(1, '#8a63d2');
+  g.strokeStyle = mixed;
+  g.lineWidth = 6;
+  g.beginPath();
+  g.moveTo(lineX, top - 30);
+  g.lineTo(lineX, top + gap * (stops.length - 1) + 110);
+  g.stroke();
+  const photos = await Promise.all(stops.map(stop => load(stop.scene === 'meeting' ? '' : stop.item.photo)));
+  stops.forEach((stop, i) => {
+    const cy = top + i * gap;
+    g.save();
+    g.beginPath();
+    g.arc(lineX, cy, 52, 0, Math.PI * 2);
+    g.fillStyle = '#1b1930';
+    g.fill();
+    g.clip();
+    if (photos[i]) {
+      const img = photos[i];
+      const scale = Math.max(104 / img.width, 104 / img.height);
+      g.drawImage(img, lineX - img.width * scale / 2, cy - img.height * scale / 2, img.width * scale, img.height * scale);
+    } else {
+      g.fillStyle = '#f4d394';
+      g.font = `52px ${sans}`;
+      g.textAlign = 'center';
+      g.fillText(stop.scene === 'meeting' ? '★' : '●', lineX, cy + 18);
+    }
+    g.restore();
+    g.strokeStyle = '#f4d394';
+    g.lineWidth = 5;
+    g.beginPath();
+    g.arc(lineX, cy, 52, 0, Math.PI * 2);
+    g.stroke();
+    g.textAlign = 'left';
+    g.fillStyle = '#f6f1ff';
+    g.font = `700 36px ${sans}`;
+    g.fillText(clock(stop.start), lineX + 90, cy - 14);
+    g.font = `600 40px ${sans}`;
+    let name = stop.item.name;
+    while (g.measureText(name).width > W - lineX - 160 && name.length > 2) name = `${name.slice(0, -2)}…`;
+    g.fillText(name, lineX + 90, cy + 34);
+    g.fillStyle = '#b9b0d6';
+    g.font = `28px ${sans}`;
+    g.fillText(stop.scene === 'meeting' ? '集合' : sceneOf(stop.scene).label, lineX + 90, cy + 72);
+  });
+  // The heart, with the day in it.
+  const hx = W / 2;
+  const hy = top + gap * stops.length + 40;
+  const heart = new Path2D(FINALE_FILL);
+  g.save();
+  g.translate(hx, hy);
+  g.scale(2.6, 2.6);
+  const fill = g.createLinearGradient(0, 0, 0, 80);
+  fill.addColorStop(0, 'rgba(233,220,255,.85)');
+  fill.addColorStop(1, 'rgba(138,99,210,.9)');
+  g.fillStyle = fill;
+  g.fill(heart);
+  g.lineWidth = 1.6;
+  g.strokeStyle = '#7d55c9';
+  g.stroke(heart);
+  g.restore();
+  g.textAlign = 'center';
+  g.fillStyle = '#ffffff';
+  g.font = `700 64px ${serif}`;
+  g.fillText('12/23', hx, hy + 120);
+  g.fillStyle = '#f4d394';
+  g.font = `600 36px ${serif}`;
+  g.fillText(countdown() || '全部おそろい！', hx, hy + 270);
+  // Both colors along the foot, the two lines that became one.
+  const foot = g.createLinearGradient(0, 0, W, 0);
+  foot.addColorStop(0, left);
+  foot.addColorStop(1, right);
+  g.fillStyle = foot;
+  g.fillRect(0, H - 14, W, 14);
+  return canvas;
+}
+
+// ---- The first drag ------------------------------------------------------------------------------
+
+// Once on a device: a hand shows how an ornament is taken up and hung (dragged to the star, or to
+// the tree), from one of the candidates. Gone at the first touch.
+const HINT_KEY = 'christmas2026-day-builder-drag-hint';
+function showDragHint() {
+  if (localStorage.getItem(HINT_KEY) || reduceMotion.matches || !$('[data-axes]').hidden || document.body.classList.contains('is-identifying')) return;
+  const bubble = state.bubbles.find(entry => !entry.leaving && entry.home);
+  const target = bubble && targetOf(bubble);
+  if (!target) return;
+  const to = targetCenter(target);
+  const hint = node('div', 'drag-hint');
+  hint.setAttribute('aria-hidden', 'true');
+  hint.innerHTML = '<svg viewBox="0 0 24 24"><path d="M9 11V4.5a1.5 1.5 0 0 1 3 0V10m0-1.5a1.5 1.5 0 0 1 3 0V11m0-1a1.5 1.5 0 0 1 3 0v4.5c0 3.6-2.4 6.5-6 6.5h-.6c-2 0-3.5-.8-4.7-2.4L4 15.2a1.5 1.5 0 0 1 2.3-1.9L9 15.5"/></svg>'
+    + `<span>つまんで${bubble.kind === 'area' ? '星' : 'ツリー'}へ</span>`;
+  hint.style.setProperty('--from-x', `${bubble.home.x}px`);
+  hint.style.setProperty('--from-y', `${bubble.home.y}px`);
+  hint.style.setProperty('--to-x', `${to.x}px`);
+  hint.style.setProperty('--to-y', `${to.y}px`);
+  document.body.append(hint);
+  localStorage.setItem(HINT_KEY, '1');
+  const done = () => hint.remove();
+  hint.addEventListener('animationend', done);
+  window.addEventListener('pointerdown', done, { once: true });
+}
+
 // ---- One axis -------------------------------------------------------------------------------------
 
 // The merge starts once the last tie (the dinner's heart) has lit up.
@@ -2399,9 +2906,7 @@ const FINALE_FILL = `${FINALE_HALF}C18 62 46 48 46 26C46 -2 8 -2 0 14Z`;
 
 // The days until 12/23, said for under the heart ('' once it has passed).
 function countdown() {
-  const now = new Date();
-  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-  const days = Math.round((DAY - today) / 86400000);
+  const days = daysUntilDay(nowDate());
   return days > 0 ? `12/23まで、あと${days}日` : days === 0 ? '今日がその日！' : '';
 }
 
@@ -2481,17 +2986,27 @@ const TIE_HEART = '<svg viewBox="-50 -20 100 40" aria-hidden="true">'
   + `<g class="tie-left">${TIE_HALF}</g><g class="tie-right" transform="scale(-1 1)">${TIE_HALF}</g></svg>`;
 const TIE_THREAD = '<svg viewBox="-50 -20 100 40" aria-hidden="true"><path class="tie-thread" d="M-26 0H26"/></svg>';
 
+// One person's confirmed day as stops in time order: the meeting (the area's star) first when
+// the day starts with skating, then skate, cafe, lights and dinner with their times.
+function dayStopsOf(plan) {
+  if (!plan) return [];
+  const area = state.areaById.get(plan.area);
+  const computed = computePlan(stopsFor(plan.area, itemFromSnapshot(plan.cafe, 'cafe'), itemFromSnapshot(plan.dinner, 'dinner')));
+  const meeting = area?.meeting?.time != null && computed[0]?.scene === 'skate'
+    ? { scene: 'meeting', start: area.meeting.time, item: { id: area.id, name: area.meeting.name, area: area.id }, area, travel: 0 } : null;
+  return meeting ? [meeting, ...computed] : computed;
+}
+
+// The id a heart is sent for: the area for its star, else the store.
+const markIdOf = stop => stop.scene === 'meeting' ? stop.area.id : stop.item.id;
+
 function renderAxes() {
   const roles = state.role ? [state.role, otherRole(state.role)] : ROLE_KEYS;
   const rows = roles.map(role => {
     const entry = state.plans[role];
     const plan = entry?.plan;
-    const stops = plan ? stopsFor(plan.area, itemFromSnapshot(plan.cafe, 'cafe'), itemFromSnapshot(plan.dinner, 'dinner')) : null;
     const area = plan ? state.areaById.get(plan.area) : null;
-    const computed = stops ? computePlan(stops) : [];
-    const meeting = area?.meeting?.time != null && computed[0]?.scene === 'skate'
-      ? { scene: 'meeting', start: area.meeting.time, item: { name: area.meeting.name, area: area.id }, area, travel: 0 } : null;
-    return { role, entry, area, avatar: avatarOf(role), stops: meeting ? [meeting, ...computed] : computed };
+    return { role, entry, area, avatar: avatarOf(role), stops: dayStopsOf(plan) };
   });
   const times = rows.flatMap(row => row.stops.map(stop => stop.start));
   const from = Math.floor(((times.length ? Math.min(...times) : 14 * 60) - 20) / 60) * 60;
@@ -2561,6 +3076,18 @@ function renderAxes() {
   }
   let bottom = y(to);
 
+  // 12/23 itself: the stop under way now on each axis, a line at the time, the next stop said.
+  const now = nowDate();
+  const today = isTheDay(now);
+  const nowMinutes = now.getHours() * 60 + now.getMinutes();
+  const nowStops = rows.map(row => today ? [...row.stops].reverse().find(stop => stop.start <= nowMinutes) ?? null : null);
+  if (today && nowMinutes >= from && nowMinutes <= to) {
+    const line = node('div', 'axes-now');
+    line.style.top = `${y(nowMinutes)}px`;
+    line.append(node('span', '', `いま ${clock(nowMinutes)}`));
+    body.append(line);
+  }
+
   // The other person's choices this person does not share can be taken (tapped on their axis).
   const choices = otherChoices();
   const takeable = (row, stop) => Boolean(choices) && row.role !== state.role && !matches.includes(stop.scene)
@@ -2618,7 +3145,9 @@ function renderAxes() {
       const first = tops[0][0];
       const heartTop = tops[0][rows[0].stops.length - 1] + 56;
       ties.append(oneLineOf(first - 40, heartTop + FINALE_CUSP), finaleOf(heartTop, played));
-      bottom = Math.max(bottom, heartTop + FINALE_HEIGHT + 60);
+      const cardTop = heartTop + FINALE_HEIGHT + 48;
+      ties.append(reserveCardOf(cardTop, rows[1].stops.filter(stop => ['cafe', 'dinner'].includes(stop.scene)), played));
+      bottom = Math.max(bottom, cardTop + 190);
     } else if (split) {
       const first = tops[0][0];
       const heartTop = tops[0][rows[0].stops.length - 1] + 56;
@@ -2659,6 +3188,8 @@ function renderAxes() {
         item.setAttribute('aria-label', `自分の${sceneOf(stop.scene).label}：${stop.item.name}（タップして選び直す）`);
         item.addEventListener('click', () => openPicker(stop.scene));
       }
+      // Today: the stop under way now.
+      if (today && stop === nowStops[index]) item.classList.add('is-now');
       if (canTake) {
         item.type = 'button';
         const kind = stop.scene === 'meeting' ? `${stop.area.name}の★` : `${sceneOf(stop.scene).label}の${stop.item.name}`;
@@ -2666,8 +3197,8 @@ function renderAxes() {
         const take = () => takeFromOther(stop.scene === 'meeting' ? { area: stop.area.id } : { [stop.scene]: choices[stop.scene] });
         item.addEventListener('click', () => {
           if (performance.now() < state.suppressClickUntil) return;
-          if (stop.scene === 'meeting') openAreaSheet(stop.area.id, { label: 'この★をもらう', run: take });
-          else openSheet(choices[stop.scene], { label: 'このお店をもらう', run: take });
+          if (stop.scene === 'meeting') openAreaSheet(stop.area.id, { label: 'この★をもらう', run: take, like: markIdOf(stop) });
+          else openSheet(choices[stop.scene], { label: 'このお店をもらう', run: take, like: markIdOf(stop) });
         });
       }
       item.dataset.scene = stop.scene;
@@ -2681,7 +3212,23 @@ function renderAxes() {
         node('span', 'axis-kind', stop.scene === 'meeting' ? '集合' : sceneOf(stop.scene).label));
       if (canTake) {
         const take = () => takeFromOther(stop.scene === 'meeting' ? { area: stop.area.id } : { [stop.scene]: choices[stop.scene] });
-        ball.addEventListener('pointerdown', event => startAxisDrag(event, { ball, scene: stop.scene, run: take }));
+        ball.addEventListener('pointerdown', event => startAxisDrag(event, {
+          ball, scene: stop.scene, run: take, hold: () => toggleLike(markIdOf(stop), ball)
+        }));
+      }
+      // A heart on a choice: on this person's own, one the other person sent; on the other's, one
+      // this person sent.
+      if (stop.scene === 'meeting' || ['cafe', 'dinner'].includes(stop.scene)) {
+        const from = row.role === state.role ? otherRole(state.role) : state.role;
+        if (from && likedBy(from, markIdOf(stop))) {
+          const heart = node('span', `axis-like${row.role === state.role ? ' is-received' : ''}`, '♥');
+          heart.setAttribute('aria-label', row.role === state.role ? `${PEOPLE[from].name}から♥` : '♥を送ったよ');
+          ball.append(heart);
+        }
+      }
+      if (today && stop === nowStops[index]) {
+        text.append(node('span', 'axis-now-tag', 'いまここ'));
+        ball.append(node('span', 'axis-now-ring'));
       }
       item.append(ball, text);
       lane.append(item);
@@ -2700,6 +3247,8 @@ function renderAxes() {
   }
 
   $('[data-axes-clear]').hidden = !(state.role && state.plans[state.role]?.plan);
+  $('[data-axes-image]').hidden = !one;
+  showWeather($('[data-axes-weather]'), axesArea());
   const startOver = $('[data-axes-start-over]');
   startOver.hidden = !(state.online && PEOPLE[state.role]?.startsOver);
   if (!startOver.hidden) startOver.textContent = `${PEOPLE[otherRole(state.role)].name}をはじめからにする`;
@@ -2710,7 +3259,11 @@ function renderAxes() {
     && mine.cafe?.id === choices.cafe?.id && mine.dinner?.id === choices.dinner?.id);
   if (!takeAll.hidden) takeAll.textContent = `${PEOPLE[otherRole(state.role)].name}の候補をまるごともらう`;
   const both = rows.every(row => row.stops.length);
-  $('[data-axes-note]').innerHTML = (both
+  const mineNow = nowStops[0];
+  const next = today ? rows[0].stops.find(stop => stop.start > nowMinutes) : null;
+  const todayLine = !today || !rows[0].stops.length ? ''
+    : `<small class="axes-today">今日が12/23！ ${next ? `次は${escapeHtml(next.item.name)}（${clock(next.start)}）、あと${next.start - nowMinutes}分` : mineNow ? 'ふたりの12/23、楽しんでね' : ''}</small>`;
+  $('[data-axes-note]').innerHTML = todayLine + (both
     ? (one ? '<strong>全部おそろい！</strong>やったね！'
       : chosen ? `おそろいが<strong>${chosen}つ</strong>` : '選んだ候補を見くらべてみて')
     : '相手が確定すると、となりの列に並ぶよ')
@@ -2787,8 +3340,13 @@ function paceRepaintingAnimations() {
       && animation.playState !== 'idle');
     for (const animation of live) animation.currentTime = now - starts.get(animation);
   };
-  tick();
-  setInterval(tick, 1000 / PACED_FPS);
+  // Stepped only while something paced can be seen: with nothing (or the page hidden), it looks
+  // again once a second instead of fifteen times.
+  const loop = () => {
+    tick();
+    setTimeout(loop, document.hidden || !paced.length ? PACED_GATHER_MS : 1000 / PACED_FPS);
+  };
+  loop();
 }
 
 // ---- Start ---------------------------------------------------------------------------------------
@@ -2886,6 +3444,14 @@ async function start() {
   }));
   // When the two days are the same in full, the page opens on the two axes (as one).
   if (sameDay()) openAxes();
+  else setTimeout(showDragHint, 1600);
+  // The other person's changes come in by themselves: every little while, and on coming back.
+  schedulePoll();
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) clearTimeout(pollTimer);
+    else pollPlans().then(schedulePoll);
+  });
+  $('[data-axes-image]').addEventListener('click', saveDayImage);
 }
 
 // Both people have confirmed the same day: the same area, cafe and dinner.
