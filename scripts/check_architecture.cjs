@@ -20,7 +20,7 @@ const { createScheduleCache, createScheduleGateway } = load(path.join(root, 'pub
 const { buildWalkMap } = load(path.join(root, 'public/js/walk-map/walk-map-layout.js'));
 const { normalizeTabelogUrl, parseTabelogStore } = load(path.join(root, 'server/tabelog/tabelog-store.js'));
 const { handleTabelogRequest, fetchTabelogPage, createKVTabelogCache } = load(path.join(root, 'server/tabelog/tabelog-http.js'));
-const { applyDayPlan, applyDayPlanMark, applyDayPlanReset, applyDayStore, applyDayStoreSeed } = load(path.join(root, 'server/day-plans/day-plans-domain.js'));
+const { applyDayPlan, applyDayPlanAvatar, applyDayPlanMark, applyDayPlanReset, applyDayStore, applyDayStoreSeed } = load(path.join(root, 'server/day-plans/day-plans-domain.js'));
 const { handleDayPlansRequest } = load(path.join(root, 'server/day-plans/day-plans-http.js'));
 const { createKVDayPlansRepository } = load(path.join(root, 'server/day-plans/day-plans-kv.js'));
 const { WALK_MAPS } = load(path.join(root, 'public/js/walk-map/walk-maps.js'));
@@ -459,6 +459,14 @@ async function checkDayBuilderApis() {
   assert.equal(applyDayPlanMark(markedSave.plans, { op: 'mark', role: 'snowman', kind: 'likes', id: 'x', on: 'yes' }).status, 400);
   assert.equal(applyDayPlanMark({ reindeer: null }, { op: 'mark', role: 'reindeer', kind: 'likes', id: 'x', on: true }).status, 409, 'A slot without a character has no marks');
   assert.equal(applyDayPlanReset(markedSave.plans, { role: 'snowman' }).plans.snowman.likes, undefined, 'Starting over clears marks');
+  // Choosing a character again: only from the one held, never the other person's; plan and marks stay.
+  const pair = { reindeer: { avatar: 'elf', plan: null, likes: ['x'] }, snowman: { avatar: 'tree', plan: null } };
+  const changed = applyDayPlanAvatar(pair, { op: 'change-avatar', role: 'reindeer', from: 'elf', avatar: 'polarbear' });
+  assert.deepEqual(clone(changed.plans.reindeer), { avatar: 'polarbear', plan: null, likes: ['x'] });
+  assert.equal(applyDayPlanAvatar(pair, { op: 'change-avatar', role: 'reindeer', from: 'reindeer', avatar: 'polarbear' }).status, 409, 'Only from the character held');
+  assert.equal(applyDayPlanAvatar(pair, { op: 'change-avatar', role: 'reindeer', from: 'elf', avatar: 'tree' }).status, 409, "Never the other person's");
+  assert.equal(applyDayPlanAvatar(pair, { op: 'change-avatar', role: 'reindeer', from: 'elf', avatar: 'santa' }).status, 400);
+  assert.equal(applyDayPlanAvatar({ reindeer: null }, { op: 'change-avatar', role: 'reindeer', from: null, avatar: 'elf' }).status, 409);
   const many = Array.from({ length: 25 }, (_, i) => `s${i}`).reduce((plans, id) =>
     applyDayPlanMark(plans, { op: 'mark', role: 'snowman', kind: 'likes', id, on: true }).plans, markedSave.plans);
   assert.equal(many.snowman.likes.length, 20, 'Marks are kept short');

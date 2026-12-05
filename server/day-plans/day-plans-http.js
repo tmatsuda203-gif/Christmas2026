@@ -1,4 +1,4 @@
-import { DAY_PLAN_MAX_BODY, applyDayPlan, applyDayPlanMark, applyDayPlanReset, applyDayStore, applyDayStoreSeed } from './day-plans-domain.js';
+import { DAY_PLAN_MAX_BODY, applyDayPlan, applyDayPlanAvatar, applyDayPlanMark, applyDayPlanReset, applyDayStore, applyDayStoreSeed } from './day-plans-domain.js';
 
 // A short tag for a reply's text (FNV-1a), so a client polling the plans gets 304 and no body
 // when nothing changed.
@@ -11,7 +11,7 @@ function tagOf(text) {
 // Repository contract: read() and update(transform), as for the schedule. Both hold
 // { plans, stores, seeded }. A POST body with op changes the shared stores ('seed-stores' adds
 // the area pages' listed stores once each; 'reset-person' starts one person over; 'mark' sets one
-// of a person's hearts or bookings); any other sets a plan.
+// of a person's hearts or bookings; 'change-avatar' chooses a character again); any other sets a plan.
 export async function handleDayPlansRequest(request, repository) {
   const json = (body, status = 200) => new Response(JSON.stringify(body), { status,
     headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' } });
@@ -40,6 +40,7 @@ export async function handleDayPlansRequest(request, repository) {
       if (body?.op === 'seed-stores') return { ...keep, ...applyDayStoreSeed(current.stores, current.seeded, body) };
       if (body?.op === 'reset-person') return { ...keep, ...applyDayPlanReset(current.plans, body) };
       if (body?.op === 'mark') return { ...keep, ...applyDayPlanMark(current.plans, body) };
+      if (body?.op === 'change-avatar') return { ...keep, ...applyDayPlanAvatar(current.plans, body) };
       if (body?.op) return { ...keep, ...applyDayStore(current.stores, body) };
       return { ...keep, ...applyDayPlan(current.plans, body) };
     });

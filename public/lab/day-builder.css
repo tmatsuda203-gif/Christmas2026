@@ -418,8 +418,8 @@ a.pill { color: inherit; text-decoration: none; }
   line-height: 1.35rem;
   box-shadow: 0 0 .6rem #f4d394aa;
 }
-/* The other person's choice among the candidates: their face on the ornament. */
-.bubble-theirs { position: absolute; top: -.15rem; left: -.2rem; width: 1.6rem; height: 1.6rem; overflow: hidden; border: 1.5px solid #ff8fab; border-radius: 50%; background: #1b1930; box-shadow: 0 0 .5rem #ff8fab; pointer-events: none; }
+/* The other person's choice among the candidates: their face on the ornament, ringed in their color. */
+.bubble-theirs { position: absolute; top: -.15rem; left: -.2rem; width: 1.6rem; height: 1.6rem; overflow: hidden; border: 1.5px solid var(--c, #ff8fab); border-radius: 50%; background: #1b1930; box-shadow: 0 0 .5rem var(--c, #ff8fab); pointer-events: none; }
 .bubble-theirs img { width: 3.2rem; max-width: none; height: 1.6rem; margin-left: -1.6rem; }
 .bubble.is-area .bubble-name { font-size: .72rem; font-weight: 600; padding: .1rem .55rem; }
 .bubble.is-hinted .bubble-orb { box-shadow: 0 0 0 2px #fff, 0 0 0 4px var(--area), 0 0 1.6rem var(--area); }
@@ -757,15 +757,32 @@ button.axis-stop { padding: 0; border: 0; background: none; text-align: inherit;
 .axis-lane.is-left .axis-stop.is-pickable .axis-ball::after { right: auto; left: -.3rem; }
 .axis-stop.is-pickable:hover .axis-ball, .axis-stop.is-pickable:focus-visible .axis-ball { box-shadow: 0 0 0 3px #f4d39466, 0 0 1rem var(--area); }
 .axis-stop.is-pickable:focus-visible { outline: none; }
-/* Hearts: on one's own choice, the one the other person sent (in their color); on theirs, the one
-   one sent. At the ball's foot, apart from the corner marks (+ and ⇄). */
-.axis-like { position: absolute; right: -.25rem; bottom: -.2rem; display: grid; place-items: center; width: 1.15rem; height: 1.15rem; border-radius: 50%; background: #ff8fab; color: #fff; font-size: .62rem; line-height: 1; box-shadow: 0 0 .5rem #ff8fab; }
+/* Hearts: on one's own choice, the one the other person sent; on theirs, the one one sent. Drawn
+   (not a character), on a disc of its sender's color, at the ball's foot apart from the corner
+   marks (+ and ⇄). */
+.axis-like { position: absolute; right: -.25rem; bottom: -.2rem; display: grid; place-items: center; width: 1.2rem; height: 1.2rem; border-radius: 50%; background: var(--heart, #ff8fab); box-shadow: 0 0 0 2px #1b1930, 0 0 .5rem var(--heart, #ff8fab); }
 .axis-lane.is-left .axis-like { right: auto; left: -.25rem; }
-/* A received heart beats a few times when the axes are drawn, then rests. */
-.axis-like.is-received { animation: like-beat 1.6s ease-in-out 3; }
-@keyframes like-beat { 0%, 70%, 100% { transform: scale(1); } 80% { transform: scale(1.25); } 90% { transform: scale(.95); } }
-.like-burst { position: fixed; z-index: 26; color: #ff8fab; font-size: 1.1rem; pointer-events: none; text-shadow: 0 0 .4rem #ff8fab; transform: translate(-50%, -50%); animation: like-burst .9s ease-out var(--delay, 0ms) both; }
-@keyframes like-burst { 0% { opacity: 0; transform: translate(-50%, -50%) scale(.4); } 20% { opacity: 1; } 100% { opacity: 0; transform: translate(calc(-50% + var(--dx)), calc(-50% - 3.4rem)) scale(1.1); } }
+.axis-like > svg { width: .7rem; height: .7rem; fill: #fff; }
+/* Sending one (effect A, "it arrives"): a ring of one's color fills round the held ornament; when
+   full the ornament gives under the finger and a ring spreads from it; a heart flies from the
+   sender's face to the ornament on a low arc; it lands springing a little past its size and
+   throws off a few lights that fall away. Under a second, moved and faded only. */
+.like-charge { position: absolute; inset: -7px; pointer-events: none; }
+.like-charge svg { display: block; width: 100%; height: 100%; overflow: visible; transform: rotate(-90deg); }
+.like-charge circle { fill: none; stroke: var(--heart); stroke-width: 3.5; stroke-linecap: round; stroke-dasharray: 1; stroke-dashoffset: 1; filter: drop-shadow(0 0 3px var(--heart)); animation: like-charge .43s linear .12s forwards; }
+@keyframes like-charge { to { stroke-dashoffset: 0; } }
+.axis-ball.is-pressed { animation: like-press .34s cubic-bezier(.3, 1.5, .5, 1); }
+@keyframes like-press { 35% { transform: scale(.9); } 70% { transform: scale(1.06); } 100% { transform: scale(1); } }
+.like-wave { position: absolute; inset: -2px; border: 2px solid var(--heart); border-radius: 50%; pointer-events: none; animation: like-wave .5s ease-out forwards; }
+@keyframes like-wave { from { opacity: .9; transform: scale(1); } to { opacity: 0; transform: scale(1.75); } }
+.like-flyer { position: fixed; left: 0; top: 0; z-index: 26; width: 1.45rem; height: 1.45rem; pointer-events: none; filter: drop-shadow(0 0 6px var(--heart)); }
+.like-flyer svg { display: block; width: 100%; height: 100%; fill: var(--heart); stroke: #fff; stroke-width: 1.6; }
+.axis-like.is-arriving { opacity: 0; transform: scale(.3); }
+.axis-like.is-new { animation: like-land .42s cubic-bezier(.34, 1.56, .64, 1) both; }
+@keyframes like-land { from { opacity: 0; transform: scale(.3); } 60% { opacity: 1; transform: scale(1.18); } to { opacity: 1; transform: scale(1); } }
+.like-spark { position: absolute; left: 50%; top: 50%; width: var(--s); height: var(--s); border-radius: 50%; background: var(--heart); box-shadow: 0 0 4px var(--heart); pointer-events: none; opacity: 0; animation: like-spark .6s cubic-bezier(.2, .7, .4, 1) both; }
+.like-spark.is-star { border-radius: 0; background: #fff; clip-path: polygon(50% 0, 62% 38%, 100% 50%, 62% 62%, 50% 100%, 38% 62%, 0 50%, 38% 38%); width: calc(var(--s) + 3px); height: calc(var(--s) + 3px); }
+@keyframes like-spark { 0% { opacity: 0; transform: translate(-50%, -50%) scale(.4); } 25% { opacity: 1; } 100% { opacity: 0; transform: translate(calc(-50% + var(--x)), calc(-50% + var(--y) + 10px)) scale(1); } }
 .secondary.like-button { color: #ffb3c6; }
 .secondary.like-button.is-liked { color: #ff8fab; font-weight: 600; }
 /* 12/23 itself: a line at the time, the stop under way ringed and tagged. */
@@ -808,7 +825,7 @@ button.axis-stop { padding: 0; border: 0; background: none; text-align: inherit;
 .tie-strand, .tie-lobe { fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .tie-left path { stroke: var(--left); filter: drop-shadow(0 0 2px var(--left)); }
 .tie-right path { stroke: var(--right); filter: drop-shadow(0 0 2px var(--right)); }
-.tie-fill { fill: #ff8fab; opacity: .85; filter: drop-shadow(0 0 5px #ff8fab); transform-box: fill-box; transform-origin: center; }
+.tie-fill { fill: var(--mixed, #ff8fab); opacity: .9; filter: drop-shadow(0 0 5px var(--mixed, #ff8fab)); transform-box: fill-box; transform-origin: center; }
 /* A new tie draws itself: each thread runs from its ball and splits round its half of the heart,
    the halves meet, and the heart lights up. */
 .axis-tie.is-new .tie-strand, .axis-tie.is-new .tie-lobe { stroke-dasharray: 1; animation: tie-draw .7s linear var(--at) both; }
@@ -820,7 +837,9 @@ button.axis-stop { padding: 0; border: 0; background: none; text-align: inherit;
 @keyframes tie-fade { from { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) {
   .axis-tie.is-new * { animation: none; }
-  .axis-like.is-received, .axis-now-ring { animation: none; }
+  .axis-like.is-new, .axis-now-ring, .like-charge circle, .axis-ball.is-pressed, .like-spark { animation: none; }
+  .like-charge circle { stroke-dashoffset: 0; }
+  .like-spark { display: none; }
 }
 
 /* One axis (the whole day the same, day-builder.js: renderAxes). Once the ties are drawn the two
@@ -956,6 +975,10 @@ dialog::backdrop { background: rgba(6, 8, 20, .55); backdrop-filter: blur(3px); 
 .sheet-meta { display: flex; align-items: center; gap: .4rem; margin: 0; font-size: .72rem; color: var(--muted); }
 .sheet-meta::before { content: ""; width: .5rem; height: .5rem; border-radius: 50%; background: var(--area); }
 .sheet h2 { margin: 0; font-family: var(--serif); font-size: 1.25rem; font-weight: 600; }
+.sheet-theirs { display: flex; align-items: center; gap: .4rem; justify-self: start; margin: -.1rem 0 0; padding: .15rem .7rem .15rem .2rem; border: 1px solid color-mix(in srgb, var(--c, #ff8fab) 55%, transparent); border-radius: 999px; background: color-mix(in srgb, var(--c, #ff8fab) 14%, transparent); color: color-mix(in srgb, var(--c, #ff8fab) 60%, #fff); font-size: .74rem; font-weight: 600; }
+.sheet-theirs[hidden] { display: none; }
+.sheet-theirs-face { flex: none; width: 1.5rem; height: 1.5rem; overflow: hidden; border: 1.5px solid var(--c, #ff8fab); border-radius: 50%; background: #1b1930; }
+.sheet-theirs-face img { width: 3rem; max-width: none; height: 1.5rem; margin-left: -1.5rem; }
 .sheet-place { margin: 0; font-size: .74rem; color: var(--muted); }
 .sheet-line { margin: .2rem 0 0; font-size: .95rem; line-height: 1.6; }
 .sheet-quote { margin: -.2rem 0 0; font-size: .62rem; color: var(--muted); }
@@ -1271,6 +1294,18 @@ dialog::backdrop { background: rgba(6, 8, 20, .55); backdrop-filter: blur(3px); 
 .role-face img { width: 6.4rem; max-width: none; height: 3.2rem; margin-left: -3.2rem; }
 .role-choice strong { font-size: .72rem; white-space: nowrap; }
 .role-choice small { font-size: .6rem; color: var(--gold); }
+/* Each character framed in its own color: the color its person's axis takes (the lines, the hearts
+   they send), so the frame says it without words. */
+.role-choice { border-color: color-mix(in srgb, var(--c, #fff) 55%, transparent); background: linear-gradient(color-mix(in srgb, var(--c, #fff) 16%, transparent), color-mix(in srgb, var(--c, #fff) 6%, transparent)); }
+.role-choice .role-face { border-radius: 50%; background: color-mix(in srgb, var(--c, #fff) 22%, #1b1930); box-shadow: 0 0 0 2px var(--c, #fff); }
+.role-choice strong::after { content: ""; display: block; width: 1.4rem; height: 3px; margin: .2rem auto 0; border-radius: 2px; background: var(--c, #fff); }
+.role-choice:hover:not(:disabled), .role-choice:focus-visible { border-color: var(--c, var(--gold)); box-shadow: 0 0 .9rem color-mix(in srgb, var(--c, #fff) 45%, transparent); }
+.role-choice.is-current { border-color: var(--c); border-width: 2px; }
+.role-choice.is-current small { color: var(--c); }
+[data-role-cancel][hidden] { display: none; }
+/* One's own face over the axes: tapped to choose the character again (a small ⇄ in one's color). */
+.axis-avatar.is-changeable { position: relative; padding: 0; border: 0; background: none; cursor: pointer; }
+.axis-avatar.is-changeable::after { content: "⇄"; position: absolute; right: 0; bottom: 0; display: grid; place-items: center; width: 1.05rem; height: 1.05rem; border: 1.5px solid var(--c); border-radius: 50%; background: #1b1930; color: var(--c); font-size: .58rem; line-height: 1; }
 
 /* The list for choosing one's own cafe or dinner on the axes (a sheet like the store's). */
 .pick-body { display: grid; gap: .45rem; padding: 1.1rem 1.2rem max(1.2rem, env(safe-area-inset-bottom)); }
@@ -1288,7 +1323,7 @@ dialog::backdrop { background: rgba(6, 8, 20, .55); backdrop-filter: blur(3px); 
 .pick-tags { display: grid; justify-items: end; gap: .2rem; margin-left: auto; }
 .pick-tag { padding: .05rem .45rem; border-radius: 999px; font-size: .58rem; font-weight: 700; white-space: nowrap; }
 .pick-tag.is-mine { background: var(--gold); color: #1b1730; }
-.pick-tag.is-theirs { background: #ff8fab; color: #1b1730; }
+.pick-tag.is-theirs { background: var(--c, #ff8fab); color: #1b1730; }
 .pick-more { flex: none; padding: .3rem .2rem; border: 0; background: none; color: var(--muted); font-size: .66rem; text-decoration: underline; text-underline-offset: .2em; cursor: pointer; }
 
 /* A question in the page's own look (in place of the browser's confirm): a small night card with

@@ -77,6 +77,22 @@ export function applyDayPlan(current, body) {
   return { status: 200, plans: { ...plans, [role]: { ...entry, ...marks, ...(reset ? { reset } : {}) } }, changed: true };
 }
 
+// A person choosing their character again (on the two axes): { op: 'change-avatar', role, from,
+// avatar }. Only from the character their slot holds (so a device that does not know it cannot
+// take the slot over), never to the other person's. Their plan and marks stay.
+export function applyDayPlanAvatar(current, body) {
+  const plans = { ...emptyDayPlans(), ...current };
+  const role = body?.role;
+  const fail = (status, error) => ({ status, error, plans, changed: false });
+  if (!DAY_PLAN_ROLES.includes(role) || !DAY_PLAN_AVATARS.includes(body?.avatar)) return fail(400, '送信内容が正しくありません');
+  const entry = plans[role];
+  if (!entry?.avatar || entry.avatar !== body.from) return fail(409, 'キャラクターが変わっていたよ。開き直してね');
+  const other = DAY_PLAN_ROLES.find(key => key !== role);
+  if (dayPlanAvatar(plans, other) === body.avatar) return fail(409, '相手が選んでいるキャラクターだよ');
+  if (entry.avatar === body.avatar) return { status: 200, plans, changed: false };
+  return { status: 200, plans: { ...plans, [role]: { ...entry, avatar: body.avatar } }, changed: true };
+}
+
 // Marks one person puts on the shared day, kept with their slot through later saves (starting
 // over clears them): 'likes', the ids of the other person's choices they sent a heart for (an area
 // or a store), and 'reserved', the stores of the day they have booked. Each is a short list of

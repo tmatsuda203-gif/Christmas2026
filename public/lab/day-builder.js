@@ -51,13 +51,16 @@ const PEOPLE = {
     stocking: { base: '#a9d6f2', patch: '#f7b6cf', band: '#fdf6f9', motif: '#e27fa8', zig: '#6fa8d8', ink: '#5d4a8c', spark: '#f29bbd' } }
 };
 const ROLE_KEYS = Object.keys(PEOPLE);
+// Each character's color, taken from its own picture (the reindeer's red nose, the cookie's bake,
+// the elf's lime, the tree's evergreen, the winter sky over the snowman, the bear's pink cheeks).
+// They differ in lightness as well as hue, so no two are close, and none is the page's gold.
 const AVATARS = {
-  reindeer: { label: 'トナカイ', color: '#f29bb5' },
-  snowman: { label: 'ゆきだるま', color: '#8fc2f4' },
-  elf: { label: 'エルフ', color: '#9fd88f' },
-  gingerbread: { label: 'ジンジャーマン', color: '#f4c46b' },
-  polarbear: { label: 'シロクマ', color: '#c3a6f2' },
-  tree: { label: 'ツリー', color: '#8fd8c4' }
+  reindeer: { label: 'トナカイ', color: '#f7857d' },
+  snowman: { label: 'ゆきだるま', color: '#7abdff' },
+  elf: { label: 'エルフ', color: '#b8e777' },
+  gingerbread: { label: 'ジンジャーマン', color: '#f9aa60' },
+  polarbear: { label: 'シロクマ', color: '#f5b9da' },
+  tree: { label: 'ツリー', color: '#53bc8d' }
 };
 const AVATAR_KEYS = Object.keys(AVATARS);
 const NO_AVATAR_COLOR = '#9a9cc0';
@@ -97,6 +100,8 @@ const state = {
   oneTimer: 0,
   // The tag of the plans last read (fetchPlans).
   plansTag: null,
+  // Hearts just sent or received ('role:id'): the next drawing of the axes brings them in with a pop.
+  newHearts: new Set(),
   // Whether the axes were last drawn as one: a store changed on them then parts the one axis.
   wasOne: false
 };
@@ -1420,6 +1425,19 @@ async function moveCustom(item) {
 
 // ---- Detail sheet --------------------------------------------------------------------------------
 
+// In a sheet opened on the tree: the other person chose this too (their face, as on the ornament,
+// with their name, so the face on the ornament says whose it is).
+function sheetTheirs(dialog, theirs) {
+  const line = $('[data-sheet-theirs]', dialog);
+  line.hidden = !theirs;
+  if (!theirs) return;
+  const other = otherRole(state.role);
+  line.style.setProperty('--c', colorOfRole(other));
+  const face = node('span', 'sheet-theirs-face');
+  if (avatarOf(other)) face.append(avatarImage(avatarOf(other)));
+  line.replaceChildren(face, node('span', '', `${PEOPLE[other].name}も選んでるよ`));
+}
+
 function sheetButton(label, onClick, className = 'secondary') {
   const button = node('button', className, label);
   button.type = 'button';
@@ -1453,6 +1471,7 @@ function openAreaSheet(areaId, take = null) {
   const lights = state.lightsOf.get(area.id);
   $('[data-sheet-meta]', dialog).textContent = 'エリア';
   $('[data-sheet-title]', dialog).textContent = area.name;
+  sheetTheirs(dialog, !take && state.plans[otherRole(state.role)]?.plan?.area === area.id);
   $('[data-sheet-place]', dialog).textContent = area.meeting
     ? `集合：${area.meeting.name}${area.meeting.time != null ? ` ${clock(area.meeting.time)}` : ''}` : '';
   $('[data-sheet-line]', dialog).textContent = [skate && `スケート：${skate.name}`, lights && `イルミ：${lights.name}`].filter(Boolean).join('／');
@@ -1507,6 +1526,8 @@ function openSheet(item, take = null) {
   const time = area.times[item.scene];
   $('[data-sheet-meta]', dialog).textContent = `${area.name} · ${sceneOf(item.scene).label}${time != null ? ` · ${clock(time)}ごろ` : ''}`;
   $('[data-sheet-title]', dialog).textContent = item.name;
+  const theirPlan = state.plans[otherRole(state.role)]?.plan;
+  sheetTheirs(dialog, !take && [theirPlan?.cafe?.id, theirPlan?.dinner?.id].includes(item.id));
   $('[data-sheet-place]', dialog).textContent = item.place;
   $('[data-sheet-line]', dialog).textContent = item.line;
   $('[data-sheet-quote]', dialog).hidden = !(item.custom && item.line);
@@ -1930,20 +1951,9 @@ function askAvatar() {
   const dialog = $('#role');
   const other = otherRole(state.role);
   const taken = avatarOf(other);
-  $('[data-role-note]', dialog).textContent = `アバターを選んでね。選ぶのは最初の1回だけだよ`;
-  $('[data-role-choices]', dialog).replaceChildren(...AVATAR_KEYS.map(avatar => {
-    const button = node('button', 'role-choice');
-    button.value = avatar;
-    const face = node('span', 'role-face');
-    face.append(avatarImage(avatar));
-    button.append(face, node('strong', '', AVATARS[avatar].label));
-    if (avatar === taken) {
-      button.disabled = true;
-      button.classList.add('is-taken');
-      button.append(node('small', '', `${PEOPLE[other].name}が選択中`));
-    }
-    return button;
-  }));
+  $('[data-role-note]', dialog).textContent = 'キャラを選んでね。枠の色が、二人の軸でのあなたの色になるよ（あとから二人の軸で選び直せるよ）';
+  $('[data-role-choices]', dialog).replaceChildren(...avatarChoices({ taken }));
+  $('[data-role-cancel]', dialog).hidden = true;
   return askInDialog(dialog, value => AVATAR_KEYS.includes(value) && value !== taken);
 }
 
@@ -2251,6 +2261,7 @@ function openPicker(scene) {
     if (current) tags.append(node('span', 'pick-tag is-mine', 'いまの'));
     if (item.id === theirs) {
       const tag = node('span', 'pick-tag is-theirs', `${PEOPLE[otherRole(state.role)].name}も選んでるよ`);
+      tag.style.setProperty('--c', colorOfRole(otherRole(state.role)));
       tags.prepend(tag);
     }
     if (tags.childElementCount) pick.append(tags);
@@ -2371,9 +2382,12 @@ function startAxisDrag(event, { ball, scene, run, hold = null }) {
   let guide = null;
   let at = start;
   ball.setPointerCapture(event.pointerId);
-  // Held still a moment: a heart instead of a drag.
+  // Held still a moment: a heart instead of a drag. A ring fills round the ornament meanwhile (it
+  // shows only after a short moment, so a tap does not flash it).
+  const charge = hold ? chargeRing(ball) : null;
   const holding = hold && setTimeout(() => {
     listening.abort();
+    charge?.remove();
     state.suppressClickUntil = performance.now() + 700;
     hold();
   }, HOLD_MS);
@@ -2395,6 +2409,7 @@ function startAxisDrag(event, { ball, scene, run, hold = null }) {
     if (!ghost) {
       if (Math.hypot(moved.clientX - start.x, moved.clientY - start.y) <= DRAG_THRESHOLD) return;
       clearTimeout(holding);
+      charge?.remove();
       ghost = node('div', `axis-ghost${scene === 'meeting' ? ' is-area' : ''}`);
       ghost.style.setProperty('--area', getComputedStyle(ball).getPropertyValue('--area'));
       ghost.append(ball.cloneNode(true));
@@ -2418,6 +2433,7 @@ function startAxisDrag(event, { ball, scene, run, hold = null }) {
   const end = async (ended, cancelled) => {
     if (ended.pointerId !== event.pointerId) return;
     clearTimeout(holding);
+    charge?.remove();
     listening.abort();
     if (!ghost) return;
     // The click that follows the drag must not open the sheet.
@@ -2451,6 +2467,146 @@ function startAxisDrag(event, { ball, scene, run, hold = null }) {
 // seldom over the tree, never while the page is hidden.
 const POLL_MS = 15000;
 const POLL_TREE_MS = 45000;
+// A heart, drawn the same on every device (a ♥ character may become an emoji).
+const HEART_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-7-4.5-9.3-9.2C1.2 8.6 3.1 5 6.6 5c2.1 0 3.6 1.2 5.4 3.2C13.8 6.2 15.3 5 17.4 5c3.5 0 5.4 3.6 3.9 6.8C19 16.5 12 21 12 21Z"/></svg>';
+// The little lights a heart throws off as it lands: where each goes, and its size.
+const LIKE_SPARKS = [[-17, -15, 5], [3, -21, 4], [18, -10, 5], [-20, 6, 4], [16, 10, 3], [-4, 15, 4]];
+const colorOfRole = role => AVATARS[avatarOf(role)]?.color ?? NO_AVATAR_COLOR;
+
+// The ring that fills round the other person's ornament while it is held for a heart.
+function chargeRing(ball) {
+  const ring = node('span', 'like-charge');
+  ring.innerHTML = '<svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="47" pathLength="1"/></svg>';
+  ring.style.setProperty('--heart', colorOfRole(state.role));
+  ball.append(ring);
+  return ring;
+}
+
+// The ornament held long enough: it gives a little under the finger and a ring of one's color
+// spreads from it (and a phone that can, buzzes once).
+function pressBall(ball) {
+  navigator.vibrate?.(12);
+  if (reduceMotion.matches) return;
+  ball.classList.remove('is-pressed');
+  void ball.offsetWidth;
+  ball.classList.add('is-pressed');
+  const wave = node('span', 'like-wave');
+  wave.style.setProperty('--heart', colorOfRole(state.role));
+  ball.append(wave);
+  wave.addEventListener('animationend', () => wave.remove());
+}
+
+// A heart taken back shrinks away before the axes are drawn without it.
+async function shrinkHeart(id) {
+  const heart = $(`.axis-lane.is-right .axis-like[data-like-id="${id}"]`);
+  if (!heart || reduceMotion.matches) return;
+  await heart.animate([{ transform: 'scale(1)', opacity: 1 }, { transform: 'scale(0)', opacity: 0 }],
+    { duration: 220, easing: 'cubic-bezier(.5, 0, .75, 0)', fill: 'forwards' }).finished.catch(() => {});
+}
+
+// A new heart (sent or received) flies from its sender's face in the names above to the ornament,
+// on a low arc, then lands: it springs a little past its size and throws off a few lights.
+function deliverHeart(heart) {
+  const land = () => {
+    heart.classList.remove('is-arriving');
+    heart.classList.add('is-new');
+    LIKE_SPARKS.forEach(([x, y, size], i) => {
+      const spark = node('span', `like-spark${i % 3 === 1 ? ' is-star' : ''}`);
+      spark.style.setProperty('--x', `${x}px`);
+      spark.style.setProperty('--y', `${y}px`);
+      spark.style.setProperty('--s', `${size}px`);
+      heart.append(spark);
+    });
+  };
+  const face = $(`.axis-label[data-role="${heart.dataset.from}"] .axis-avatar`);
+  if (reduceMotion.matches || !face) {
+    land();
+    return;
+  }
+  const a = face.getBoundingClientRect();
+  const b = heart.getBoundingClientRect();
+  const from = { x: a.left + a.width / 2, y: a.top + a.height / 2 };
+  const to = { x: b.left + b.width / 2, y: b.top + b.height / 2 };
+  const lift = Math.min(90, Math.hypot(to.x - from.x, to.y - from.y) * .35);
+  const control = { x: (from.x + to.x) / 2, y: Math.min(from.y, to.y) - lift };
+  const flyer = node('span', 'like-flyer');
+  flyer.innerHTML = HEART_SVG;
+  flyer.style.setProperty('--heart', heart.style.getPropertyValue('--heart'));
+  document.body.append(flyer);
+  const frames = Array.from({ length: 13 }, (_, i) => {
+    const t = i / 12;
+    const e = t < .5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2;
+    const x = (1 - e) ** 2 * from.x + 2 * (1 - e) * e * control.x + e * e * to.x;
+    const y = (1 - e) ** 2 * from.y + 2 * (1 - e) * e * control.y + e * e * to.y;
+    return { offset: t, transform: `translate(${x}px, ${y}px) translate(-50%, -50%) scale(${(.7 + .45 * Math.sin(Math.PI * t)).toFixed(3)})` };
+  });
+  flyer.animate(frames, { duration: 420, easing: 'linear' }).finished.catch(() => {}).then(() => {
+    flyer.remove();
+    land();
+  });
+}
+
+// Choosing one's character again, from the two axes only: the characters, each framed in its own
+// color (the color one's axis takes), the one now held marked, the other person's not to be had.
+async function chooseAvatarAgain() {
+  const mine = avatarOf(state.role);
+  const taken = avatarOf(otherRole(state.role));
+  if (!mine) return;
+  const dialog = $('#role');
+  $('[data-role-note]', dialog).textContent = 'キャラを選び直せるよ。枠の色が、二人の軸でのあなたの色になるよ';
+  $('[data-role-choices]', dialog).replaceChildren(...avatarChoices({ current: mine, taken }));
+  const cancel = $('[data-role-cancel]', dialog);
+  cancel.hidden = false;
+  dialog.returnValue = '';
+  dialog.showModal();
+  const value = await new Promise(resolve => dialog.addEventListener('close', () => resolve(dialog.returnValue), { once: true }));
+  cancel.hidden = true;
+  if (!AVATAR_KEYS.includes(value) || value === mine || value === taken) return;
+  if (state.online) {
+    try {
+      const response = await fetch(new URL('api/day-plans', BASE), {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ op: 'change-avatar', role: state.role, from: mine, avatar: value })
+      });
+      const data = await response.json();
+      if (data?.plans) state.plans = { reindeer: data.plans.reindeer ?? null, snowman: data.plans.snowman ?? null };
+      if (!data?.ok) throw new Error(data?.error ?? '');
+    } catch (error) {
+      showToast('キャラを変えられなかったよ', { sub: error.message || 'サーバーにつながらないみたい' });
+      renderAxes();
+      return;
+    }
+  } else {
+    state.plans = { ...state.plans, [state.role]: { ...state.plans[state.role], avatar: value } };
+    const local = loadJSON(LOCAL_PLANS_KEY, {});
+    local[state.role] = state.plans[state.role];
+    saveJSON(LOCAL_PLANS_KEY, local);
+  }
+  renderAxes();
+  renderTree();
+  showToast(`キャラを${AVATARS[value].label}にしたよ`, { face: value });
+}
+
+// The characters to choose from, each framed in its own color.
+function avatarChoices({ current = null, taken = null }) {
+  const other = otherRole(state.role);
+  return AVATAR_KEYS.map(avatar => {
+    const button = node('button', `role-choice${avatar === current ? ' is-current' : ''}`);
+    button.value = avatar;
+    button.style.setProperty('--c', AVATARS[avatar].color);
+    const face = node('span', 'role-face');
+    face.append(avatarImage(avatar));
+    button.append(face, node('strong', '', AVATARS[avatar].label));
+    if (avatar === taken) {
+      button.disabled = true;
+      button.classList.add('is-taken');
+      button.append(node('small', '', `${PEOPLE[other].name}が選択中`));
+    } else if (avatar === current) {
+      button.append(node('small', '', 'いまのキャラ'));
+    }
+    return button;
+  });
+}
 const HOLD_MS = 550;
 let polling = false;
 let polledMinute = -1;
@@ -2482,6 +2638,9 @@ async function pollPlans() {
   }
   const theirs = state.plans[other];
   const changed = JSON.stringify(state.plans) !== before;
+  // Hearts the other person has just sent for this person's choices: they pop in on the axes.
+  const hearts = (theirs?.likes ?? []).filter(id => !(theirsBefore?.likes ?? []).includes(id) && myChoiceIds().includes(id));
+  hearts.forEach(id => state.newHearts.add(`${other}:${id}`));
   const minute = Math.floor(nowDate().getTime() / 60000);
   const axesOpen = !$('[data-axes]').hidden;
   if (axesOpen && (changed || (isTheDay(nowDate()) && minute !== polledMinute))) renderAxes();
@@ -2492,9 +2651,10 @@ async function pollPlans() {
   }
   const said = describeChange(theirsBefore?.plan, theirs?.plan);
   const face = avatarOf(other);
+  const newFace = theirsBefore?.avatar && theirs?.avatar && theirs.avatar !== theirsBefore.avatar;
   if (said) showToast(`${PEOPLE[other].name}が${said}`, { face });
+  else if (newFace) showToast(`${PEOPLE[other].name}がキャラを${AVATARS[theirs.avatar]?.label ?? ''}に変えたよ`, { face });
   else {
-    const hearts = (theirs?.likes ?? []).filter(id => !(theirsBefore?.likes ?? []).includes(id) && myChoiceIds().includes(id));
     if (hearts.length) showToast(`${PEOPLE[other].name}から♥が届いたよ`, { sub: hearts.map(choiceLabel).join('と'), face });
   }
 }
@@ -2555,19 +2715,11 @@ async function sendMark(kind, id, on) {
 // or the button in its sheet. A small burst of hearts rises from the ornament.
 async function toggleLike(id, ball = null) {
   const on = !likedBy(state.role, id);
-  if (ball && on && !reduceMotion.matches) {
-    const at = ball.getBoundingClientRect();
-    for (let i = 0; i < 6; i++) {
-      const heart = node('span', 'like-burst', '♥');
-      heart.style.left = `${at.left + at.width / 2}px`;
-      heart.style.top = `${at.top + at.height / 2}px`;
-      heart.style.setProperty('--dx', `${(i - 2.5) * 14}px`);
-      heart.style.setProperty('--delay', `${i * 40}ms`);
-      document.body.append(heart);
-      heart.addEventListener('animationend', () => heart.remove());
-    }
-  }
+  if (ball) pressBall(ball);
+  if (!on) await shrinkHeart(id);
   const saved = await sendMark('likes', id, on);
+  // The heart comes onto their ornament with a pop (renderAxes).
+  if (saved && on) state.newHearts.add(`${state.role}:${id}`);
   if (!$('[data-axes]').hidden) renderAxes();
   const other = otherRole(state.role);
   showToast(!saved ? '送れなかったよ' : on ? `${PEOPLE[other].name}に♥を送ったよ` : '♥を取り消したよ', { face: on && saved ? avatarOf(other) : null });
@@ -2590,6 +2742,7 @@ function markTheirs(bubble) {
   let badge = bubble.element.querySelector('.bubble-theirs');
   if (theirs && !badge) {
     badge = node('span', 'bubble-theirs');
+    badge.style.setProperty('--c', colorOfRole(otherRole(state.role)));
     badge.title = `${PEOPLE[otherRole(state.role)].name}も選んでるよ`;
     const face = avatarOf(otherRole(state.role));
     if (face) badge.append(avatarImage(face));
@@ -3024,8 +3177,17 @@ function renderAxes() {
   head.append(node('span', 'axes-corner'));
   rows.forEach((row, index) => {
     const label = node('div', `axis-label${rows.length === 2 ? (index ? ' is-right' : ' is-left') : ''}`);
-    const face = node('span', 'axis-avatar');
+    label.dataset.role = row.role;
+    // One's own face: tapped to choose the character again (only here, on the two axes).
+    const own = row.role === state.role && Boolean(row.avatar);
+    const face = node(own ? 'button' : 'span', `axis-avatar${own ? ' is-changeable' : ''}`);
     if (row.avatar) face.append(avatarImage(row.avatar));
+    if (own) {
+      face.type = 'button';
+      face.style.setProperty('--c', colorOfRole(row.role));
+      face.setAttribute('aria-label', `キャラを選び直す（いまは${AVATARS[row.avatar].label}）`);
+      face.addEventListener('click', chooseAvatarAgain);
+    }
     const meta = node('span', 'axis-meta');
     const who = node('span', 'axis-who', PEOPLE[row.role].name);
     if (row.role === state.role) who.append(node('small', '', 'あなた'));
@@ -3217,11 +3379,17 @@ function renderAxes() {
         }));
       }
       // A heart on a choice: on this person's own, one the other person sent; on the other's, one
-      // this person sent.
-      if (stop.scene === 'meeting' || ['cafe', 'dinner'].includes(stop.scene)) {
+      // this person sent. None once the two axes are one (everything is shared then).
+      if (!one && (stop.scene === 'meeting' || ['cafe', 'dinner'].includes(stop.scene))) {
         const from = row.role === state.role ? otherRole(state.role) : state.role;
         if (from && likedBy(from, markIdOf(stop))) {
-          const heart = node('span', `axis-like${row.role === state.role ? ' is-received' : ''}`, '♥');
+          const fresh = state.newHearts.has(`${from}:${markIdOf(stop)}`);
+          const heart = node('span', `axis-like${row.role === state.role ? ' is-received' : ''}${fresh ? ' is-arriving' : ''}`);
+          heart.innerHTML = HEART_SVG;
+          heart.dataset.likeId = markIdOf(stop);
+          heart.dataset.from = from;
+          heart.style.setProperty('--heart', colorOfRole(from));
+          heart.setAttribute('role', 'img');
           heart.setAttribute('aria-label', row.role === state.role ? `${PEOPLE[from].name}から♥` : '♥を送ったよ');
           ball.append(heart);
         }
@@ -3238,6 +3406,9 @@ function renderAxes() {
   });
   body.style.height = `${bottom}px`;
   track.append(body);
+  state.newHearts.clear();
+  // New hearts fly in from their sender's face in the names above, then land.
+  track.querySelectorAll('.axis-like.is-arriving').forEach(deliverHeart);
   if (one || split) {
     // Both names come together over the one axis (and part with it).
     const and = node('span', 'axes-and');

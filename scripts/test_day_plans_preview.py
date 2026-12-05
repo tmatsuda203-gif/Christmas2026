@@ -75,6 +75,16 @@ class DayPlansTests(unittest.TestCase):
         _, plans, _ = day_plans_preview.reset_person('snowman')
         self.assertNotIn('likes', plans['snowman'])
 
+    def test_a_character_is_chosen_again_only_from_the_one_held(self):
+        write_plan('snowman', {'avatar': 'elf', 'plan': None})
+        write_plan('reindeer', {'avatar': 'tree', 'plan': None})
+        day_plans_preview.mark({'op': 'mark', 'role': 'snowman', 'kind': 'likes', 'id': 'roppongi', 'on': True})
+        status, plans, _ = day_plans_preview.change_avatar({'op': 'change-avatar', 'role': 'snowman', 'from': 'elf', 'avatar': 'polarbear'})
+        self.assertEqual((status, plans['snowman']['avatar'], plans['snowman']['likes']), (200, 'polarbear', ['roppongi']))
+        self.assertEqual(day_plans_preview.change_avatar({'role': 'snowman', 'from': 'elf', 'avatar': 'gingerbread'})[0], 409, 'Only from the one held')
+        self.assertEqual(day_plans_preview.change_avatar({'role': 'snowman', 'from': 'polarbear', 'avatar': 'tree'})[0], 409, "Never the other person's")
+        self.assertEqual(day_plans_preview.change_avatar({'role': 'snowman', 'from': 'polarbear', 'avatar': 'santa'})[0], 400)
+
     def test_reset_starts_a_person_over(self):
         write_plan('snowman', {'avatar': 'elf', 'plan': None})
         status, plans, _ = day_plans_preview.reset_person('snowman')

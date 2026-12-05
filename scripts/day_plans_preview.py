@@ -100,6 +100,24 @@ def write_plan(role, raw):
         return 200, dict(_plans), None
 
 
+def change_avatar(body):
+    """Choose a character again: { op: 'change-avatar', role, from, avatar }. Only from the one the slot
+    holds, never to the other person's (same rules as server/day-plans). Returns (status, plans, error)."""
+    body = body if isinstance(body, dict) else {}
+    role, avatar = body.get('role'), body.get('avatar')
+    if role not in ROLES or avatar not in AVATARS:
+        return 400, read_plans(), '送信内容が正しくありません'
+    with _lock:
+        entry = _plans.get(role)
+        if not entry or not entry.get('avatar') or entry['avatar'] != body.get('from'):
+            return 409, dict(_plans), 'キャラクターが変わっていたよ。開き直してね'
+        other = next(key for key in ROLES if key != role)
+        if _avatar(other) == avatar:
+            return 409, dict(_plans), '相手が選んでいるキャラクターだよ'
+        _plans[role] = {**entry, 'avatar': avatar}
+        return 200, dict(_plans), None
+
+
 # Marks one person puts on the shared day, kept with their slot through later saves (starting over
 # clears them): 'likes' (hearts sent for the other person's choices) and 'reserved' (stores of the
 # day they have booked). Same rules as server/day-plans.
