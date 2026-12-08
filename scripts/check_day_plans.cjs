@@ -5,7 +5,7 @@ const vm = require('node:vm');
 const { createModuleLoader } = require('./module_harness.cjs');
 const root = path.join(__dirname, '..');
 const load = createModuleLoader(vm.createContext({ Response, URL, TextEncoder }));
-const { createDayPlansSync } = load(path.join(root, 'public/lab/day-plans-sync.js'));
+const { createDayPlansSync } = load(path.join(root, 'public/day/day-plans-sync.js'));
 const { DayPlansStore } = load(path.join(root, 'server/day-plans/day-plans-object.js'));
 const { handleDayPlans } = load(path.join(root, 'worker.js'));
 const clone = value => value === undefined ? undefined : JSON.parse(JSON.stringify(value));
@@ -138,7 +138,7 @@ async function checkAtomicStore() {
   assert.equal((await handleDayPlans({ method: 'POST' }, env)).status, 503, 'Missing atomic binding never acknowledges unsafe writes');
 }
 async function checkConfirmFlow() {
-  const source = fs.readFileSync(path.join(root, 'public/lab/day-builder.js'), 'utf8');
+  const source = fs.readFileSync(path.join(root, 'public/day/day-builder.js'), 'utf8');
   const code = source.slice(source.indexOf('async function confirmPlan()'), source.indexOf('// revealIn: after a blizzard'));
   for (const reduced of [true, false]) for (const result of ['shared', 'pending', 'failed', 'rejected']) {
     let opened = 0, spoken = '', depth = null;

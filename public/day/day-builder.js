@@ -1,5 +1,6 @@
-// Prototype: hang an area on the tree's star and cafe / dinner ornaments on its hooks,
-// then confirm to see both people's choices side by side on one time line running down the page.
+// The day builder (「12/23をつくる」, the site's front page): hang an area on the tree's star and
+// cafe / dinner ornaments on its hooks, then confirm to see both people's choices side by side on
+// one time line running down the page.
 // Reads the published area fragments; it never writes to them or to the shared schedule.
 import { createDayPlansSync } from './day-plans-sync.js';
 import { WALK_MAPS } from '../js/walk-map/walk-maps.js';
@@ -1457,7 +1458,7 @@ async function changeStores(body) {
 // site's server) by scripts/build_day_stores.py. Each is sent to the shared stores once: the server
 // remembers which, so one that someone removed does not come back.
 async function loadListedStores() {
-  const listed = await fetch(new URL('lab/day-stores.json', BASE), { cache: 'no-store' })
+  const listed = await fetch(new URL('day/day-stores.json', BASE), { cache: 'no-store' })
     .then(response => (response.ok ? response.json() : [])).catch(() => []);
   state.listed = Array.isArray(listed) ? listed.filter(store => store?.id) : [];
   state.listedPhotos = new Map(state.listed.filter(store => typeof store.photo === 'string').map(store => [store.id, store.photo]));

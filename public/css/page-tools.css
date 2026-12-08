@@ -61,7 +61,7 @@ html { scroll-padding-block: 1rem calc(6rem + env(safe-area-inset-bottom, 0px));
 .page-tools-jumps { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .5rem; }
 .page-tools-jumps [data-tools-jump="route"] { grid-column: 1 / -1; }
 .page-tools .page-tools-secondary { width: 100%; margin-top: .5rem; }
-/* The way back to 「12/23をつくる」 (lab/day-builder.html), the site's front page. */
+/* The way back to 「12/23をつくる」 (day/day-builder.html), the site's front page. */
 .page-tools .page-tools-builder {
   display: flex;
   align-items: center;

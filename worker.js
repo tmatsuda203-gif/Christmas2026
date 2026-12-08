@@ -40,7 +40,7 @@ export async function handleSchedule(request, env) {
   });
 }
 
-// The day builder (public/lab/day-builder.html) reads one Tabelog store page per pasted link.
+// The day builder (public/day/day-builder.html) reads one Tabelog store page per pasted link.
 // Replies are cached in the existing KV binding when it is present.
 export async function handleTabelog(request, env) {
   return handleTabelogRequest(request, {

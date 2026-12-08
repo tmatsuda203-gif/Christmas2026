@@ -33,7 +33,7 @@ class PreviewHandler(SimpleHTTPRequestHandler):
             return self.send_plans()
         return super().do_GET()
 
-    # Prototype only: the two people's confirmed plans and shared stores, kept in memory while
+    # The day builder only: the two people's confirmed plans and shared stores, kept in memory while
     # this server runs. A body with "op" changes the stores ("seed-stores" adds the area pages'
     # listed stores once each), a person's marks ("mark"), their character ("change-avatar") or
     # starts them over ("reset-person"); any other sets a plan. The rules: day_plans_preview.py.
@@ -64,7 +64,7 @@ class PreviewHandler(SimpleHTTPRequestHandler):
                  'seeded': day_plans_preview.read_seeded()}
         return self.send_json(status, {**reply, 'error': error} if error else reply)
 
-    # Prototype only (public/lab/day-builder.html): one Tabelog store page per pasted link.
+    # The day builder only (public/day/day-builder.html): one Tabelog store page per pasted link.
     def send_tabelog(self):
         url = parse_qs(urlsplit(self.path).query).get('url', [''])[0]
         if not normalize(url):

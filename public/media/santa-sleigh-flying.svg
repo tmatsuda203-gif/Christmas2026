@@ -1,7 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 120" fill="#060912">
   <!-- santa-sleigh.svg in motion, for the day builder: the reindeer gallop (legs reaching and
        gathering, a little rise and fall, each a beat apart), the lead one's nose glows, the sleigh
-       rides up and down and Santa waves. Shown only while it flies (lab/day-builder.css). -->
+       rides up and down and Santa waves. Shown only while it flies (day/day-builder.css). -->
   <style>
     .deer { animation: deer-bob .5s ease-in-out infinite alternate; }
     .front { transform-box: fill-box; transform-origin: 100% 0; animation: front-swing .5s ease-in-out infinite alternate; }

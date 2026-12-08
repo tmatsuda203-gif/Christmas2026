@@ -382,7 +382,7 @@ async function checkScheduleGateway() {
   await assert.rejects(broken.read(), /Invalid schedule response/);
 }
 
-// The day builder (public/lab/day-builder.html): Tabelog link bubbles and the two people's plans.
+// The day builder (public/day/day-builder.html): Tabelog link bubbles and the two people's plans.
 async function checkDayBuilderApis() {
   const base = 'https://tabelog.com/tokyo/A1317/A131708/13184730/';
   const page = '<meta property="og:image" content="https://tblg.k-img.com/a.jpg?t=1&amp;v=2">'

@@ -1,4 +1,4 @@
-"""Keep the two people's confirmed day plans and shared stores for the day-builder prototype
+"""Keep the two people's confirmed day plans and shared stores for the day builder
 (local preview only). Same rules as server/day-plans; keep both in step.
 
 Plans and stores live in memory while the preview server runs. Each person holds one of two slots

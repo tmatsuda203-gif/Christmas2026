@@ -1,7 +1,7 @@
 """Make the day builder's listed stores from the area pages (run on a PC that can read Tabelog).
 
 Tabelog refuses the production server, so the cafes and dinners already listed on the area pages
-are read here instead, once, and written to public/lab/day-stores.json. The day builder adds each
+are read here instead, once, and written to public/day/day-stores.json. The day builder adds each
 of them to the two people's shared stores the first time it sees it (the server remembers which,
 so a store someone removed does not come back).
 
@@ -32,7 +32,7 @@ import tabelog_preview
 
 ROOT = Path(__file__).resolve().parents[1]
 CONTENT = ROOT / 'public' / 'content'
-OUTPUT = ROOT / 'public' / 'lab' / 'day-stores.json'
+OUTPUT = ROOT / 'public' / 'day' / 'day-stores.json'
 WALK_MAPS = ROOT / 'public' / 'js' / 'walk-map' / 'walk-maps.js'
 PHOTO_PICKS = ROOT / 'scripts' / 'day_store_photos.json'
 SEARCH_URL = 'https://tabelog.com/tokyo/rstLst/?sw={}'

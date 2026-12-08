@@ -1,4 +1,4 @@
-"""Read one Tabelog store page for the day-builder prototype (local preview only).
+"""Read one Tabelog store page for the day builder (local preview only).
 
 Only a store's top page is fetched, once per URL a person pastes. The result keeps what the page
 offers for link previews and its structured data (name, main photo, place, genre, rating) and the

@@ -1,4 +1,5 @@
-/* Prototype: hang store bubbles on a tree, then compare both people's days on two time axes. */
+/* The day builder (「12/23をつくる」, the site's front page): hang store bubbles on a tree, then
+   compare both people's days on two time axes. */
 :root {
   color-scheme: dark;
   --ink: #f6f1ff;

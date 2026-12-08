@@ -9,7 +9,7 @@
   <script>
     // The front page is 「12/23をつくる」. The list opens from it (?list) or for an area (#area);
     // once open it keeps an area in the address, so a reload stays on the list.
-    if (!location.hash && !new URLSearchParams(location.search).has('list')) location.replace('lab/day-builder.html');
+    if (!location.hash && !new URLSearchParams(location.search).has('list')) location.replace('day/day-builder.html');
   </script>
   <link rel="stylesheet" href="css/style.css">
   <link rel="stylesheet" href="css/sky-weather.css">
@@ -147,7 +147,7 @@
         <h2 id="page-tools-title" tabindex="-1">ページ操作</h2>
         <button class="page-tools-close" type="button" data-tools-close aria-label="操作パネルを閉じる">閉じる</button>
       </header>
-      <a class="page-tools-builder" href="lab/day-builder.html">12/23をつくる</a>
+      <a class="page-tools-builder" href="day/day-builder.html">12/23をつくる</a>
       <label class="page-tools-label" for="page-tools-area">エリア</label>
       <select id="page-tools-area" data-tools-area></select>
       <nav aria-label="表示中のエリアの予定へ移動">

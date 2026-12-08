@@ -1,4 +1,4 @@
-// Reads one Tabelog store page for the day builder (public/lab/day-builder.html).
+// Reads one Tabelog store page for the day builder (public/day/day-builder.html).
 // The same rules serve the local preview in scripts/tabelog_preview.py; keep both in step.
 // Only a store's top page is read. The reply keeps what the page offers for link previews and its
 // structured data (name, main photo, genre, rating, place) and the store's own PR comment.

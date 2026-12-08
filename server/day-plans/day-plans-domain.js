@@ -1,5 +1,5 @@
 // The two people's confirmed day plans and their shared stores for the day builder
-// (public/lab/day-builder.html).
+// (public/day/day-builder.html).
 // The same rules serve the local preview in scripts/day_plans_preview.py; keep both in step.
 // Each person holds one of two slots with the character they chose and a plan: the chosen area and
 // snapshots of the cafe and dinner stores, so the other person can see a store that was added

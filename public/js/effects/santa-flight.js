@@ -1,6 +1,6 @@
 // Santa's sleigh crossing the night sky from the right, shaking gold dust off its back that stays
 // where it fell and fades. Shared by the itinerary (sky-effects.js) and the day builder
-// (lab/day-meteors.js). The 7-second flight itself is CSS: .santa-sleigh.is-flying (css/sky-weather.css).
+// (day/day-meteors.js). The 7-second flight itself is CSS: .santa-sleigh.is-flying (css/sky-weather.css).
 // By default it sinks a little on its way, nose down (-5deg), starting 7-16% down the sky. A page may
 // give its own: route { tilt (degrees), drop (how far it goes down, a CSS length; negative goes up),
 // from and spread (the start, % down the sky), gifts (now and then a present tumbles out of the
