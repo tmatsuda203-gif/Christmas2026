@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="theme-color" content="#15132b">
+  <title>クリスマスのしおり</title>
+  <link rel="stylesheet" href="/css/sky-weather.css">
+  <link rel="stylesheet" href="/css/login.css">
+</head>
+<body>
+  <div class="login-meteors" aria-hidden="true"><span class="shooting-star"></span></div>
+  <div class="login-snow sky-snow" aria-hidden="true">
+    <span></span><span></span><span></span><span></span>
+    <span></span><span></span><span></span><span></span>
+    <span></span><span></span><span></span><span></span>
+    <span></span><span></span><span></span><span></span>
+    <span></span><span></span><span></span><span></span>
+    <span></span><span></span><span></span><span></span>
+    <span></span><span></span><span></span><span></span>
+    <span></span><span></span><span></span><span></span>
+    <span></span><span></span><span></span><span></span>
+    <span></span><span></span><span></span><span></span>
+    <span></span><span></span><span></span><span></span>
+    <span></span><span></span><span></span><span></span>
+  </div>
+  <main class="login-card" aria-labelledby="login-title">
+    <svg class="login-garland" viewBox="0 0 360 46" aria-hidden="true" focusable="false">
+      <defs>
+        <filter id="login-glow" x="-150%" y="-100%" width="400%" height="300%">
+          <feGaussianBlur stdDeviation="2.6" result="blur"/>
+          <feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
+        </filter>
+      </defs>
+      <path class="login-wire" d="M0 6Q60 44 120 10Q180 44 240 10Q300 44 360 6"/>
+      <g class="login-bulb" transform="translate(30 20.5) rotate(-6)"><rect x="-2.2" y="-1" width="4.4" height="4" rx="1"/><ellipse cx="0" cy="9" rx="4.2" ry="6" filter="url(#login-glow)"/></g>
+      <g class="login-bulb" transform="translate(60 26) rotate(3)"><rect x="-2.2" y="-1" width="4.4" height="4" rx="1"/><ellipse cx="0" cy="9" rx="4.2" ry="6" filter="url(#login-glow)"/></g>
+      <g class="login-bulb" transform="translate(90 22.5) rotate(-4)"><rect x="-2.2" y="-1" width="4.4" height="4" rx="1"/><ellipse cx="0" cy="9" rx="4.2" ry="6" filter="url(#login-glow)"/></g>
+      <g class="login-bulb" transform="translate(150 22.75) rotate(5)"><rect x="-2.2" y="-1" width="4.4" height="4" rx="1"/><ellipse cx="0" cy="9" rx="4.2" ry="6" filter="url(#login-glow)"/></g>
+      <g class="login-bulb" transform="translate(180 27) rotate(-3)"><rect x="-2.2" y="-1" width="4.4" height="4" rx="1"/><ellipse cx="0" cy="9" rx="4.2" ry="6" filter="url(#login-glow)"/></g>
+      <g class="login-bulb" transform="translate(210 22.75) rotate(6)"><rect x="-2.2" y="-1" width="4.4" height="4" rx="1"/><ellipse cx="0" cy="9" rx="4.2" ry="6" filter="url(#login-glow)"/></g>
+      <g class="login-bulb" transform="translate(270 22.5) rotate(-5)"><rect x="-2.2" y="-1" width="4.4" height="4" rx="1"/><ellipse cx="0" cy="9" rx="4.2" ry="6" filter="url(#login-glow)"/></g>
+      <g class="login-bulb" transform="translate(300 26) rotate(2)"><rect x="-2.2" y="-1" width="4.4" height="4" rx="1"/><ellipse cx="0" cy="9" rx="4.2" ry="6" filter="url(#login-glow)"/></g>
+      <g class="login-bulb" transform="translate(330 20.5) rotate(-6)"><rect x="-2.2" y="-1" width="4.4" height="4" rx="1"/><ellipse cx="0" cy="9" rx="4.2" ry="6" filter="url(#login-glow)"/></g>
+    </svg>
+    <p class="login-date"><time datetime="2026-12-23">12.23</time></p>
+    <h1 id="login-title">クリスマスのしおり</h1>
+    <form action="/login" method="post">
+      <label for="login-aikotoba">あいことば</label>
+      <input id="login-aikotoba" name="aikotoba" type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="go" required minlength="4" maxlength="256" aria-describedby="login-message">
+      <p class="login-message" id="login-message" role="status" aria-live="polite"><!-- login-message --></p>
+      <button type="submit">ひらく</button>
+    </form>
+    <p class="login-note">ログインは7日間有効だよ</p>
+  </main>
+</body>
+</html>

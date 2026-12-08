@@ -1,0 +1,10 @@
+/.library-*/
+/.wrangler/
+/node_modules/
+/.dev.vars
+/.dev.vars.*
+/.env
+/.env.*
+/.tmp-*
+__pycache__/
+*.pyc

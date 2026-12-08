@@ -1,0 +1,2397 @@
+/* Prototype: hang store bubbles on a tree, then compare both people's days on two time axes. */
+:root {
+  color-scheme: dark;
+  --ink: #f6f1ff;
+  --muted: #b9b0d6;
+  --gold: #f4d394;
+  --late: #ff8282;
+  --glass: rgba(255, 255, 255, .08);
+  --glass-line: rgba(255, 255, 255, .16);
+  /* The tag paper (heading tag, bookings ticket, heart sticker): a warm, toned-down cream, so it
+     sits in the night as paper lit by the room instead of glowing white against it. */
+  --tag-paper: linear-gradient(170deg, #dccdb1, #cbb693);
+  --tag-paper-face: #dccdb1;
+  --tag-card: #e3d6bd;
+  /* One round gothic for the whole page, soft like the room: Zen Maru Gothic (loaded in
+     day-builder.html), else the Mac's and iPhone's own round gothic, else the system's. */
+  --round: "Zen Maru Gothic", "Hiragino Maru Gothic ProN", "BIZ UDPGothic", "Hiragino Sans", "Yu Gothic", "Meiryo", sans-serif;
+}
+*, *::before, *::after { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; }
+body {
+  overflow: hidden;
+  overscroll-behavior: none;
+  font-family: var(--round);
+  font-weight: 500;
+  color: var(--ink);
+  background:
+    radial-gradient(ellipse at 72% 14%, #3b3560aa, transparent 60%),
+    radial-gradient(ellipse at 10% 100%, #4a2a3a88, transparent 55%),
+    linear-gradient(156deg, #0c1529, #1b1a33 55%, #30202e);
+  -webkit-tap-highlight-color: transparent;
+}
+/* The night, as on the login page: two layers of cream stars twinkling slowly and the shared snow
+   crystals (css/sky-weather.css); a shooting star, Santa's sleigh or a meteor shower now and then
+   (day-meteors.js, drawn by the shared .shooting-star and .santa-sleigh). All behind the page. */
+.night-stars, .night-meteors, .night-snow, .ground { position: fixed; pointer-events: none; }
+.night-stars, .night-meteors, .night-snow { inset: 0; overflow: hidden; }
+.night-stars::before, .night-stars::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 2px;
+  height: 2px;
+  border-radius: 50%;
+}
+.night-stars::before {
+  box-shadow:
+    8vw 12vh #fff6e0cc, 22vw 6vh #fff6e099, 37vw 18vh #fff6e077, 54vw 9vh #fff6e0bb,
+    71vw 15vh #fff6e088, 88vw 7vh #fff6e0cc, 93vw 28vh #fff6e066, 4vw 36vh #fff6e077,
+    15vw 58vh #fff6e055, 84vw 52vh #fff6e077, 96vw 74vh #fff6e055, 6vw 82vh #fff6e066;
+  animation: night-twinkle 5s ease-in-out infinite alternate;
+}
+.night-stars::after {
+  width: 1px;
+  height: 1px;
+  box-shadow:
+    13vw 24vh #fff, 29vw 31vh #fff, 46vw 4vh #fff, 63vw 26vh #fff, 79vw 34vh #fff,
+    90vw 18vh #fff, 3vw 64vh #fff, 11vw 92vh #fff, 89vw 88vh #fff, 75vw 64vh #fff;
+  animation: night-twinkle 7s 1.5s ease-in-out infinite alternate-reverse;
+}
+@keyframes night-twinkle { from { opacity: .3; } to { opacity: .95; } }
+/* The sleigh in motion (media/santa-sleigh-flying.svg: its own galloping and waving) is drawn
+   only while it flies: between flights it is not there at all, so its picture's animations cost
+   nothing. */
+.night-meteors .santa-sleigh:not(.is-flying) { display: none; }
+.night-snow { opacity: .7; }
+.night-snow.sky-snow span { animation-play-state: running; }
+/* The view behind the tree (day-skyline.js): Santa Claus Village, or the area on the star, fading
+   between them. Its windows blink slowly, the landmarks glow, the river shimmers and a train
+   crosses now and then.
+   --u is one unit of a scene's picture (400 x 300, fitted to the box: xMidYMax meet), so the
+   layers of its moving parts (day-skyline.js: liftMovers) sit and travel exactly over it. */
+.skyline { position: fixed; inset: auto 0 0; height: 62vh; pointer-events: none; container-type: size; --u: min(100cqw / 400, 100cqh / 300); }
+/* A scene that has faded out is not drawn at all (visibility, after the fade), so the five
+   hidden ones cost nothing; its gradients stay usable by the shown scene. */
+.skyline-scene { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; opacity: 0; visibility: hidden; transition: opacity 1.4s ease, visibility 0s 1.4s; }
+.skyline-scene.is-shown { opacity: 1; visibility: visible; transition: opacity 1.4s ease; }
+.skyline-picture { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+/* After やり直す (day-builder.js: holdScenery): the village comes in slowly, a moment after the town has begun to go. */
+.skyline.is-gentle .skyline-scene.is-shown { transition: opacity 2.6s ease .3s; }
+/* Once faded out, a scene's animations are removed altogether (day-skyline.js). */
+.skyline .skyline-scene.is-off * { animation: none; }
+.skyline .glow-warm { filter: drop-shadow(0 0 3px rgba(255, 170, 90, .55)); }
+.skyline .glow-cool { filter: drop-shadow(0 0 3px rgba(170, 195, 255, .6)); }
+/* What moves is a layer of its own for each rhythm, drawn once, then only faded and moved as a
+   whole, so it runs smoothly without the picture being drawn again. Its parts keep
+   their own fades for when nothing moves; moving, the layer's fade is theirs (.lit). */
+.skyline-layer { position: absolute; overflow: visible; }
+@media (prefers-reduced-motion: no-preference) {
+  .skyline-layer .lit { opacity: 1; }
+}
+.skyline-layer.blink { animation: window-blink 6s ease-in-out infinite; }
+.skyline-layer.b1 { animation-duration: 5s; }
+.skyline-layer.b2 { animation-duration: 7.5s; animation-delay: -2s; }
+.skyline-layer.b3 { animation-duration: 9s; animation-delay: -4.5s; }
+@keyframes window-blink { 0%, 100% { opacity: .9; } 50% { opacity: .12; } }
+.skyline-layer.shimmer { animation: shimmer 3.5s ease-in-out infinite alternate; }
+.skyline-layer.s2 { animation-duration: 4.5s; animation-delay: -1.5s; }
+.skyline-layer.s3 { animation-duration: 5.5s; animation-delay: -3s; }
+@keyframes shimmer { from { opacity: .08; transform: translateX(calc(-3 * var(--u))); } to { opacity: .5; transform: translateX(calc(3 * var(--u))); } }
+.skyline-layer.train { animation: train 24s linear infinite; }
+@keyframes train { 0% { transform: translateX(calc(-260 * var(--u))); } 45%, 100% { transform: translateX(calc(760 * var(--u))); } }
+/* Santa Claus Village: waving northern lights, chimney smoke, flickering cabin windows. */
+/* The aurora is its own layer: it sways and breathes by moving and fading that layer only, so it
+   runs smoothly and the picture is not drawn again. */
+.skyline-aurora svg { display: block; width: 100%; height: 100%; overflow: visible; transform-origin: 50% 0; animation: aurora-sway 26s ease-in-out infinite alternate, aurora-breathe 9s ease-in-out infinite alternate; will-change: transform, opacity; }
+@keyframes aurora-sway { from { transform: translateX(-14px) skewX(-2.5deg) scaleY(.97); } to { transform: translateX(14px) skewX(2.5deg) scaleY(1.03); } }
+@keyframes aurora-breathe { from { opacity: .62; } to { opacity: .9; } }
+.skyline-aurora:not(.is-shown) svg { animation-play-state: paused; }
+/* Each puff is a layer of its own, centred on it, so it swells about its own middle. */
+.skyline-layer.smoke { opacity: 0; animation: smoke 6s ease-out infinite; transform-origin: 50% 50%; }
+.skyline-layer.m2 { animation-delay: -2s; }
+.skyline-layer.m3 { animation-delay: -4s; }
+@keyframes smoke { 0% { opacity: 0; transform: translate(0, 0) scale(.6); } 20% { opacity: .35; } 100% { opacity: 0; transform: translate(calc(6 * var(--u)), calc(-22 * var(--u))) scale(1.6); } }
+.skyline-layer.cabin-window { animation: cabin-flicker 4s ease-in-out infinite alternate; }
+@keyframes cabin-flicker { from { opacity: .95; } 60% { opacity: .75; } to { opacity: .9; } }
+/* A faint snowy glow where the tree stands. */
+.ground {
+  inset: auto 0 0;
+  height: 30vh;
+  background:
+    radial-gradient(ellipse 75% 55% at 50% 100%, rgba(232, 238, 255, .2), rgba(232, 238, 255, .06) 55%, transparent 76%),
+    radial-gradient(ellipse 30% 22% at 50% 92%, rgba(255, 231, 179, .1), transparent 70%);
+}
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+button { font: inherit; color: inherit; }
+:focus-visible { outline: 2px solid var(--gold); outline-offset: 3px; }
+
+/* Layout: header, then the tree. Bubbles float in the space that remains. */
+.stage {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.top {
+  display: grid;
+  gap: .5rem;
+  width: min(100%, 44rem);
+  margin: 0 auto;
+  padding: max(.75rem, env(safe-area-inset-top)) 1rem .25rem;
+}
+.title-row { display: flex; align-items: center; justify-content: space-between; gap: .4rem; }
+.top-actions { display: flex; gap: .4rem; }
+.eyebrow { margin: 0; font-size: .62rem; letter-spacing: .18em; color: var(--muted); text-transform: uppercase; }
+h1 { margin: .1rem 0 0; font-family: var(--round); font-size: 1.35rem; font-weight: 600; letter-spacing: .06em; }
+.pill {
+  padding: .35rem .8rem;
+  border: 1px solid var(--glass-line);
+  border-radius: 999px;
+  background: var(--glass);
+  font-size: .72rem;
+  white-space: nowrap;
+  cursor: pointer;
+}
+a.pill { color: inherit; text-decoration: none; }
+.pill[data-open-axes] { border-color: #f4d39488; color: var(--gold); }
+.pill[hidden] { display: none; }
+.top-date { margin: 0; font-family: var(--round); font-size: .72rem; letter-spacing: .14em; color: var(--muted); white-space: nowrap; }
+/* "…": the actions seldom needed (start over, the old site, log out), out of the way of the steps.
+   The axes' one opens upward. While one is open the stage comes over the ornaments. */
+.more { position: relative; }
+.more-toggle {
+  display: grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  border: 1px solid var(--glass-line);
+  border-radius: 50%;
+  background: var(--glass);
+  list-style: none;
+  cursor: pointer;
+}
+.more-toggle::-webkit-details-marker { display: none; }
+.more-toggle span, .more-toggle span::before, .more-toggle span::after { width: .22rem; height: .22rem; border-radius: 50%; background: var(--ink); }
+.more-toggle span { position: relative; }
+.more-toggle span::before, .more-toggle span::after { content: ""; position: absolute; top: 0; }
+.more-toggle span::before { left: -.36rem; }
+.more-toggle span::after { left: .36rem; }
+.more[open] .more-toggle { border-color: #f4d39488; background: #f4d3941f; }
+.more-list {
+  position: absolute;
+  top: calc(100% + .4rem);
+  right: 0;
+  z-index: 2;
+  display: grid;
+  min-width: 9.5rem;
+  padding: .3rem;
+  border: 1px solid var(--glass-line);
+  border-radius: 1rem;
+  background: #1d1b33;
+  box-shadow: 0 .8rem 2rem rgba(0, 0, 0, .5);
+}
+/* Only as it opens: the list of a closed menu is never drawn, so an animation there could stay
+   waiting to begin and keep the page drawing every frame. */
+.more[open] .more-list { animation: more-in .18s ease-out; }
+.more.is-up .more-list { top: auto; bottom: calc(100% + .4rem); }
+@keyframes more-in { from { opacity: 0; transform: translateY(-.3rem); } }
+.more-list > :is(button, a) {
+  padding: .55rem .8rem;
+  border: 0;
+  border-radius: .7rem;
+  background: none;
+  font-size: .8rem;
+  text-align: left;
+  color: var(--ink);
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.more-list > :is(button, a):hover, .more-list > :is(button, a):focus-visible { background: var(--glass); }
+.more-list > [hidden] { display: none; }
+.more-list > .is-quiet { color: var(--muted); }
+.more-list > .is-danger { color: #ffb3b3; }
+.more-list > :disabled { opacity: .6; cursor: progress; }
+.stage:has(.more[open]) { z-index: 7; }
+/* The three steps, each with its picture: the one now chosen in gold, the ones done ticked. */
+.chips { display: flex; gap: .4rem; }
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: .3rem;
+  padding: .35rem .7rem;
+  border: 1px solid var(--glass-line);
+  border-radius: 999px;
+  background: rgba(12, 14, 30, .35);
+  font-size: .74rem;
+  white-space: nowrap;
+  color: var(--muted);
+  cursor: pointer;
+  transition: background .2s, color .2s, border-color .2s, box-shadow .2s;
+}
+.chip svg { flex: none; width: 1rem; height: 1rem; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.chip span { overflow: hidden; text-overflow: ellipsis; }
+.chip[aria-pressed="true"] { color: #1b1730; background: var(--gold); border-color: var(--gold); box-shadow: 0 0 .9rem #f4d39455; }
+.chip.is-done:not([aria-pressed="true"]) { color: var(--ink); border-color: #f4d39466; }
+.chip.is-done::after { content: "✓"; font-size: .7rem; color: var(--gold); }
+.chip.is-done[aria-pressed="true"]::after { color: inherit; }
+/* Sharing: a pill in the date's place on the tree while a save waits or went wrong (and briefly
+   after one lands), and a line under the axes' title. The dot takes the tone's colour. */
+.sync-slot { display: flex; min-width: 0; }
+.sync-slot:empty { display: none; }
+.sync-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: .4rem;
+  min-width: 0;
+  padding: .35rem .8rem;
+  border: 1px solid var(--glass-line);
+  border-radius: 999px;
+  background: var(--glass);
+  font: inherit;
+  font-size: .72rem;
+  color: var(--ink);
+  white-space: nowrap;
+  animation: sync-in .3s ease-out both;
+}
+button.sync-pill { cursor: pointer; }
+.sync-head { overflow: hidden; text-overflow: ellipsis; }
+.sync-status { display: flex; align-items: flex-start; gap: .45rem; margin: .35rem 0 0; color: var(--muted); font-size: .74rem; }
+.sync-status:empty { display: none; }
+.sync-status .sync-dot { margin-top: .42em; }
+:is(.sync-pill, .sync-status) { --tone: var(--gold); }
+:is(.sync-pill, .sync-status).is-off { --tone: var(--muted); }
+:is(.sync-pill, .sync-status).is-warn { --tone: #ffa98a; }
+.sync-pill.is-warn { border-color: #ffa98a66; }
+.sync-pill.is-ok { border-color: #f4d39466; color: var(--gold); }
+.sync-dot { flex: none; width: .45rem; height: .45rem; border-radius: 50%; background: var(--tone); box-shadow: 0 0 .4rem var(--tone); }
+.is-off > .sync-dot { box-shadow: none; }
+.is-wait > .sync-dot { animation: sync-wait 1.4s ease-in-out infinite alternate; }
+.is-ok > .sync-dot { width: auto; height: auto; margin-top: 0; background: none; box-shadow: none; color: var(--tone); }
+.is-ok > .sync-dot::before { content: "✓"; }
+@keyframes sync-in { from { opacity: 0; transform: translateY(-.25rem); } }
+@keyframes sync-wait { from { opacity: .35; } }
+@media (prefers-reduced-motion: reduce) {
+  .sync-pill, .is-wait > .sync-dot { animation: none; }
+}
+.hint { margin: 0; min-height: 1.2em; font-size: .8rem; }
+.hint strong { color: var(--gold); font-weight: 600; }
+
+/* The tree: the star takes the area, the ornaments hang in time order from the top.
+   It stands at the bottom, just above the link bar (and the confirm button once shown).
+   --reserve keeps a band between the hint and the star for the store ornaments' rows. */
+.tree-wrap {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  gap: .2rem;
+  min-height: 0;
+  padding-bottom: calc(max(.6rem, env(safe-area-inset-bottom)) + 3.3rem);
+}
+.stage.has-finish { --reserve: 29.6rem; }
+.stage.has-finish .tree-wrap { padding-bottom: calc(max(.6rem, env(safe-area-inset-bottom)) + 6.9rem); }
+.tree {
+  position: relative;
+  width: min(94vw, 36rem, calc((100dvh - var(--reserve, 26rem)) * .833));
+  aspect-ratio: 300 / 360;
+  container-type: inline-size;
+}
+.tree-art { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.tree-string { position: absolute; inset: 0; pointer-events: none; }
+/* The garland twinkles from warm white to pink half faded and back (2.4 s, easing in and out): a
+   warm copy and a pink one over it, each only faded as a layer, so the tree is not drawn again.
+   Together their fades give the same colour and fade at every moment. */
+.garland { fill: none; stroke: #ffe7b3; stroke-width: 4.5; stroke-linecap: round; stroke-dasharray: 0 11; }
+.tree-lights.is-pink .garland { stroke: #ffd0e4; }
+.tree-lights.is-pink { opacity: 0; }
+/* The tree's lights move only while the tree can be seen (not behind the room or the two axes): an
+   animation begun out of sight may be left to the page to draw on every frame instead of only
+   being blended, so each begins anew as the tree shows. */
+body:not(.is-identifying, .is-axes) .tree-lights { animation: garland-warm 2.4s linear infinite; }
+body:not(.is-identifying, .is-axes) .tree-lights.is-pink { animation-name: garland-pink; }
+@keyframes garland-warm { 0%, 100% { opacity: 1; } 8.33%, 91.67% { opacity: .973; } 16.67%, 83.33% { opacity: .868; } 25%, 75% { opacity: .633; } 33.33%, 66.67% { opacity: .305; } 41.67%, 58.33% { opacity: .071; } 50% { opacity: 0; } }
+@keyframes garland-pink { 0%, 100% { opacity: 0; } 8.33%, 91.67% { opacity: .055; } 16.67%, 83.33% { opacity: .208; } 25%, 75% { opacity: .387; } 33.33%, 66.67% { opacity: .503; } 41.67%, 58.33% { opacity: .543; } 50% { opacity: .55; } }
+.star {
+  position: absolute;
+  left: 50%;
+  top: 0;
+  z-index: 2;
+  display: grid;
+  justify-items: center;
+  padding: 0;
+  border: 0;
+  background: none;
+  transform: translate(-50%, -38%);
+  cursor: pointer;
+}
+.star-icon {
+  width: clamp(2.8rem, 14cqw, 4.6rem);
+  height: auto;
+  fill: rgba(255, 255, 255, .06);
+  stroke: rgba(255, 255, 255, .55);
+  stroke-width: 1;
+  stroke-dasharray: 2 2;
+  stroke-linejoin: round;
+  transition: transform .3s cubic-bezier(.3, 1.5, .5, 1), fill .3s;
+}
+/* The star lit, over the star: shown only while the star waits for an area (star-glow). Its glow is
+   drawn once; then it is only faded. The two swell together (.star-shape: a box, so the browser can
+   scale it as a layer, which it does not do for the svg itself). */
+.star-shape { display: grid; }
+.star-icon, .star-lit { grid-area: 1 / 1; }
+.star-lit { display: block; width: clamp(2.8rem, 14cqw, 4.6rem); opacity: 0; pointer-events: none; }
+.star-lit svg { display: block; width: 100%; height: auto; overflow: visible; fill: #f4d39466; stroke: #fff6dd; stroke-width: 1; stroke-dasharray: 2 2; stroke-linejoin: round; filter: drop-shadow(0 0 .5rem var(--gold)) drop-shadow(0 0 1.2rem #f4d394aa); }
+.star-label { margin-top: -.1rem; padding: .05rem .5rem; border-radius: 999px; background: rgba(12, 14, 30, .6); font-size: clamp(.66rem, 3cqw, .82rem); color: var(--muted); white-space: nowrap; }
+.star.is-filled .star-icon { fill: var(--gold); stroke: #fff6dd; stroke-dasharray: none; filter: drop-shadow(0 0 .5rem var(--gold)) drop-shadow(0 0 1.2rem var(--area)); }
+.star.is-filled .star-label { color: #1b1730; background: var(--area); font-weight: 700; }
+/* Waiting for an area, the star swells and glows (1.1 s): both scaled, the lit one faded in and out.
+   Its swell is all the star's size meanwhile (as when it was the star's own), even as a choice nears. */
+body:not(.is-identifying, .is-axes) .star.is-active:not(.is-filled) .star-shape { animation: star-swell 1.1s ease-in-out infinite; }
+body:not(.is-identifying, .is-axes) .star.is-active:not(.is-filled) .star-lit { animation: star-glow 1.1s ease-in-out infinite; }
+.star.is-active:not(.is-filled) .star-icon { transform: none; }
+.star.is-active:not(.is-filled) .star-label { color: var(--gold); }
+.star.is-target .star-icon { transform: scale(1.3); stroke: #fff; stroke-dasharray: none; }
+.star.is-near .star-icon { transform: scale(1.5); fill: #f4d39455; }
+@keyframes star-swell { 50% { transform: scale(1.18); } }
+@keyframes star-glow { 50% { opacity: 1; } }
+
+.ornament {
+  --size: clamp(2.8rem, 16cqw, 4.8rem);
+  position: absolute;
+  left: var(--x);
+  top: var(--y);
+  z-index: 1;
+  display: grid;
+  justify-items: center;
+  gap: .1rem;
+  padding: 0;
+  border: 0;
+  background: none;
+  transform: translate(-50%, -30%);
+  cursor: pointer;
+  transition: opacity .2s;
+}
+.ornament.is-large { --size: clamp(3.1rem, 18.5cqw, 5.6rem); }
+.ornament::before { content: ""; width: 1px; height: .55rem; background: linear-gradient(#fff0, #ffe7b3); }
+.ornament-ball {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: var(--size);
+  height: var(--size);
+  border: 1.5px solid rgba(255, 255, 255, .28);
+  border-radius: 50%;
+  /* Empty, it is a ball of frosted glass waiting on its hook: a soft highlight, a darker rim. */
+  background:
+    radial-gradient(ellipse 30% 20% at 34% 26%, rgba(255, 255, 255, .5), transparent 70%),
+    radial-gradient(circle at 40% 35%, rgba(232, 238, 255, .2), rgba(150, 160, 210, .1) 55%, rgba(12, 14, 30, .5));
+  box-shadow: inset 0 -.3rem .7rem rgba(0, 0, 0, .25), 0 .3rem .8rem rgba(0, 0, 0, .25);
+  transition: transform .25s cubic-bezier(.3, 1.5, .5, 1), border-color .2s, box-shadow .2s;
+}
+.ornament-ball::before {
+  content: "";
+  position: absolute;
+  top: -.32rem;
+  left: 50%;
+  width: .7rem;
+  height: .4rem;
+  border-radius: .15rem .15rem .05rem .05rem;
+  background: linear-gradient(#fff3cf, #c9a25a);
+  transform: translateX(-50%);
+  opacity: .8;
+}
+.ornament-ball svg { width: 42%; height: 42%; fill: none; stroke: rgba(255, 255, 255, .7); stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+.ornament-ball img { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: 50%; object-fit: cover; }
+/* The time and name on a small dark tag, as under the star, so the garland does not run through them. */
+.ornament-text { display: grid; justify-items: center; margin-top: .1rem; padding: .05rem .5rem .1rem; border-radius: .6rem; background: rgba(12, 14, 30, .62); line-height: 1.25; text-shadow: 0 1px 2px #0008; }
+.ornament-time { font-size: clamp(.62rem, 3.2cqw, .8rem); font-weight: 700; font-variant-numeric: tabular-nums; }
+.ornament-name { max-width: 8rem; overflow: hidden; font-size: clamp(.56rem, 2.9cqw, .74rem); color: var(--muted); white-space: nowrap; text-overflow: ellipsis; }
+.ornament-tag {
+  position: absolute;
+  top: calc(.55rem + var(--size) * .1);
+  left: calc(50% + var(--size) / 2 + .15rem);
+  padding: .05rem .4rem;
+  border: 1px solid #f4d39488;
+  border-radius: 999px;
+  background: #1a1730ee;
+  font-size: .56rem;
+  white-space: nowrap;
+}
+.ornament[data-slot="skate"] .ornament-tag, .ornament[data-slot="lights"] .ornament-tag { left: auto; right: calc(50% + var(--size) / 2 + .15rem); }
+.ornament-tag:empty { display: none; }
+.ornament.is-filled .ornament-ball { border: 2px solid var(--area); box-shadow: 0 0 0 3px rgba(0, 0, 0, .25), 0 0 1rem var(--area), inset 0 0 0 1px #fff6; }
+.ornament.is-filled .ornament-ball::before { opacity: 1; }
+.ornament.is-filled .ornament-ball { background: color-mix(in srgb, var(--area) 40%, #12142a); }
+.ornament.is-filled .ornament-ball svg { stroke: #fff; }
+.ornament.is-filled .ornament-name { color: var(--ink); }
+.ornament.is-shifted .ornament-time { color: var(--gold); }
+.ornament.is-late .ornament-ball { border-color: var(--late); box-shadow: 0 0 0 3px #ff828233, 0 0 1rem var(--late); }
+.ornament.is-late .ornament-tag { border-color: var(--late); color: #ffb3b3; animation: shake .45s 3; }
+.ornament.is-active:not(.is-filled) .ornament-ball { border-color: #ffe7b3; }
+/* The empty ball waiting next pulses with light: a glow drawn once around it, only faded in and out. */
+.ornament-ball::after { content: ""; position: absolute; inset: -1.5px; border-radius: 50%; box-shadow: 0 0 0 .5rem #ffe7b30d, 0 0 1.4rem #ffe7b3aa; opacity: 0; pointer-events: none; }
+body:not(.is-identifying, .is-axes) .ornament.is-active:not(.is-filled) .ornament-ball::after { animation: target-pulse 1.6s ease-in-out infinite; }
+.ornament.is-active:not(.is-filled) .ornament-ball svg { stroke: #ffe7b3; }
+.ornament.is-active:not(.is-filled) .ornament-name { color: var(--gold); }
+.tree.is-dragging .ornament, .tree.is-dragging .star { opacity: .35; }
+.tree.is-dragging .is-target { opacity: 1; }
+.ornament.is-target .ornament-ball { border: 2px solid #fff; transform: scale(1.2); box-shadow: 0 0 0 .4rem rgba(255, 255, 255, .1), 0 0 1.5rem #fff9; }
+.ornament.is-target.is-near .ornament-ball { transform: scale(1.38); border-color: var(--gold); box-shadow: 0 0 0 .5rem #f4d39433, 0 0 2rem var(--gold); }
+.is-bounce .ornament-ball, .is-bounce .star-icon { animation: settle .55s cubic-bezier(.3, 1.6, .5, 1); }
+@keyframes target-pulse { 50% { opacity: 1; } }
+@keyframes settle { 0% { transform: scale(.4); } 60% { transform: scale(1.18); } 100% { transform: scale(1); } }
+@keyframes shake { 25% { transform: translateX(-3px); } 75% { transform: translateX(3px); } }
+.status { margin: 0; min-height: 1.1em; font-size: .74rem; font-weight: 600; text-align: center; }
+.status.is-late { color: var(--late); }
+
+/* Store ornaments (class "bubble"): each rests in a row between the hint and the star, set by script with transform. */
+.bubbles { position: fixed; inset: 0; z-index: 5; pointer-events: none; }
+.guide { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+/* The dashes march only while a line is drawn (a drag): an empty path would still restyle every frame. */
+.guide path { fill: none; stroke: #ffffffaa; stroke-width: 2; stroke-dasharray: 2 7; stroke-linecap: round; }
+.guide path:not([d=""]) { animation: march .5s linear infinite; }
+@keyframes march { to { stroke-dashoffset: -9; } }
+.bubble {
+  position: absolute;
+  left: 0;
+  top: 0;
+  display: grid;
+  justify-items: center;
+  gap: .2rem;
+  width: var(--size);
+  padding: 0;
+  border: 0;
+  background: none;
+  pointer-events: auto;
+  cursor: grab;
+  touch-action: none;
+  transform-origin: calc(var(--size) / 2) calc(var(--size) / 2);
+  will-change: transform;
+}
+.bubble-orb {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: var(--size);
+  height: var(--size);
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, color-mix(in srgb, var(--area) 55%, #fff), var(--area) 60%, color-mix(in srgb, var(--area) 55%, #000));
+  box-shadow:
+    0 0 0 2px #e9c67a,
+    0 0 0 3.5px color-mix(in srgb, var(--area) 70%, transparent),
+    0 .5rem 1.4rem rgba(0, 0, 0, .35);
+  transform-origin: 50% calc(var(--size) * -.16);
+  animation: sway var(--sway, 7s) ease-in-out infinite;
+  animation-delay: var(--delay);
+  transition: transform .2s;
+}
+/* The photo is rounded itself: iOS Safari does not clip a moving element's children to a radius. */
+.bubble-orb img { position: absolute; inset: 0; display: block; width: 100%; height: 100%; border-radius: 50%; object-fit: cover; pointer-events: none; -webkit-user-drag: none; }
+/* The cap and its hanging loop. */
+/* A store made without its page (no photo) shows its cafe or dinner icon. */
+.bubble-orb > svg { position: relative; width: 44%; height: 44%; fill: none; stroke: #fff; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; opacity: .9; }
+.bubble-orb::before {
+  content: "";
+  position: absolute;
+  top: calc(var(--size) * -.1);
+  left: 50%;
+  z-index: 1;
+  width: calc(var(--size) * .22);
+  height: calc(var(--size) * .14);
+  border-radius: 22% 22% 10% 10%;
+  background: linear-gradient(90deg, #b8893f, #fff3cf 45%, #c9a25a);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, .4);
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+.bubble-orb::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background:
+    radial-gradient(ellipse 22% 14% at 32% 24%, rgba(255, 255, 255, .85), transparent),
+    radial-gradient(circle at 50% 40%, transparent 58%, rgba(0, 0, 0, .28));
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .35);
+  pointer-events: none;
+}
+.bubble-hook {
+  position: absolute;
+  top: calc(var(--size) * -.2);
+  left: 50%;
+  width: calc(var(--size) * .12);
+  height: calc(var(--size) * .12);
+  border: 1.5px solid #e9c67a;
+  border-radius: 50%;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+.bubble-name {
+  max-width: calc(var(--size) + 1.6rem);
+  padding: .05rem .4rem;
+  overflow: hidden;
+  border-radius: 999px;
+  background: rgba(12, 14, 30, .6);
+  font-size: .6rem;
+  line-height: 1.5;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  text-shadow: 0 1px 2px #0008;
+}
+.bubble-count {
+  position: absolute;
+  top: -.15rem;
+  right: -.15rem;
+  min-width: 1.35rem;
+  height: 1.35rem;
+  padding: 0 .3rem;
+  border-radius: 999px;
+  background: var(--gold);
+  color: #1b1730;
+  font-size: .6rem;
+  font-weight: 700;
+  line-height: 1.35rem;
+  box-shadow: 0 0 .6rem #f4d394aa;
+}
+/* The other person's choice among the candidates: their face on the ornament, ringed in their color. */
+.bubble-theirs { position: absolute; top: -.15rem; left: -.2rem; width: 1.6rem; height: 1.6rem; overflow: hidden; border: 1.5px solid var(--c, #ff8fab); border-radius: 50%; background: #1b1930; box-shadow: 0 0 .5rem var(--c, #ff8fab); pointer-events: none; }
+.bubble-theirs img { width: 3.2rem; max-width: none; height: 1.6rem; margin-left: -1.6rem; }
+.bubble.is-area .bubble-name { font-size: .72rem; font-weight: 600; padding: .1rem .55rem; }
+.bubble.is-hinted .bubble-orb { box-shadow: 0 0 0 2px #fff, 0 0 0 4px var(--area), 0 0 1.6rem var(--area); }
+/* An area is a star, as on the tree's top: a gold star with the area's photo in it, hanging by
+   its top point. Each layer is cut to the star itself (iOS Safari does not clip a moving
+   element's children), and the glow follows the shape (a box-shadow would be square). */
+.bubble.is-area .bubble-orb {
+  --star: polygon(50% 2.4%, 67% 31.6%, 100% 38.8%, 77.5% 64%, 80.9% 97.6%, 50% 83.9%, 19.1% 97.6%, 22.5% 64%, 0% 38.8%, 33% 31.6%);
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  filter: drop-shadow(0 0 .45rem color-mix(in srgb, var(--area) 75%, transparent)) drop-shadow(0 .4rem .6rem rgba(0, 0, 0, .35));
+}
+.bubble.is-area .bubble-orb::before {
+  top: 0;
+  left: 0;
+  z-index: 0;
+  width: 100%;
+  height: 100%;
+  border-radius: 0;
+  background: linear-gradient(150deg, #fff3cf, #e9c67a 40%, #b8893f 75%, #f4d394);
+  box-shadow: none;
+  transform: none;
+  clip-path: var(--star);
+}
+.bubble.is-area .bubble-orb img, .bubble.is-area .bubble-orb::after { inset: 7%; width: auto; height: auto; border-radius: 0; clip-path: var(--star); }
+.bubble.is-area .bubble-orb img { width: 86%; height: 86%; }
+.bubble.is-area .bubble-orb::after {
+  background: radial-gradient(ellipse 30% 20% at 38% 34%, rgba(255, 255, 255, .7), transparent), radial-gradient(circle at 50% 55%, transparent 45%, rgba(0, 0, 0, .3));
+  box-shadow: none;
+}
+.bubble.is-area .bubble-hook { top: calc(var(--size) * -.1); }
+.bubble.is-area.is-hinted .bubble-orb { box-shadow: none; filter: drop-shadow(0 0 2px #fff) drop-shadow(0 0 .9rem var(--area)); }
+.bubble.is-dragging { z-index: 20; cursor: grabbing; }
+.bubble.is-dragging .bubble-orb { animation: none; transform: scale(1.16); transform-origin: 50% 50%; }
+.bubble.is-dragging .bubble-name { opacity: 0; }
+/* Taken off the tree and pulled off its hook: letting go here takes it off (it glides back among the candidates). */
+.bubble.is-dragging { transition: opacity .15s; }
+.bubble.is-dragging .bubble-orb { transition: transform .15s; }
+.bubble.is-coming-off { opacity: .55; }
+.bubble.is-coming-off .bubble-orb { transform: scale(.9); }
+/* Still most of the time, then a short swing from the loop now and then. */
+@keyframes sway {
+  0%, 72%, 100% { transform: rotate(0); }
+  76% { transform: rotate(9deg); }
+  81% { transform: rotate(-7deg); }
+  86% { transform: rotate(4.5deg); }
+  91% { transform: rotate(-2.5deg); }
+  95% { transform: rotate(1deg); }
+}
+
+.pop-ring, .droplet { position: absolute; pointer-events: none; border-radius: 50%; }
+.pop-ring { width: 3rem; height: 3rem; border: 2px solid var(--area); box-shadow: 0 0 1rem var(--area); }
+.droplet { width: .4rem; height: .4rem; background: radial-gradient(circle, #fff, var(--gold) 45%, #f4d39400 72%); }
+/* やり直す (day-builder.js: shakeOffTree): copies of what hung on the tree float up, looking as
+   they did on it, and soft flakes slip from the branches. */
+.shaken { position: absolute; display: grid; place-items: center; pointer-events: none; will-change: transform, opacity; }
+.shaken:not(.is-star) {
+  border: 2px solid var(--area);
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--area) 40%, #12142a);
+  box-shadow: 0 0 0 3px rgba(0, 0, 0, .25), 0 0 1rem var(--area), inset 0 0 0 1px #fff6;
+}
+.shaken:not(.is-star)::before {
+  content: "";
+  position: absolute;
+  top: -.32rem;
+  left: 50%;
+  width: .7rem;
+  height: .4rem;
+  border-radius: .15rem .15rem .05rem .05rem;
+  background: linear-gradient(#fff3cf, #c9a25a);
+  transform: translateX(-50%);
+}
+.shaken img { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: 50%; object-fit: cover; }
+.shaken:not(.is-star) svg { width: 45%; height: 45%; fill: none; stroke: #fff; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+.shaken.is-star svg { width: 100%; height: 100%; fill: var(--gold); stroke: #fff6dd; stroke-width: 1; stroke-dasharray: none; stroke-linejoin: round; filter: drop-shadow(0 0 .5rem var(--gold)); animation: none; transform: none; }
+.shaken-flake { position: absolute; width: .45rem; height: .45rem; border-radius: 50%; pointer-events: none; background: radial-gradient(circle, #fff 30%, #ffffff00 72%); }
+.forming {
+  position: absolute;
+  width: 4.25rem;
+  height: 4.25rem;
+  margin: -2.125rem 0 0 -2.125rem;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #fff8e6, #e9c67a 55%, #8a6328);
+  box-shadow: 0 0 0 2px #fff3cf88, 0 0 1.4rem #f4d39466;
+  transform-origin: 50% -.7rem;
+  animation: inflate 1.2s cubic-bezier(.3, 1.4, .5, 1) both, forming-swing 1.4s ease-in-out 1.2s infinite;
+}
+.forming::before {
+  content: "";
+  position: absolute;
+  top: -.42rem;
+  left: 50%;
+  width: .95rem;
+  height: .6rem;
+  border-radius: 22% 22% 10% 10%;
+  background: linear-gradient(90deg, #b8893f, #fff3cf 45%, #c9a25a);
+  transform: translateX(-50%);
+}
+@keyframes inflate { from { transform: scale(.1); } }
+@keyframes forming-swing { 25% { transform: rotate(8deg); } 75% { transform: rotate(-8deg); } }
+
+/* The confirm button: a matte gold plaque like the rim of an ornament, with an engraved inner
+   line, the tree's star and a caption. Beside it, a plain glass button to start over. */
+.finish-bar {
+  position: fixed;
+  z-index: 8;
+  left: 50%;
+  bottom: calc(max(.6rem, env(safe-area-inset-bottom)) + 3.6rem);
+  display: flex;
+  align-items: center;
+  gap: .7rem;
+  transform: translateX(-50%);
+}
+.finish-bar[hidden] { display: none; }
+.finish {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: .7rem;
+  min-width: 12.5rem;
+  padding: .6rem 1.9rem .6rem 1.4rem;
+  border: 0;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #f6dda2 0%, #e7bd6c 100%);
+  color: #3a2410;
+  box-shadow:
+    inset 0 1px 0 #fff6dc,
+    inset 0 -1px 2px #a8702a40,
+    0 0 0 1px #7a521f55,
+    0 .5rem 1.2rem rgba(0, 0, 0, .4);
+  cursor: pointer;
+  animation: finish-in .45s cubic-bezier(.3, 1.3, .5, 1);
+  transition: transform .15s ease, box-shadow .15s ease, filter .15s ease, opacity .2s ease;
+}
+.finish::before {
+  content: "";
+  position: absolute;
+  inset: .24rem;
+  border: 1px solid #8a5a2038;
+  border-radius: inherit;
+  pointer-events: none;
+}
+.finish-star { flex: none; width: 1.4rem; height: 1.4rem; fill: #fff4d6; stroke: #9a6424; stroke-width: 1.3; stroke-linejoin: round; }
+.finish-text { display: grid; justify-items: start; gap: .05rem; line-height: 1.15; }
+.finish-label { margin-right: -.08em; font-family: var(--round); font-size: 1.1rem; font-weight: 700; letter-spacing: .08em; white-space: nowrap; }
+.finish:active { transform: translateY(1px) scale(.98); box-shadow: inset 0 1px 0 #fff6dc, inset 0 -1px 2px #a8702a40, 0 0 0 1px #7a521f55, 0 .25rem .6rem rgba(0, 0, 0, .4); }
+.finish:disabled { cursor: progress; filter: saturate(.75) brightness(.96); }
+.finish:focus-visible, .finish-redo:focus-visible { outline: 2px solid #fff6dd; outline-offset: 4px; }
+.finish-redo {
+  padding: .55rem .95rem;
+  border: 1px solid var(--glass-line);
+  border-radius: 999px;
+  background: var(--glass);
+  font-size: .74rem;
+  white-space: nowrap;
+  cursor: pointer;
+  animation: finish-in .45s cubic-bezier(.3, 1.3, .5, 1);
+  transition: transform .15s ease, opacity .2s ease;
+}
+.finish-redo:active { transform: scale(.96); }
+@keyframes finish-in { from { transform: translateY(1.5rem) scale(.85); opacity: 0; } }
+/* With the link bar switched off, the buttons take the bottom themselves, and the tree comes down
+   with them; while a store is dragged, the bin has the bottom instead. */
+body:has(.link-bar[hidden]) .finish-bar { bottom: calc(max(.6rem, env(safe-area-inset-bottom)) + .4rem); }
+body:has(.link-bar[hidden]) .stage.has-finish .tree-wrap { padding-bottom: calc(max(.6rem, env(safe-area-inset-bottom)) + 4.9rem); }
+body:has(.trash:not([hidden])) .finish-bar { opacity: 0; pointer-events: none; }
+
+/* Link bar: paste a Tabelog store URL to make a bubble. */
+.link-bar {
+  position: fixed;
+  z-index: 9;
+  left: 50%;
+  bottom: max(.6rem, env(safe-area-inset-bottom));
+  display: flex;
+  gap: .4rem;
+  width: min(100% - 1.5rem, 30rem);
+  padding: .3rem .3rem .3rem .9rem;
+  border: 1px solid var(--glass-line);
+  border-radius: 999px;
+  background: #1b1930e6;
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  box-shadow: 0 .6rem 1.6rem rgba(0, 0, 0, .4);
+  transform: translateX(-50%);
+}
+.link-bar input { flex: 1; min-width: 0; border: 0; background: none; color: var(--ink); font: inherit; font-size: 1rem; outline: none; }
+.link-bar input::placeholder { color: var(--muted); font-size: .8rem; }
+.link-bar:focus-within { border-color: var(--gold); }
+.link-bar button { flex: none; padding: .45rem .9rem; border: 0; border-radius: 999px; background: var(--gold); color: #1b1730; font-size: .78rem; font-weight: 600; cursor: pointer; }
+.link-bar[hidden] { display: none; }
+.link-bar.is-off { visibility: hidden; pointer-events: none; }
+.link-bar.is-off .link-status { visibility: visible; }
+.link-bar.is-busy button { opacity: .5; cursor: progress; }
+.link-status { position: absolute; left: .9rem; right: .9rem; bottom: calc(100% + .35rem); margin: 0; font-size: .72rem; text-align: center; text-shadow: 0 1px 3px #000c; pointer-events: none; }
+.link-status.is-error { color: #ffb3b3; }
+
+/* The bin in place of the link bar while a store ornament is dragged, under the ornament. */
+body:has(.trash:not([hidden])) .link-bar { visibility: hidden; }
+.trash {
+  position: fixed;
+  z-index: 4;
+  left: 50%;
+  bottom: max(.6rem, env(safe-area-inset-bottom));
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: .4rem;
+  width: min(100% - 1.5rem, 30rem);
+  height: 2.9rem;
+  border: 1.5px dashed #ff8282aa;
+  border-radius: 999px;
+  background: #2a1a26f0;
+  color: #ffb3b3;
+  font-size: .8rem;
+  pointer-events: none;
+  transform: translateX(-50%);
+  transition: background .15s, border-color .15s, transform .15s;
+}
+.trash[hidden] { display: none; }
+.trash svg { width: 1.2rem; height: 1.2rem; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.trash.is-near { border-style: solid; border-color: var(--late); background: #5a1f2cf2; color: #fff; transform: translateX(-50%) scale(1.04); }
+
+/* Two axes: each person's confirmed day on the same time line, running down the page.
+   Hours on the left; one column per person, names held at the top while the day scrolls. */
+body.is-axes .bubbles, body.is-axes .link-bar, body.is-axes .finish-bar, body.is-axes .stage { visibility: hidden; }
+/* Until it is known who is here (day-builder.js: revealPage), only the night shows: no tree before the room. */
+body.is-identifying .bubbles, body.is-identifying .link-bar, body.is-identifying .finish-bar, body.is-identifying .stage { visibility: hidden; }
+/* The guide star (day-lodestar.js): from the first paint, before any script, one star waits in the
+   night while the page is read, breathing slowly, then goes ahead to where the page opens (the
+   room's window, or the top of the tree). Drawn as the room's advent star (.who-star), so the two
+   are one star. Only its boxes move. Its place and size, when not its own: --lx, --ly (its middle)
+   and --ls. Gone (display: none), it keeps no animation running. */
+.lodestar {
+  position: fixed;
+  z-index: 6;
+  left: var(--lx, 50%);
+  top: var(--ly, 30%);
+  width: var(--ls, 4.4rem);
+  aspect-ratio: 1;
+  margin: calc(var(--ls, 4.4rem) / -2) 0 0 calc(var(--ls, 4.4rem) / -2);
+  pointer-events: none;
+}
+.lodestar.is-gone { display: none; }
+.lodestar.is-dawning { animation: lit-in 1s ease-out both; }
+.lodestar-fall, .lodestar-light { width: 100%; height: 100%; }
+.lodestar-light {
+  border-radius: 50%;
+  background: radial-gradient(circle, #ffd98ad9 0%, #ffcf7a4d 45%, #ffcf7a00 70%);
+  animation: lodestar-breathe 3.2s ease-in-out infinite;
+}
+.lodestar-light svg { display: block; width: 100%; height: 100%; }
+/* A word under it, only when the page is slow to come or cannot be read. */
+.lodestar-note {
+  position: fixed;
+  z-index: 6;
+  left: 50%;
+  top: calc(30% + 2.8rem);
+  width: max-content;
+  max-width: calc(100vw - 2rem);
+  margin: 0;
+  font-size: .76rem;
+  color: var(--muted);
+  text-align: center;
+  translate: -50% 0;
+  opacity: 0;
+  transition: opacity .6s;
+  pointer-events: none;
+}
+.lodestar-note.is-shown { opacity: 1; }
+@keyframes lodestar-breathe { 0%, 100% { opacity: .78; transform: scale(.94); } 50% { opacity: 1; transform: scale(1.06); } }
+/* The tree is shown as the guide star comes down onto it (day-builder.js: landOnTree). While the
+   star is on its way (is-lighting), the top and the tree come out of the dark, unlit; as it lands
+   (is-lit) the tree's star lights where it came down, the garland comes on from the top down, and
+   the ornaments are hung one after another, each swinging a little on its hook before it stills,
+   then the rest comes out. Once, and only opacity, transform (scale, translate, rotate) and the
+   garland's mask move. Nothing on the stage can be tapped meanwhile. */
+body.is-lighting .stage { pointer-events: none; }
+body.is-lighting .top, body.is-lighting .tree-art:not(.tree-lights), body.is-lighting .status { animation: lit-in .6s ease-out both; }
+body.is-lighting:not(.is-lit) :is(.star, .ornament, .tree-string, .bubbles, .finish-bar) { opacity: 0; }
+body.is-lit .star { animation: lit-in .25s ease-out both; }
+body.is-lit .star-icon { animation: settle .55s cubic-bezier(.3, 1.6, .5, 1) both; }
+body.is-lit .tree-string {
+  -webkit-mask: linear-gradient(#000 40%, #0000 60%) 0 100% / 100% 250% no-repeat;
+  mask: linear-gradient(#000 40%, #0000 60%) 0 100% / 100% 250% no-repeat;
+  animation: string-on .75s cubic-bezier(.4, .1, .6, 1) .05s both;
+}
+/* Each swings from its hook (the top of its string: the box is moved up 30% of itself). */
+body.is-lit .tree .ornament { transform-origin: 0 -30%; animation: hang-in .6s ease-in-out .1s both; }
+body.is-lit .tree .ornament[data-slot="cafe"] { animation-delay: .22s; }
+body.is-lit .tree .ornament[data-slot="lights"] { animation-delay: .34s; }
+body.is-lit .tree .ornament[data-slot="dinner"] { animation-delay: .46s; }
+body.is-lit :is(.bubbles, .finish-bar) { animation: lit-in .5s ease-out .5s both; }
+@keyframes lit-in { from { opacity: 0; } }
+@keyframes string-on {
+  from { -webkit-mask-position: 0 100%; mask-position: 0 100%; }
+  to { -webkit-mask-position: 0 0; mask-position: 0 0; }
+}
+@keyframes hang-in {
+  0% { opacity: 0; translate: 0 -.9rem; rotate: 8deg; }
+  45% { opacity: 1; translate: 0 0; rotate: -5deg; }
+  72% { rotate: 2.5deg; }
+  100% { opacity: 1; translate: 0 0; rotate: 0deg; }
+}
+/* With less motion asked for, the star does not breathe or fly, and the stage only fades in. */
+@media (prefers-reduced-motion: reduce) {
+  .lodestar-light { animation: none; }
+  body.is-lighting :is(.top, .tree-art, .status, .star, .star-icon, .tree .ornament, .bubbles, .finish-bar) { animation: none; }
+  body.is-lit .tree-string { -webkit-mask: none; mask: none; animation: none; }
+  body.is-lighting .stage { animation: lit-in .4s ease-out both; }
+}
+/* Hidden ornaments do not swing. */
+body.is-axes .bubble-orb { animation-play-state: paused; }
+.axes {
+  position: fixed;
+  inset: 0;
+  z-index: 12;
+  display: flex;
+  flex-direction: column;
+  gap: .6rem;
+  padding: max(1rem, env(safe-area-inset-top)) 0 max(1rem, env(safe-area-inset-bottom));
+  overflow-y: auto;
+  overflow-x: hidden;
+  overscroll-behavior: contain;
+  overscroll-behavior-x: none;
+  animation: axes-in .5s cubic-bezier(.2, .8, .3, 1);
+}
+.axes[hidden] { display: none; }
+/* Opened onto at once (the page opened with the day already one): no coming in. */
+.axes.is-quiet { animation: none; }
+@keyframes axes-in { from { opacity: 0; transform: translateY(1.5rem); } }
+/* Back to the tree (taking from the other person): the axes sink away, the tree comes up. */
+.axes.is-leaving { animation: axes-out .38s cubic-bezier(.5, 0, .8, .4) both; pointer-events: none; }
+@keyframes axes-out { to { opacity: 0; transform: translateY(2rem); } }
+body.is-back .stage, body.is-back .bubbles { animation: back-in .5s ease-out both; }
+@keyframes back-in { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .axes.is-leaving, body.is-back .stage, body.is-back .bubbles { animation: none; }
+}
+
+/* The blizzard after 確定 (day-blizzard.js): one canvas over everything while it blows, which
+   also keeps taps off the page meanwhile. As the gust arrives the tree, its ornaments and the
+   button give way to the wind (the snow wall soon hides them), and after the white-out the axes
+   come out of the snow from the left, one part after another, as the wall moves on. */
+.blizzard { position: fixed; inset: 0; z-index: 40; width: 100%; height: 100%; touch-action: none; }
+body.is-gust .stage, body.is-gust .bubbles {
+  opacity: .55;
+  transform: translateX(12vw) skewX(-4deg);
+  transform-origin: 50% 100%;
+  transition: transform .6s cubic-bezier(.55, 0, .8, .25), opacity .6s ease-in;
+}
+body.is-gust .finish {
+  opacity: 0;
+  transform: translateX(70vw) translateY(-1.5rem) rotate(16deg);
+  transition: transform .45s cubic-bezier(.55, 0, .8, .2), opacity .45s ease-in;
+}
+body.is-gust .finish-redo { opacity: 0; transform: translateX(40vw) rotate(10deg); transition: transform .45s cubic-bezier(.55, 0, .8, .2), opacity .35s ease-in; }
+.axes.is-blown-in { animation: none; }
+.axes.is-blown-in > * { animation: axes-blown-in .65s cubic-bezier(.2, .75, .25, 1) both; animation-delay: var(--reveal-in, 0ms); }
+.axes.is-blown-in > :nth-child(2) { animation-delay: calc(var(--reveal-in, 0ms) + 55ms); }
+.axes.is-blown-in > :nth-child(3) { animation-delay: calc(var(--reveal-in, 0ms) + 100ms); }
+.axes.is-blown-in > :nth-child(4) { animation-delay: calc(var(--reveal-in, 0ms) + 135ms); }
+@keyframes axes-blown-in { from { opacity: 0; transform: translateX(-2.4rem) skewX(5deg); } 60% { opacity: 1; } }
+/* The heading is a paper gift tag, of the same paper as the bookings ticket at the end of the day:
+   its left corners cut, a punched hole with a ring, a red-and-cream twine through it, and the date
+   as a rubber stamp. Plain clean paper (no grain or stains). */
+.axes-top {
+  --paper-ink: #4a3426;
+  --paper-muted: #6a503d;
+  --stamp: #c8442f;
+  --toast: #a8641c;
+  position: relative;
+  isolation: isolate;
+  width: min(100% - 2.4rem, 26rem);
+  margin: .3rem auto 0;
+  padding: .8rem 1.2rem .95rem 2.7rem;
+  color: var(--paper-ink);
+  filter: drop-shadow(0 .5rem .9rem rgba(0, 0, 0, .35));
+}
+.axes-top::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: 0 .9rem .9rem 0;
+  background: var(--tag-paper);
+  -webkit-mask: linear-gradient(135deg, #0000 .95rem, #000 .97rem), linear-gradient(45deg, #0000 .95rem, #000 .97rem), radial-gradient(circle at 1.35rem 50%, #0000 .3rem, #000 .32rem);
+  -webkit-mask-composite: source-in;
+  mask: linear-gradient(135deg, #0000 .95rem, #000 .97rem), linear-gradient(45deg, #0000 .95rem, #000 .97rem), radial-gradient(circle at 1.35rem 50%, #0000 .3rem, #000 .32rem);
+  mask-composite: intersect;
+}
+.axes-top::after {
+  content: "";
+  position: absolute;
+  left: calc(1.35rem - 1.875rem);
+  top: calc(50% - 1.875rem);
+  width: 2.5rem;
+  height: 3.75rem;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 60'%3E%3Ccircle cx='30' cy='30' r='5.6' fill='none' stroke='%23c9a26a' stroke-width='1.6'/%3E%3Cg fill='none' stroke-linecap='round' stroke-width='1.7'%3E%3Cpath d='M30 30C19 28 9 20 5 7M30 30C19 33 6 31 2 21' stroke='%23f6ead2'/%3E%3Cpath d='M30 30C19 28 9 20 5 7M30 30C19 33 6 31 2 21' stroke='%23c8442f' stroke-dasharray='2.2 2.2'/%3E%3C/g%3E%3C/svg%3E") center / contain no-repeat;
+  pointer-events: none;
+}
+.axes-top .eyebrow {
+  display: inline-block;
+  padding: .1rem .42rem;
+  border: 1.5px solid var(--stamp);
+  border-radius: .3rem;
+  box-shadow: inset 0 0 0 1.5px var(--tag-paper-face), inset 0 0 0 2.5px var(--stamp);
+  color: var(--stamp);
+  font-family: var(--round);
+  font-size: .56rem;
+  font-weight: 700;
+  letter-spacing: .12em;
+  transform: rotate(-4deg);
+  transform-origin: left center;
+  opacity: .88;
+}
+.axes-top h2 { position: relative; isolation: isolate; width: fit-content; margin: .35rem 0 0; font-family: var(--round); font-size: 1.5rem; font-weight: 600; letter-spacing: .06em; color: var(--paper-ink); }
+/* The tag sways from its punched hole (day-builder.js swayTag). It is kept on a layer of its own
+   all the time: else the browser lifts it onto one only while it sways and puts it back after, and
+   its words, drawn again then to whole pixels, jump a little as the sway ends. */
+.axes-top { transform-origin: 1.35rem 50%; will-change: transform; }
+/* A highlighter stroke over the heading while the whole day is the same, in both people's colors
+   mixed (as the one line and the wreath): drawn from left to right as the wreath begins (1.1s after
+   the axes become one, as its halves start to draw), there at once when the day is already one.
+   Over the lower part of the letters and behind them, its ends a little uneven and a touch deeper
+   where a felt tip rests, a little aslant. It lifts off as the axes part. */
+.axes-marker {
+  --ink: color-mix(in oklch, var(--tag-left, var(--stamp)), var(--tag-right, var(--stamp)));
+  position: absolute;
+  z-index: -1;
+  left: -.2em;
+  right: -.25em;
+  top: .5em;
+  bottom: .02em;
+  border-radius: .12em .3em .2em .1em / .3em .45em .35em .25em;
+  background:
+    linear-gradient(90deg, color-mix(in oklch, var(--ink) 28%, #0000) 0 .18em, #0000 .55em calc(100% - .55em), color-mix(in oklch, var(--ink) 28%, #0000) calc(100% - .18em)),
+    color-mix(in oklch, color-mix(in oklch, var(--ink), #fff 15%) 55%, #0000);
+  transform: rotate(-1.2deg);
+  clip-path: inset(0 100% 0 0);
+  opacity: 0;
+  transition: opacity .4s, clip-path 0s .4s;
+  pointer-events: none;
+}
+.axes:has(.axes-track.is-one) .axes-marker { clip-path: inset(0); opacity: 1; transition: none; }
+.axes:has(.axes-track.is-one:not(.is-settled)) .axes-marker { transition: clip-path .9s cubic-bezier(.4, .1, .5, 1) 1.1s, opacity .15s 1.1s; }
+.axes-top .sync-status { --tone: #b0782a; color: var(--paper-muted); }
+.axes-top .sync-status.is-off { --tone: var(--paper-muted); }
+.axes-top .sync-status.is-warn { --tone: #d0603a; }
+.axes-top .sync-dot { box-shadow: none; }
+/* All is well with sharing (the newest plans are here): no sentence on the tag (its words are only
+   for a screen reader), but a thin gold line printed round the tag just inside its edge, its left
+   corners cut and its right ones round as the tag's (day-builder.js paintSync). Under the twine
+   and the stamps; it fades in, and does not move. */
+.axes-top .sync-status.is-quiet { margin: 0; }
+.axes-synced {
+  position: absolute;
+  inset: .32rem;
+  z-index: -1;
+  background: #a87a2c;
+  /* A 1.5px ring of the tag's shape (the cut corners .82rem in, along the diagonal, as the tag's
+     .95rem less the inset; the round ones .58rem), traced out and back in (even-odd). */
+  clip-path: polygon(evenodd,
+    1.16rem 0,
+    calc(100% - .58rem) 0,
+    calc(100% - .43rem) .02rem,
+    calc(100% - .29rem) .078rem,
+    calc(100% - .17rem) .17rem,
+    calc(100% - .078rem) .29rem,
+    calc(100% - .02rem) .43rem,
+    100% .58rem,
+    100% calc(100% - .58rem),
+    calc(100% - .02rem) calc(100% - .43rem),
+    calc(100% - .078rem) calc(100% - .29rem),
+    calc(100% - .17rem) calc(100% - .17rem),
+    calc(100% - .29rem) calc(100% - .078rem),
+    calc(100% - .43rem) calc(100% - .02rem),
+    calc(100% - .58rem) 100%,
+    1.16rem 100%,
+    0 calc(100% - 1.16rem),
+    0 1.16rem,
+    1.16rem 0,
+    calc(1.16rem + .621px) 1.5px,
+    1.5px calc(1.16rem + .621px),
+    1.5px calc(100% - 1.16rem - .621px),
+    calc(1.16rem + .621px) calc(100% - 1.5px),
+    calc(100% - .58rem) calc(100% - 1.5px),
+    calc(100% - .43rem - .388px) calc(100% - .02rem - 1.449px),
+    calc(100% - .29rem - .75px) calc(100% - .078rem - 1.299px),
+    calc(100% - .17rem - 1.061px) calc(100% - .17rem - 1.061px),
+    calc(100% - .078rem - 1.299px) calc(100% - .29rem - .75px),
+    calc(100% - .02rem - 1.449px) calc(100% - .43rem - .388px),
+    calc(100% - 1.5px) calc(100% - .58rem),
+    calc(100% - 1.5px) .58rem,
+    calc(100% - .02rem - 1.449px) calc(.43rem + .388px),
+    calc(100% - .078rem - 1.299px) calc(.29rem + .75px),
+    calc(100% - .17rem - 1.061px) calc(.17rem + 1.061px),
+    calc(100% - .29rem - .75px) calc(.078rem + 1.299px),
+    calc(100% - .43rem - .388px) calc(.02rem + 1.449px),
+    calc(100% - .58rem) 1.5px,
+    calc(1.16rem + .621px) 1.5px,
+    1.16rem 0);
+  pointer-events: none;
+  animation: tie-fade .5s ease-out both;
+}
+.axes-synced[hidden] { display: none; }
+.axes-note { margin: .3rem 0 0; font-size: .82rem; }
+/* The stamp on the tag once the day is one and its cafe and dinner are seen to (day-builder.html
+   .decide-ink): in the top right corner and over the heading a little, in ink of both people's
+   colors mixed (as the one line and the wreath), deepened, laid into the paper (multiply) and worn a
+   little the way a rubber stamp leaves it (#decide-worn). A ticket: "12.23" over the day's four as
+   little round stamps in a row, each pressed a little its own way (a skate, a teacup, the lights, a
+   fork and a knife), a ribbon over their feet saying BOOKED! or READY! (day-builder.js renderAxes).
+   It comes down with a thump after the wreath when the axes become one here. Only on the paper:
+   what would reach past the tag's edges is cut (.decide-clip, the tag's own box and rounded corners;
+   clipped by overflow, which, unlike a clip-path, leaves the ink laid into the paper). */
+.decide-clip { position: absolute; inset: 0; overflow: hidden; border-radius: 0 .9rem .9rem 0; pointer-events: none; }
+.decide-stamp {
+  position: absolute;
+  top: .1rem;
+  right: .05rem;
+  width: 10.5rem;
+  aspect-ratio: 160 / 84;
+  pointer-events: none;
+  visibility: hidden;
+  opacity: 0;
+  transition: opacity .5s, visibility 0s .5s;
+}
+.decide-stamp[hidden] { display: none; }
+.axes:has(.axes-track.is-one) .decide-stamp { visibility: visible; opacity: 1; transition: opacity .5s; }
+.axes:has(.axes-track.is-one:not(.is-settled)) .decide-stamp { transition: opacity 0s 3.4s, visibility 0s 3.4s; }
+.decide-ink { --ink: color-mix(in oklch, color-mix(in oklch, var(--tag-left, var(--stamp)), var(--tag-right, var(--stamp))), #3a1640 34%); display: block; width: 100%; height: 100%; overflow: visible; mix-blend-mode: multiply; opacity: .9; transform: rotate(-9deg); }
+.decide-line { fill: none; stroke: var(--ink); }
+.decide-icon { fill: none; stroke: var(--ink); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.decide-fill { fill: var(--ink); stroke: none; }
+.decide-ink text { fill: var(--ink); font-family: var(--round); font-weight: 700; text-anchor: middle; }
+.decide-ink .decide-cut { fill: var(--tag-paper-face); }
+.decide-stamp.is-pressing .decide-ink { animation: decide-press .5s cubic-bezier(.3, 1.4, .5, 1) both; }
+.axes:has(.axes-track.is-one:not(.is-settled)) .decide-stamp.is-pressing .decide-ink { animation-delay: 3.4s; }
+@keyframes decide-press {
+  0% { opacity: 0; transform: rotate(-2deg) scale(1.45); }
+  45% { opacity: .95; transform: rotate(-9deg) scale(.92); }
+  100% { opacity: .9; transform: rotate(-9deg) scale(1); }
+}
+.axes-note strong { color: var(--toast); }
+/* "全部おそろい！やったね！" written as the merge plays out (day-builder.js cheerOf): each character
+   comes in from its top left to its bottom right behind a soft edge, at its own time (--start, --time). */
+.cheer-char {
+  display: inline-block;
+  -webkit-mask: linear-gradient(135deg, #000 40%, #0000 60%) 100% 100% / 300% 300% no-repeat;
+  mask: linear-gradient(135deg, #000 40%, #0000 60%) 100% 100% / 300% 300% no-repeat;
+  animation: cheer-write var(--time, .2s) cubic-bezier(.4, .1, .6, 1) var(--start, 0ms) both;
+}
+@keyframes cheer-write {
+  from { -webkit-mask-position: 100% 100%; mask-position: 100% 100%; }
+  to { -webkit-mask-position: 0 0; mask-position: 0 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cheer-char { -webkit-mask: none; mask: none; animation: none; }
+}
+/* Nothing in the day reaches out sideways (Safari on the iPhone would scroll it with a sideways
+   finger, before a booking row can be flicked); it is cut off at the screen's edges. */
+.axes-scroll { flex: none; overflow-x: clip; }
+.axes-track { --gutter: 1.9rem; width: min(100%, 40rem); margin: 0 auto; padding: 0 .5rem 1rem .4rem; }
+.axes-head, .axes-body { display: grid; grid-template-columns: var(--gutter) repeat(var(--cols, 2), minmax(0, 1fr)); column-gap: .6rem; }
+.axes-head {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  padding: .5rem 0 .6rem;
+  background: linear-gradient(#141a30 80%, #141a3000);
+}
+.axis-label { display: flex; align-items: center; gap: .45rem; min-width: 0; }
+.axis-avatar { flex: none; width: 2.6rem; height: 2.6rem; overflow: hidden; }
+.axis-avatar img { width: 5.2rem; max-width: none; height: 2.6rem; margin-left: -2.6rem; }
+.axis-meta { display: grid; justify-items: start; gap: .15rem; min-width: 0; }
+.axis-who { max-width: 100%; overflow: hidden; font-size: .76rem; font-weight: 700; white-space: nowrap; text-overflow: ellipsis; }
+.axis-who small { margin-left: .3rem; font-size: .58rem; font-weight: 400; color: var(--gold); }
+.axis-area { padding: .05rem .45rem; border-radius: 999px; background: var(--area, #555); color: #1b1730; font-size: .58rem; font-weight: 700; }
+.axes-body { position: relative; }
+/* The hours are written in the margin, like a diary's, with a dot; no lines across the day. */
+.tick { position: absolute; left: 0; right: 0; height: 0; pointer-events: none; }
+.tick span { position: absolute; left: 0; top: 0; font-family: var(--round); font-size: .6rem; color: color-mix(in srgb, var(--gold) 65%, var(--muted)); font-variant-numeric: tabular-nums; transform: translateY(-50%); }
+.tick::after { content: ""; position: absolute; left: calc(var(--gutter) + .1rem); top: 0; width: 3px; height: 3px; border-radius: 50%; background: color-mix(in srgb, var(--gold) 55%, transparent); transform: translateY(-50%); }
+/* A lane is only the room its stops hang in, as tall as the day: it lets taps through to what lies
+   under it (the bookings ticket, the wreath), and only its stops take them. */
+.axis-lane { position: relative; grid-row: 1; min-width: 0; pointer-events: none; }
+.axis-lane > * { pointer-events: auto; }
+/* The person's line is a cord, two strands of their color twisted together, with the balls strung
+   on it like ornaments on a garland. */
+.axis-lane::before {
+  content: "";
+  position: absolute;
+  left: calc(1.6rem - 2px);
+  top: 0;
+  bottom: 0;
+  width: 4px;
+  border-radius: 4px;
+  background: repeating-linear-gradient(-60deg, var(--row) 0 3px, color-mix(in srgb, var(--row) 72%, #fff) 3px 5px);
+  -webkit-mask: linear-gradient(#0000, #000 3%, #000 97%, #0000);
+  mask: linear-gradient(#0000, #000 3%, #000 97%, #0000);
+  opacity: .9;
+}
+.axis-empty { position: absolute; left: .4rem; right: 0; top: .6rem; margin: 0; padding: .4rem .7rem; border-radius: .8rem; background: rgba(12, 14, 30, .8); font-size: .74rem; line-height: 1.5; color: var(--muted); }
+.axis-stop { position: absolute; left: 0; right: 0; display: grid; grid-template-columns: 3.2rem minmax(0, 1fr); grid-template-rows: 3.2rem; column-gap: .5rem; align-items: center; transform: translateY(-1.6rem); }
+.axis-text { display: grid; gap: .05rem; min-width: 0; }
+.axis-time { font-size: .74rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+.axis-ball {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 3.2rem;
+  height: 3.2rem;
+  border: 1.5px solid var(--area);
+  border-radius: 50%;
+  background: radial-gradient(circle at 36% 30%, #2e2b4c, #17152a 72%);
+  box-shadow: 0 .3rem .7rem rgba(0, 0, 0, .4);
+}
+.axis-ball img { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: 50%; object-fit: cover; }
+/* An ornament's crimped gold cap where the cord goes in, and a soft shine over the picture. */
+.axis-ball::before {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: -.42rem;
+  z-index: 1;
+  width: .8rem;
+  height: .5rem;
+  border-radius: .16rem .16rem .1rem .1rem;
+  background: repeating-linear-gradient(90deg, #0000 0 2px, #7a521f40 2px 3px), linear-gradient(90deg, #a8772f, #f6dda2 45%, #c8953f);
+  box-shadow: inset 0 -1px 0 #7a521f88, 0 1px 1px rgba(0, 0, 0, .3);
+  transform: translateX(-50%);
+}
+.axis-gloss {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  border-radius: 50%;
+  background: radial-gradient(ellipse 42% 30% at 34% 24%, rgba(255, 255, 255, .4), #fff0 70%), radial-gradient(circle, #0000 62%, rgba(10, 8, 30, .3));
+  pointer-events: none;
+}
+/* Marks on the ball stay over its shine. */
+.axis-ball::after, .axis-like, .axis-now-ring { z-index: 2; }
+.axis-ball svg { width: 1.3rem; height: 1.3rem; fill: none; stroke: var(--ink); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+/* The area's ball holds the tree's star, lit as it is on the tree. */
+.axis-stop.is-area .axis-ball svg, .axis-ghost.is-area .axis-ball svg { width: 1.7rem; height: 1.7rem; fill: var(--gold); stroke: #fff6dd; stroke-width: 1.2; filter: drop-shadow(0 0 .35rem var(--gold)) drop-shadow(0 0 .8rem var(--area)); }
+.axis-stop.is-match .axis-ball { border-color: var(--gold); box-shadow: 0 0 0 3px #f4d39444, 0 0 1.2rem var(--gold); }
+/* Wrapped between words only (day-builder.js: phrased), up to three lines; a word too long for the
+   line is broken as a last resort. */
+.axis-name { display: -webkit-box; overflow: hidden; font-size: .72rem; font-weight: 600; line-height: 1.3; word-break: keep-all; overflow-wrap: anywhere; -webkit-line-clamp: 3; -webkit-box-orient: vertical; }
+/* A word of eight or so (イルミネーション) is set a little smaller, so it stays in one piece. */
+.axis-name.is-long { font-size: .64rem; }
+/* Merged, only the right axis has names, and the room the left one gave up is theirs too. */
+.axes-track.is-one .axis-lane.is-right .axis-text { margin-right: -3.125rem; }
+.axis-kind { font-size: .6rem; color: var(--muted); }
+.axis-move { position: absolute; left: .2rem; padding: .05rem .4rem; border: 1px dashed #f4d394aa; border-radius: 999px; background: #141a30; font-size: .58rem; white-space: nowrap; transform: translateY(-50%); }
+.axis-move.is-late { border-color: var(--late); color: #ffb3b3; }
+/* Two people face each other: the left axis has its balls on its right and its names outward, and
+   both keep --tie between their balls, where the ties run. A tie is 100px (6.25rem) from one ball's
+   center to the other's: 3.2rem of balls and --tie between them. */
+.axes-track { --tie: 3.05rem; }
+.axis-lane.is-left, .axis-label.is-left { margin-right: calc((var(--tie) - .6rem) / 2); }
+.axis-lane.is-right, .axis-label.is-right { margin-left: calc((var(--tie) - .6rem) / 2); }
+.axis-label.is-left { flex-direction: row-reverse; }
+.axis-label.is-left .axis-meta { justify-items: end; }
+.axis-lane.is-left::before { left: auto; right: calc(1.6rem - 2px); }
+.axis-lane.is-left .axis-stop { grid-template-columns: minmax(0, 1fr) 3.2rem; }
+.axis-lane.is-left .axis-ball { grid-column: 2; grid-row: 1; }
+.axis-lane.is-left .axis-text { grid-column: 1; grid-row: 1; justify-items: end; text-align: right; }
+.axis-lane.is-left .axis-move { left: auto; right: .2rem; }
+/* The other person's choices this person does not share: tapped to take one. A small "+" marks them. */
+button.axis-stop { padding: 0; border: 0; background: none; text-align: inherit; cursor: pointer; }
+.axis-stop.is-takeable .axis-ball::after { content: "+"; position: absolute; right: -.3rem; top: -.3rem; display: grid; place-items: center; width: 1.15rem; height: 1.15rem; border-radius: 50%; background: var(--gold); color: #1b1730; font-size: .8rem; font-weight: 700; line-height: 1; }
+.axis-stop.is-takeable:hover .axis-ball, .axis-stop.is-takeable:focus-visible .axis-ball { box-shadow: 0 0 0 3px #f4d39466, 0 0 1rem var(--area); }
+.axis-stop.is-takeable:focus-visible { outline: none; }
+/* Dragging one of them: it lifts off its axis, this person's axis waits for it with a dashed
+   frame (solid when it would land), and the ornament it would replace there lights up. */
+.axis-stop.is-takeable .axis-ball { touch-action: none; cursor: grab; }
+.axis-ball.is-lifted { opacity: .35; }
+.axis-ghost { position: fixed; left: 0; top: 0; z-index: 25; pointer-events: none; filter: drop-shadow(0 .6rem 1rem rgba(0, 0, 0, .5)); }
+/* Back to the tree, the balls of this person's day fly home (day-builder.js, flyHome): each place on
+   the tree waits empty until its ball lands there, then settles with a bounce. */
+.axis-ghost.is-homing { z-index: 30; }
+/* The other person's whole day taken on the axes (day-builder.js takeWholeHere): copies of their
+   balls fly across to this person's axis, and burst on landing, over the axes. */
+.axes-pops { position: fixed; inset: 0; z-index: 26; pointer-events: none; }
+/* The paper heart in the corner of the axes: a sticker of the tag's paper with a stitched ring, the
+   heart in one's own color, taken off and carried onto the other person's ornament. */
+.like-sticker {
+  position: fixed;
+  right: max(1rem, env(safe-area-inset-right));
+  bottom: max(1rem, env(safe-area-inset-bottom));
+  z-index: 4;
+  display: grid;
+  place-items: center;
+  width: 3.3rem;
+  height: 3.3rem;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--tag-paper);
+  box-shadow: 0 .45rem 1rem rgba(0, 0, 0, .4);
+  cursor: grab;
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+.like-sticker[hidden] { display: none; }
+.like-sticker::after { content: ""; position: absolute; inset: .26rem; border: 1px dashed #d2b08a; border-radius: 50%; pointer-events: none; }
+.like-sticker svg { width: 1.5rem; height: 1.5rem; fill: var(--heart, #ff8fab); stroke: #fff; stroke-width: 1.4; transition: opacity .2s, transform .2s; }
+.like-sticker:active svg { transform: scale(.92); }
+.like-sticker.is-lifted svg { opacity: .25; }
+.like-sticker:focus-visible { outline: 2px solid #fff6dd; outline-offset: 3px; }
+/* Room under the actions, so the sticker does not cover them at the end of the scroll. */
+.axes:has(> .like-sticker:not([hidden])) { padding-bottom: calc(max(1rem, env(safe-area-inset-bottom)) + 4.2rem); }
+.like-ghost { width: 2.1rem; height: 2.1rem; }
+.like-ghost svg { display: block; width: 100%; height: 100%; fill: var(--heart); stroke: #fff; stroke-width: 1.4; }
+.ornament.is-awaiting .ornament-ball, .star.is-awaiting .star-icon, .star.is-awaiting .star-lit { opacity: 0; }
+.axis-guide { position: fixed; z-index: 24; pointer-events: none; }
+.axis-lane.is-drop-target::after { content: ""; position: absolute; inset: -.4rem -.3rem; border: 1.5px dashed #f4d39466; border-radius: 1.2rem; pointer-events: none; transition: border-color .15s, background .15s; }
+.axis-lane.is-drop-target.is-near::after { border-style: solid; border-color: var(--gold); background: #f4d3940d; }
+.axis-stop.is-target .axis-ball { box-shadow: 0 0 0 2px #f4d39488, 0 0 1rem var(--area); }
+.axis-stop.is-near .axis-ball { box-shadow: 0 0 0 3px #fff, 0 0 1.6rem var(--gold); transform: scale(1.08); }
+.axis-ball { transition: transform .15s, box-shadow .15s, opacity .5s; }
+.axis-ball.is-bounce { animation: settle .55s cubic-bezier(.3, 1.6, .5, 1); }
+/* This person's own cafe and dinner: tapped to choose again from the area's list. */
+.axis-stop.is-pickable .axis-ball::after { content: "⇄"; position: absolute; right: -.3rem; top: -.3rem; display: grid; place-items: center; width: 1.15rem; height: 1.15rem; border-radius: 50%; background: #2c2950; border: 1px solid var(--gold); color: var(--gold); font-size: .62rem; line-height: 1; }
+.axis-lane.is-left .axis-stop.is-pickable .axis-ball::after { right: auto; left: -.3rem; }
+.axis-stop.is-pickable:hover .axis-ball, .axis-stop.is-pickable:focus-visible .axis-ball { box-shadow: 0 0 0 3px #f4d39466, 0 0 1rem var(--area); }
+.axis-stop.is-pickable:focus-visible { outline: none; }
+/* A cafe or dinner still to choose for a star taken on the axes (day-builder.js dayStopsOf gaps):
+   an empty ornament, dashed and breathing softly in the area's color, its words in gold. */
+.axis-stop.is-gap .axis-ball { border-style: dashed; background: #ffffff0a; box-shadow: none; animation: gap-breathe 1.8s ease-in-out infinite; }
+.axis-stop.is-gap .axis-ball::before { opacity: .45; }
+.axis-stop.is-gap .axis-ball svg { opacity: .55; }
+.axis-stop.is-gap.is-pickable .axis-ball::after { content: "+"; background: var(--gold); color: #1b1730; font-size: .8rem; font-weight: 700; }
+.axis-stop.is-gap .axis-name { color: var(--gold); }
+@keyframes gap-breathe { 50% { box-shadow: 0 0 0 3px color-mix(in srgb, var(--area) 30%, #0000), 0 0 .9rem color-mix(in srgb, var(--area) 60%, #0000); } }
+@media (prefers-reduced-motion: reduce) { .axis-stop.is-gap .axis-ball { animation: none; } }
+/* Hearts: on one's own choice, the one the other person sent; on theirs, the one one sent. Drawn
+   (not a character), on a disc of its sender's color, at the ball's foot apart from the corner
+   marks (+ and ⇄). */
+.axis-like { position: absolute; right: -.25rem; bottom: -.2rem; display: grid; place-items: center; width: 1.2rem; height: 1.2rem; border-radius: 50%; background: var(--heart, #ff8fab); box-shadow: 0 0 0 2px #1b1930, 0 0 .5rem var(--heart, #ff8fab); }
+.axis-lane.is-left .axis-like { right: auto; left: -.25rem; }
+.axis-like > svg { width: .7rem; height: .7rem; fill: #fff; }
+/* Sending one (effect A, "it arrives"): a ring of one's color fills round the held ornament; when
+   full the ornament gives under the finger and a ring spreads from it; a heart flies from the
+   sender's face to the ornament on a low arc; it lands springing a little past its size and
+   throws off a few lights that fall away. Under a second, moved and faded only. */
+.like-charge { position: absolute; inset: -7px; pointer-events: none; }
+.like-charge svg { display: block; width: 100%; height: 100%; overflow: visible; transform: rotate(-90deg); }
+.like-charge circle { fill: none; stroke: var(--heart); stroke-width: 3.5; stroke-linecap: round; stroke-dasharray: 1; stroke-dashoffset: 1; filter: drop-shadow(0 0 3px var(--heart)); animation: like-charge .43s linear .12s forwards; }
+@keyframes like-charge { to { stroke-dashoffset: 0; } }
+.axis-ball.is-pressed { animation: like-press .34s cubic-bezier(.3, 1.5, .5, 1); }
+@keyframes like-press { 35% { transform: scale(.9); } 70% { transform: scale(1.06); } 100% { transform: scale(1); } }
+.like-wave { position: absolute; inset: -2px; border: 2px solid var(--heart); border-radius: 50%; pointer-events: none; animation: like-wave .5s ease-out forwards; }
+@keyframes like-wave { from { opacity: .9; transform: scale(1); } to { opacity: 0; transform: scale(1.75); } }
+.like-flyer { position: fixed; left: 0; top: 0; z-index: 26; width: 1.45rem; height: 1.45rem; pointer-events: none; filter: drop-shadow(0 0 6px var(--heart)); }
+.like-flyer svg { display: block; width: 100%; height: 100%; fill: var(--heart); stroke: #fff; stroke-width: 1.6; }
+.axis-like.is-arriving { opacity: 0; transform: scale(.3); }
+.axis-like.is-new { animation: like-land .42s cubic-bezier(.34, 1.56, .64, 1) both; }
+@keyframes like-land { from { opacity: 0; transform: scale(.3); } 60% { opacity: 1; transform: scale(1.18); } to { opacity: 1; transform: scale(1); } }
+.like-spark { position: absolute; left: 50%; top: 50%; width: var(--s); height: var(--s); border-radius: 50%; background: var(--heart); box-shadow: 0 0 4px var(--heart); pointer-events: none; opacity: 0; animation: like-spark .6s cubic-bezier(.2, .7, .4, 1) both; }
+.like-spark.is-star { border-radius: 0; background: #fff; clip-path: polygon(50% 0, 62% 38%, 100% 50%, 62% 62%, 50% 100%, 38% 62%, 0 50%, 38% 38%); width: calc(var(--s) + 3px); height: calc(var(--s) + 3px); }
+@keyframes like-spark { 0% { opacity: 0; transform: translate(-50%, -50%) scale(.4); } 25% { opacity: 1; } 100% { opacity: 0; transform: translate(calc(-50% + var(--x)), calc(-50% + var(--y) + 10px)) scale(1); } }
+.secondary.like-button { color: #ffb3c6; }
+.secondary.like-button.is-liked { color: #ff8fab; font-weight: 600; }
+/* 12/23 itself: a line at the time, the stop under way ringed and tagged. */
+.axes-now { position: absolute; left: 0; right: 0; z-index: 1; height: 0; border-top: 1.5px dashed #ffd27a; pointer-events: none; }
+.axes-now span { position: absolute; left: 0; top: 0; padding: .05rem .4rem; border-radius: 999px; background: #ffd27a; color: #1b1730; font-size: .58rem; font-weight: 700; transform: translateY(-50%); }
+.axis-stop.is-now .axis-ball { box-shadow: 0 0 0 3px #ffd27a, 0 0 1.4rem #ffd27a; }
+/* A ring spreads from the stop under way a few times (moved and faded only: nothing is drawn
+   again); the axes are drawn again each minute that day, which sets it off once more. */
+.axis-now-ring { position: absolute; inset: -6px; border: 2px solid #ffd27a; border-radius: 50%; pointer-events: none; opacity: 0; animation: now-ring 2.4s ease-out 3; }
+@keyframes now-ring { from { opacity: .9; transform: scale(.9); } to { opacity: 0; transform: scale(1.35); } }
+.axis-now-tag { justify-self: start; padding: 0 .4rem; border-radius: 999px; background: #ffd27a; color: #1b1730; font-size: .56rem; font-weight: 700; }
+.axis-lane.is-left .axis-now-tag { justify-self: end; }
+.axes-today { display: block; margin-bottom: .25rem; color: var(--toast); font-size: .78rem; font-weight: 600; }
+.axes-weather { margin: .25rem 0 0; font-size: .74rem; color: var(--paper-ink); }
+.axes-weather[hidden] { display: none; }
+.sheet-weather { color: var(--ink); }
+/* The bookings under the wreath once the whole day is the same: a paper ticket, notched at the
+   tear line under its title, and a red stamp on each booking made. */
+.axis-reserve {
+  --paper-ink: #4a3426;
+  --paper-muted: #6a503d;
+  --stamp: #c8442f;
+  position: absolute;
+  left: 50%;
+  display: grid;
+  gap: .4rem;
+  width: min(19rem, 100%);
+  padding: .75rem .9rem .9rem;
+  border-radius: .9rem;
+  background: var(--tag-paper);
+  color: var(--paper-ink);
+  transform: translateX(-50%);
+  pointer-events: auto;
+  -webkit-mask: radial-gradient(circle at 0 2.72rem, #0000 .5rem, #000 .52rem) left / 51% 100% no-repeat, radial-gradient(circle at 100% 2.72rem, #0000 .5rem, #000 .52rem) right / 51% 100% no-repeat;
+  mask: radial-gradient(circle at 0 2.72rem, #0000 .5rem, #000 .52rem) left / 51% 100% no-repeat, radial-gradient(circle at 100% 2.72rem, #0000 .5rem, #000 .52rem) right / 51% 100% no-repeat;
+}
+/* Like the wreath, it is there only once the axes are one, and comes after the wreath (3.2s). */
+.axis-reserve { opacity: 0; visibility: hidden; }
+.axes-track.is-one .axis-reserve { opacity: 1; visibility: visible; }
+.axes-track.is-one .axis-reserve.is-new { animation: tie-fade .6s ease-out calc(3.2s - var(--one-since, 0ms)) both; }
+/* The whole day no longer the same: the wind gets under the ticket's top left corner, which curls
+   up and settles back, gust after gust, each a little higher; then it is peeled off like a sticker,
+   the bend running fast from that corner across to the far one, and the ticket, held last by its
+   bottom right corner, is torn away up to the right. Cut into bands across the diagonal
+   (day-builder.js reserveBlownOf): --peel is how far from the corner it has come up (px along the
+   diagonal), --lift how far it is turned back (degrees), --curl how long the bend is (px). Each band
+   darkens as it turns from the light, the lifted part casts a soft shadow just past the bend, and
+   past upright its back shows, plain paper. */
+@property --peel { syntax: "<number>"; inherits: true; initial-value: 0; }
+@property --lift { syntax: "<number>"; inherits: true; initial-value: 0; }
+@property --curl { syntax: "<number>"; inherits: true; initial-value: 1; }
+.reserve-blown {
+  --blow: .7s;
+  position: absolute;
+  left: 50%;
+  width: min(19rem, 100%);
+  transform-origin: 100% 100%;
+  perspective: 40rem;
+  pointer-events: none;
+  animation: reserve-peel var(--blow) both, reserve-lift var(--blow) both, reserve-torn var(--blow) both;
+}
+.reserve-band { position: absolute; inset: 0; transform-origin: 0 0; transform-style: preserve-3d; }
+/* The far corner's band is the first, and holds the ticket's height for the rest. */
+.reserve-band:first-child { position: relative; }
+.reserve-band > * { backface-visibility: hidden; -webkit-backface-visibility: hidden; clip-path: var(--band); }
+.reserve-blown .axis-reserve { position: relative; left: 0; width: 100%; opacity: 1; visibility: visible; transform: none; animation: none; }
+.reserve-blown .reserve-band:not(:first-child) .reserve-band-front { position: absolute; inset: 0; }
+.reserve-band-shade { position: absolute; inset: 0; background: #2a1a10; opacity: calc(var(--past) * var(--past) * (3 - 2 * var(--past)) * var(--lift) / 180 * .5); pointer-events: none; }
+.reserve-band-shadow {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(135deg, #2a1a1000 calc(var(--peel) * 1px), #2a1a1066 calc(var(--peel) * 1px), #2a1a1000 calc(var(--peel) * 1px + 2.6rem));
+  opacity: calc(var(--lift) / 120);
+  pointer-events: none;
+}
+/* The back, plain paper a shade darker, of the ticket's shape. Turned to face away, and mirrored
+   back, so it lies over its band and shows only once the band turns past upright. */
+.reserve-band-back {
+  position: absolute;
+  inset: 0;
+  border-radius: .9rem;
+  background: linear-gradient(#2a1a1038, #2a1a1038), var(--tag-paper);
+  -webkit-mask: radial-gradient(circle at 0 2.72rem, #0000 .5rem, #000 .52rem) left / 51% 100% no-repeat, radial-gradient(circle at 100% 2.72rem, #0000 .5rem, #000 .52rem) right / 51% 100% no-repeat;
+  mask: radial-gradient(circle at 0 2.72rem, #0000 .5rem, #000 .52rem) left / 51% 100% no-repeat, radial-gradient(circle at 100% 2.72rem, #0000 .5rem, #000 .52rem) right / 51% 100% no-repeat;
+  transform: rotateY(180deg) scaleX(-1);
+}
+/* The corner (the bend as long as the peel) lifts in two quick gusts; then the bend runs across. */
+@keyframes reserve-peel {
+  0% { --peel: 0; --curl: 1; }
+  9% { --peel: 26; --curl: 26; }
+  42% { --peel: 34; --curl: 34; }
+  52% { --peel: 46; --curl: 46; animation-timing-function: cubic-bezier(.55, 0, .8, .5); }
+  72%, 100% { --peel: var(--peel-end); --curl: 72; }
+}
+@keyframes reserve-lift {
+  0% { --lift: 0; animation-timing-function: cubic-bezier(.2, .7, .3, 1); }
+  9% { --lift: 70; animation-timing-function: cubic-bezier(.45, 0, .55, 1); }
+  19% { --lift: 18; animation-timing-function: cubic-bezier(.2, .7, .3, 1); }
+  32% { --lift: 105; animation-timing-function: cubic-bezier(.45, 0, .55, 1); }
+  42% { --lift: 40; animation-timing-function: cubic-bezier(.3, .5, .5, 1); }
+  52% { --lift: 135; animation-timing-function: ease-out; }
+  70%, 100% { --lift: 165; }
+}
+/* Held last by its bottom right corner, it is torn away up to the right and out of sight. */
+@keyframes reserve-torn {
+  0%, 68% { transform: translateX(-50%) translateY(0) perspective(50rem) rotateY(0) rotateZ(0); }
+  73% { transform: translateX(-50%) translateY(-.4rem) perspective(50rem) rotateY(4deg) rotateZ(-2deg); animation-timing-function: cubic-bezier(.5, 0, .85, .4); }
+  100% { transform: translateX(calc(-50% + 100vw + 12rem)) translateY(-9rem) perspective(50rem) rotateY(40deg) rotateZ(24deg); }
+}
+.reserve-title { margin: 0 0 .25rem; padding-bottom: .55rem; border-bottom: 1.5px dashed #ad8a62; font-family: var(--round); font-size: .92rem; font-weight: 600; letter-spacing: .08em; text-align: center; color: var(--paper-ink); }
+.reserve-row { display: flex; align-items: center; gap: .5rem; }
+/* Which way to flick, under the title: no booking needed to the left, booked to the right. */
+.reserve-hint { display: flex; justify-content: space-between; margin: -.1rem .2rem .05rem; font-family: var(--round); font-size: .6rem; font-weight: 600; letter-spacing: .06em; }
+.reserve-hint .is-free { color: #4b8a5e; }
+.reserve-hint .is-booked { color: #c8442f; }
+/* The row is flicked on its track; the stamp it would get shows from under it as it is pulled. */
+.reserve-track { position: relative; display: flex; flex: 1; min-width: 0; overflow: hidden; border-radius: .7rem; transition: background .2s; }
+.reserve-row.is-pull-right .reserve-track { background: #c8442f12; }
+.reserve-row.is-pull-left .reserve-track { background: #4b8a5e14; }
+.reserve-under {
+  position: absolute;
+  top: 50%;
+  padding: .05rem .3rem;
+  border: 1.5px solid var(--stamp);
+  border-radius: .35rem;
+  box-shadow: inset 0 0 0 1.5px var(--tag-paper-face), inset 0 0 0 2.5px var(--stamp);
+  color: var(--stamp);
+  font-family: var(--round);
+  font-size: .56rem;
+  font-weight: 700;
+  letter-spacing: .04em;
+  white-space: nowrap;
+  opacity: 0;
+  transform: translateY(-50%) rotate(-8deg) scale(calc(.75 + var(--pull, 0) * .25));
+  transition: transform .15s cubic-bezier(.3, 1.6, .5, 1);
+  pointer-events: none;
+}
+.reserve-under.is-booked { --stamp: #c8442f; left: .45rem; }
+.reserve-under.is-free { --stamp: #4b8a5e; right: .45rem; }
+.reserve-row.is-pull-right .reserve-under.is-booked, .reserve-row.is-pull-left .reserve-under.is-free { opacity: calc(var(--pull, 0) * .9); }
+.reserve-row.is-armed .reserve-under { transform: translateY(-50%) rotate(-8deg) scale(1.12); }
+/* No booking needed: a green box with a dash, and the stamp in green ink. */
+.reserve-row.is-free { --stamp: #4b8a5e; }
+.reserve-row.is-free .reserve-box { border-color: var(--stamp); background: var(--stamp); }
+.reserve-row.is-free .reserve-box::after { content: ""; position: absolute; left: .26rem; top: calc(50% - 1px); width: .45rem; height: 2px; border-radius: 1px; background: #fff; }
+.reserve-check { position: relative; z-index: 1; display: flex; flex: 1; touch-action: pan-y; -webkit-user-select: none; user-select: none; transition: transform .3s cubic-bezier(.3, 1.3, .5, 1); align-items: center; gap: .55rem; min-width: 0; padding: .4rem .5rem; border: 1px solid #c2ab85; border-radius: .7rem; background: var(--tag-card); color: inherit; text-align: left; cursor: pointer; }
+.reserve-box { position: relative; flex: none; width: 1.1rem; height: 1.1rem; border: 1.5px solid #c9a27a; border-radius: 50%; }
+.reserve-row.is-done .reserve-box { border-color: var(--stamp); background: var(--stamp); }
+.reserve-row.is-done .reserve-box::after { content: ""; position: absolute; left: .3rem; top: .12rem; width: .26rem; height: .5rem; border: solid #fff; border-width: 0 2px 2px 0; transform: rotate(45deg); }
+.reserve-text { display: grid; min-width: 0; }
+.reserve-text small { font-size: .6rem; color: var(--paper-muted); }
+.reserve-text strong { overflow: hidden; font-size: .76rem; font-weight: 600; white-space: nowrap; text-overflow: ellipsis; }
+.reserve-state { flex: none; margin-left: auto; font-size: .62rem; color: var(--paper-muted); }
+/* Booked: the state is a rubber stamp, a little crooked, in a double red ring. */
+.reserve-row:is(.is-done, .is-free) .reserve-state {
+  padding: .05rem .3rem;
+  border: 1.5px solid var(--stamp);
+  border-radius: .35rem;
+  font-size: .56rem;
+  box-shadow: inset 0 0 0 1.5px var(--tag-card), inset 0 0 0 2.5px var(--stamp);
+  color: var(--stamp);
+  font-family: var(--round);
+  font-weight: 700;
+  letter-spacing: .04em;
+  transform: rotate(-8deg);
+  opacity: .9;
+}
+.reserve-row.is-swiping .reserve-check { transition: none; }
+.reserve-check:focus-visible { outline: 2px solid #c9a27a; outline-offset: -2px; }
+/* A stamp just put on comes down with a little thump. */
+.reserve-state.is-stamping { animation: reserve-stamp .42s cubic-bezier(.3, 1.5, .5, 1) both; }
+@keyframes reserve-stamp { from { opacity: 0; transform: rotate(-2deg) scale(1.7); } to { opacity: .9; transform: rotate(-8deg) scale(1); } }
+@media (prefers-reduced-motion: reduce) {
+  .reserve-check, .reserve-under { transition: none; }
+  .reserve-state.is-stamping { animation: none; }
+}
+/* The link to a store's booking page: a little book with a red ribbon for a bookmark (day-builder.js
+   RESERVE_BOOK), in muted colors and a brown line like the paper's ink; a finger-sized place to tap. */
+.reserve-link { flex: none; display: grid; place-items: center; width: 2rem; height: 2rem; margin: -.3rem -.25rem -.3rem 0; border-radius: .5rem; }
+.reserve-link svg { display: block; width: 1.3rem; height: 1.3rem; overflow: visible; }
+.reserve-link :is(.book-cover, .book-pages, .book-label, .book-ribbon) { stroke: var(--paper-ink); stroke-width: .9; stroke-linejoin: round; }
+.book-cover { fill: #6f8f6c; }
+.book-spine { fill: none; stroke: #4f6b4d; stroke-width: 1.1; stroke-linecap: round; }
+.book-pages, .book-label { fill: #fbf3e2; }
+.book-ribbon { fill: var(--stamp); }
+.axes-hint { display: block; margin-top: .2rem; font-size: .7rem; color: var(--paper-muted); }
+/* Each line of help marked like a list: a candy cane (taking from the other person), a sprig of
+   holly (choosing one's own again). A line too long wraps at its comma, not in a word (anywhere only
+   if a part will not fit). */
+.axes-hint:is(.is-cane, .is-holly) { position: relative; padding-left: 1.15rem; word-break: keep-all; overflow-wrap: anywhere; }
+.axes-hint:is(.is-cane, .is-holly)::before { content: ""; position: absolute; left: 0; top: .05em; width: .95rem; height: .95rem; background: center / contain no-repeat; }
+.axes-hint.is-cane::before { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke-linecap='round'%3E%3Cpath d='M10.5 14.5V5.8a3 3 0 0 0-6 0' stroke='%23b9a58c' stroke-width='4'/%3E%3Cpath d='M10.5 14.5V5.8a3 3 0 0 0-6 0' stroke='%23fffaf2' stroke-width='2.8'/%3E%3Cpath d='M10.5 14.5V5.8a3 3 0 0 0-6 0' stroke='%23c8442f' stroke-width='2.8' stroke-dasharray='1.5 1.7'/%3E%3C/svg%3E"); }
+.axes-hint.is-holly::before { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath id='l' d='M8 8.6C6.4 6.2 3.6 5.3 1.4 6.2c.7.4.9 1 .6 1.7.8 0 1.3.5 1.2 1.3.8-.2 1.4.2 1.6.9C6.3 10.6 7.4 9.8 8 8.6Z' fill='%235b8a5e'/%3E%3Cuse href='%23l' transform='matrix%28-1 0 0 1 16 0%29'/%3E%3Ccircle cx='8' cy='8.4' r='1.4' fill='%23c8442f'/%3E%3Ccircle cx='6.8' cy='9.9' r='1.3' fill='%23c8442f'/%3E%3Ccircle cx='9.2' cy='9.9' r='1.3' fill='%23c8442f'/%3E%3C/svg%3E"); }
+/* The ties sit under the balls, across both lanes and the room between them. */
+.axis-ties { position: absolute; grid-column: 2 / -1; grid-row: 1; inset: 0; pointer-events: none; }
+.axis-tie { --at: .35s; position: absolute; left: 50%; width: 6.25rem; height: 2.5rem; transform: translate(-50%, -50%); }
+.axis-tie svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.tie-thread { fill: none; stroke: var(--gold); stroke-opacity: .5; stroke-width: 1.5; stroke-dasharray: 2 3; }
+.tie-strand, .tie-lobe { fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.tie-left path { stroke: var(--left); filter: drop-shadow(0 0 2px var(--left)); }
+.tie-right path { stroke: var(--right); filter: drop-shadow(0 0 2px var(--right)); }
+.tie-fill { fill: var(--mixed, #ff8fab); opacity: .9; filter: drop-shadow(0 0 5px var(--mixed, #ff8fab)); transform-box: fill-box; transform-origin: center; }
+/* A new tie draws itself: each thread runs from its ball and splits round its half of the heart,
+   the halves meet, and the heart lights up. */
+.axis-tie.is-new .tie-strand, .axis-tie.is-new .tie-lobe { stroke-dasharray: 1; animation: tie-draw .7s linear var(--at) both; }
+.axis-tie.is-new .tie-lobe { animation-duration: .5s; animation-delay: calc(var(--at) + .2s); }
+.axis-tie.is-new .tie-fill { animation: tie-light .5s cubic-bezier(.3, 1.6, .5, 1) calc(var(--at) + .7s) both; }
+.axis-tie.is-new .tie-thread { animation: tie-fade .6s ease-out var(--at) both; }
+@keyframes tie-draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+@keyframes tie-light { from { opacity: 0; transform: scale(.3); } }
+@keyframes tie-fade { from { opacity: 0; } }
+/* A tie no longer shared comes undone, its drawing run backwards (day-builder.js renderAxes,
+   tiesUndone; --since: how far into it a redraw comes): the heart goes dark and small, then its
+   round tops draw back into the middle and the threads back to their balls, the tops a little
+   sooner (as they came a little later). A plain thread just fades. 0.95s in all (TIE_UNDO_MS). */
+.axis-tie.is-undoing .tie-fill { animation: tie-unlight .35s ease-in calc(0s - var(--since, 0ms)) both; }
+.axis-tie.is-undoing .tie-strand, .axis-tie.is-undoing .tie-lobe { stroke-dasharray: 1; animation: tie-undraw .55s linear calc(.35s - var(--since, 0ms)) both; }
+.axis-tie.is-undoing .tie-lobe { animation-duration: .4s; }
+.axis-tie.is-undoing .tie-thread { animation: tie-unfade .45s ease-in calc(0s - var(--since, 0ms)) both; }
+@keyframes tie-undraw { from { stroke-dashoffset: 0; } to { stroke-dashoffset: 1; } }
+@keyframes tie-unlight { to { opacity: 0; transform: scale(.3); } }
+@keyframes tie-unfade { to { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .axis-tie.is-new * { animation: none; }
+  .axis-tie.is-undoing { display: none; }
+  .axis-like.is-new, .axis-now-ring, .like-charge circle, .axis-ball.is-pressed, .like-spark { animation: none; }
+  .like-charge circle { stroke-dashoffset: 0; }
+  .like-spark { display: none; }
+}
+
+/* One axis (the whole day the same, day-builder.js: renderAxes). Once the ties are drawn the two
+   axes slide together: the balls meet in the middle, the left axis's names fade (the right one
+   says the same), the two lines give way to one line of both colors mixed, and the hearts go
+   into it. Under the dinner the two strands part again round a wreath that the one line hangs by
+   a bow: its leaves light, then the bow is tied. "is-settled" shows it merged at once. */
+.axis-lane { transition: transform .9s cubic-bezier(.6, 0, .25, 1); }
+.axis-lane::before { transition: opacity .6s .4s; }
+.axis-text, .axis-move { transition: opacity .5s; }
+.axis-tie { transition: opacity .45s, transform .6s cubic-bezier(.5, 0, .3, 1); }
+.axes-track.is-one .axis-lane.is-left { transform: translateX(3.125rem); }
+.axes-track.is-one .axis-lane.is-right { transform: translateX(-3.125rem); }
+.axes-track.is-one .axis-lane::before { opacity: 0; }
+.axes-track.is-one .axis-lane.is-left :is(.axis-text, .axis-ball, .axis-move) { opacity: 0; }
+.axes-track.is-one .axis-tie { opacity: 0; transform: translate(-50%, -50%) scale(.2); }
+.axis-label { transition: transform .9s cubic-bezier(.6, 0, .25, 1); }
+.axes-track.is-one .axis-label.is-left { transform: translateX(1rem); }
+.axes-track.is-one .axis-label.is-right { transform: translateX(-1rem); }
+.axes-and {
+  position: absolute;
+  grid-column: 2 / -1;
+  grid-row: 1;
+  left: 50%;
+  top: 50%;
+  display: block;
+  width: 1.1rem;
+  height: 1.1rem;
+  opacity: 0;
+  transform: translate(-50%, -50%) scale(.3);
+  transition: opacity .4s .7s, transform .5s .7s cubic-bezier(.3, 1.6, .5, 1);
+  pointer-events: none;
+}
+.axes-and svg { display: block; width: 100%; height: 100%; fill: var(--gold); stroke: #fff6dd; stroke-width: 1.2; stroke-linejoin: round; filter: drop-shadow(0 0 .3rem var(--gold)); }
+.axes-track.is-one .axes-and { opacity: 1; transform: translate(-50%, -50%); }
+/* The one line and the wreath under it: both people's colors mixed, through the hues between them
+   (pink and blue make violet). The line is one cord of the mixed color (twisted from its own lighter
+   strand, like the two lanes' cords), deepening to the wreath's violet, which it runs into. */
+.axis-ties {
+  --mixed: color-mix(in oklch, var(--left), var(--right));
+  --mixed-light: color-mix(in oklch, var(--mixed), #fff 35%);
+  --mixed-deep: color-mix(in oklch, var(--mixed), #6b3fc4 45%);
+}
+.axis-one-line {
+  position: absolute;
+  left: 50%;
+  width: 4px;
+  border-radius: 4px;
+  background: linear-gradient(#0000 45%, color-mix(in oklch, var(--mixed-deep) 80%, #0000)), repeating-linear-gradient(-60deg, var(--mixed) 0 3px, var(--mixed-light) 3px 5px);
+  -webkit-mask: linear-gradient(#0000, #000 40px);
+  mask: linear-gradient(#0000, #000 40px);
+  opacity: 0;
+  transform: translateX(-50%);
+  transition: opacity .7s .5s;
+}
+.axes-track.is-one .axis-one-line { opacity: 1; }
+/* As the axes become one, the line draws itself down from the top of the axes once the lanes have
+   all but met, and reaches the knot just as the wreath's halves begin to draw out of it (1.1s). */
+.axis-one-line.is-new { transition: none; }
+.axes-track.is-one .axis-one-line.is-new { animation: one-line-down .6s cubic-bezier(.45, 0, .55, 1) calc(.5s - var(--one-since, 0ms)) both; }
+@keyframes one-line-down { from { clip-path: inset(0 0 100% 0); } to { clip-path: inset(0); } }
+/* A soft light leads the line down, on the line's own curve and time (so it stays at the drawing
+   edge), a little larger as it goes; it fades at the knot as the wreath's halves begin. It moves,
+   its glow (::before) fades in and out. The hearts are gathered into it as it passes each one
+   (--gather, day-builder.js oneLineReaches): each waits, then goes small into the middle. */
+.one-comet { position: absolute; top: 0; left: 50%; width: 0; height: 0; pointer-events: none; }
+.one-comet::before {
+  content: "";
+  position: absolute;
+  width: .85rem;
+  height: .85rem;
+  border-radius: 50%;
+  background: radial-gradient(circle, #fff 0 28%, color-mix(in oklch, var(--mixed-light), #fff 30%) 50%, #fff0 72%);
+  box-shadow: 0 0 .75rem var(--mixed-light);
+  opacity: 0;
+  transform: translate(-50%, -50%);
+}
+.axes-track.is-one .one-comet { animation: one-comet .6s cubic-bezier(.45, 0, .55, 1) calc(.5s - var(--one-since, 0ms)) both; }
+.axes-track.is-one .one-comet::before { animation: one-comet-glow .68s linear calc(.5s - var(--one-since, 0ms)) both; }
+@keyframes one-comet { from { transform: translateY(0) scale(.65); } to { transform: translateY(var(--end)) scale(1.15); } }
+@keyframes one-comet-glow { 0% { opacity: 0; } 18% { opacity: 1; } 88% { opacity: 1; } 100% { opacity: 0; } }
+.axes-track.is-one:not(.is-settled) .axis-tie.is-gathered {
+  transition: opacity .3s ease-in calc(var(--gather) - var(--one-since, 0ms)), transform .35s cubic-bezier(.55, 0, .8, .3) calc(var(--gather) - var(--one-since, 0ms));
+}
+/* As the axes part, the one line does not fade: it is drawn back up, after the wreath's halves have
+   gone back into its knot, while the two lanes move apart. */
+.axis-one-line.is-parting { opacity: 1; clip-path: inset(0); transition: clip-path .75s cubic-bezier(.5, 0, .3, 1); }
+.axes-track:not(.is-one) .axis-one-line.is-parting { clip-path: inset(0 0 100% 0); }
+/* Merged, the left axis is only a shadow under the right one: taps go to the right one. */
+.axes-track.is-one .axis-lane.is-left > * { pointer-events: none; }
+.axis-finale {
+  position: absolute;
+  left: 50%;
+  display: grid;
+  justify-items: center;
+  gap: .25rem;
+  width: 7rem;
+  padding: 0;
+  border: 0;
+  background: none;
+  opacity: 0;
+  visibility: hidden;
+  transform: translateX(-50%);
+  transition: opacity .4s, visibility 0s .4s;
+  pointer-events: auto;
+  cursor: pointer;
+}
+.axes-track.is-one .axis-finale { opacity: 1; visibility: visible; transition: opacity .4s; }
+.axis-finale svg { display: block; width: 7rem; height: auto; overflow: visible; }
+/* The wreath with its lights, hung from the bow's knot (x 0, y 6 of its picture: 16 of 92 down). */
+.finale-hang { position: relative; display: block; width: 7rem; transform-origin: 50% 17.4%; }
+.finale-lights, .axis-finale .finale-lights svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.finale-lights { pointer-events: none; }
+.finale-strand { fill: none; stroke: var(--mixed-deep); stroke-width: 2.4; stroke-linecap: round; filter: drop-shadow(0 0 3px var(--mixed)); }
+.finale-stop-top { stop-color: var(--mixed-light); }
+.finale-stop-bottom { stop-color: var(--mixed-deep); }
+.finale-fill { fill: url(#finale-fill); fill-rule: evenodd; opacity: .7; filter: drop-shadow(0 0 10px var(--mixed)); transform-box: fill-box; transform-origin: center; }
+/* Small lights in its leaves, and the bow it hangs by (over the place the line comes in). */
+.finale-berries { fill: #fff; opacity: .8; filter: drop-shadow(0 0 2px #fff); }
+.finale-bow { fill: var(--mixed-deep); stroke: var(--mixed-light); stroke-width: .6; stroke-linejoin: round; filter: drop-shadow(0 0 3px var(--mixed)); transform-box: fill-box; transform-origin: 50% 35%; }
+.finale-note { position: absolute; top: calc(100% + .3rem); left: 50%; transform: translateX(-50%); font-family: var(--round); font-size: .8rem; color: var(--gold); white-space: nowrap; text-shadow: 0 1px 3px #000c; }
+/* (--one-since: how far into the merge the axes were drawn again; 0 when it starts.) */
+.axes-track.is-one .axis-finale.is-new .finale-strand { stroke-dasharray: 1; animation: tie-draw 1.2s cubic-bezier(.45, 0, .35, 1) calc(1.1s - var(--one-since, 0ms)) both; }
+/* The light from the line parts at the knot into both people's colors, one down each half of the
+   ring as it draws: each sits on the ring's top (its center 48, radius 30 of the picture's 100 across)
+   and turns round the center on the strands' own curve and time. They meet at the bottom (y 78) in
+   a soft flash, just as the leaves light. */
+.finale-runner { position: absolute; left: 50%; top: 3.36rem; width: 0; height: 0; pointer-events: none; }
+.finale-runner.is-left { --c: var(--left); --turn: -180deg; }
+.finale-runner.is-right { --c: var(--right); --turn: 180deg; }
+.finale-runner > span {
+  position: absolute;
+  top: -2.1rem;
+  width: .7rem;
+  height: .7rem;
+  border-radius: 50%;
+  background: radial-gradient(circle, #fff 0 26%, color-mix(in oklch, var(--c), #fff 35%) 50%, #fff0 72%);
+  box-shadow: 0 0 .6rem var(--c);
+  opacity: 0;
+  transform: translate(-50%, -50%);
+}
+.finale-meet {
+  position: absolute;
+  left: 50%;
+  top: 5.46rem;
+  width: 1.8rem;
+  height: 1.8rem;
+  border-radius: 50%;
+  background: radial-gradient(circle, #fff 0 14%, color-mix(in oklch, var(--mixed-light), #fff 25%) 38%, #fff0 70%);
+  opacity: 0;
+  transform: translate(-50%, -50%) scale(.3);
+  pointer-events: none;
+}
+.axes-track.is-one .axis-finale.is-new .finale-runner { animation: runner-turn 1.2s cubic-bezier(.45, 0, .35, 1) calc(1.1s - var(--one-since, 0ms)) both; }
+.axes-track.is-one .axis-finale.is-new .finale-runner > span { animation: runner-glow 1.2s linear calc(1.1s - var(--one-since, 0ms)) both; }
+.axes-track.is-one .axis-finale.is-new .finale-meet { animation: finale-meet .9s ease-out calc(2.2s - var(--one-since, 0ms)) both; }
+@keyframes runner-turn { from { transform: rotate(0); } to { transform: rotate(var(--turn)); } }
+@keyframes runner-glow { 0% { opacity: 0; } 8% { opacity: 1; } 90% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes finale-meet {
+  0% { opacity: 0; transform: translate(-50%, -50%) scale(.3); }
+  20% { opacity: 1; }
+  100% { opacity: 0; transform: translate(-50%, -50%) scale(1.7); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .one-comet, .finale-runner, .finale-meet { display: none; }
+}
+.axes-track.is-one .axis-finale.is-new .finale-fill { animation: finale-light .8s cubic-bezier(.3, 1.5, .5, 1) calc(2.25s - var(--one-since, 0ms)) both; }
+.axes-track.is-one .axis-finale.is-new .finale-lights { animation: tie-fade .5s ease-out calc(2.55s - var(--one-since, 0ms)) both; }
+/* Finished, the wreath sways once from its knot as the bow is tied, a few times less each way,
+   and settles; its small lights go on twinkling, slowly, each layer at its own pace. */
+.axes-track.is-one .axis-finale.is-new .finale-hang { animation: wreath-sway 2.6s ease-in-out calc(2.6s - var(--one-since, 0ms)) both; }
+@keyframes wreath-sway {
+  0% { transform: rotate(0); }
+  14% { transform: rotate(4.5deg); }
+  32% { transform: rotate(-3deg); }
+  50% { transform: rotate(1.8deg); }
+  68% { transform: rotate(-1deg); }
+  84% { transform: rotate(.4deg); }
+  100% { transform: rotate(0); }
+}
+.axes-track.is-one .axis-finale .finale-lights svg { animation: wreath-twinkle 4.6s ease-in-out infinite; }
+.axes-track.is-one .axis-finale .finale-lights svg:nth-child(2) { animation-duration: 3.2s; animation-delay: -1.1s; }
+.axes-track.is-one .axis-finale .finale-lights svg:nth-child(3) { animation-duration: 5.8s; animation-delay: -3.4s; }
+@keyframes wreath-twinkle { 0%, 100% { opacity: 1; } 50% { opacity: .25; } }
+/* Soft lights rising out of the leaves as they light (day-builder.js wreathGlints: each one's curve
+   in four stretches, --x1..4 / --y1..4); they do not sway with the wreath. */
+.finale-glint {
+  position: absolute;
+  width: var(--size);
+  height: var(--size);
+  border-radius: 50%;
+  background: radial-gradient(circle, #fff 0 30%, #fffbf2cc 50%, #fff0 72%);
+  box-shadow: 0 0 calc(var(--size) * .9) #fff8;
+  opacity: 0;
+  pointer-events: none;
+}
+.finale-glint.is-tinted {
+  background: radial-gradient(circle, #fff 0 22%, color-mix(in oklch, var(--mixed-light), #fff 25%) 48%, #fff0 72%);
+  box-shadow: 0 0 calc(var(--size) * .9) var(--mixed-light);
+}
+.axes-track.is-one .axis-finale.is-new .finale-glint { animation: wreath-glint 1.7s linear calc(2.3s + var(--delay) - var(--one-since, 0ms)) both; }
+@keyframes wreath-glint {
+  0% { opacity: 0; transform: translate(-50%, -50%) scale(.5); }
+  12% { opacity: 1; }
+  25% { transform: translate(calc(-50% + var(--x1)), calc(-50% + var(--y1))) scale(1); }
+  50% { opacity: .9; transform: translate(calc(-50% + var(--x2)), calc(-50% + var(--y2))) scale(.95); }
+  75% { opacity: .5; transform: translate(calc(-50% + var(--x3)), calc(-50% + var(--y3))) scale(.85); }
+  100% { opacity: 0; transform: translate(calc(-50% + var(--x4)), calc(-50% + var(--y4))) scale(.7); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .axes-track.is-one .axis-finale .finale-lights svg { animation: none; }
+}
+.axes-track.is-one .axis-finale.is-new .finale-bow { animation: bow-tie .5s cubic-bezier(.3, 1.6, .5, 1) calc(2.45s - var(--one-since, 0ms)) both; }
+@keyframes bow-tie { from { opacity: 0; transform: scale(.3) rotate(-14deg); } }
+.axes-track.is-one .axis-finale.is-new .finale-note { animation: tie-fade .6s ease-out calc(2.6s - var(--one-since, 0ms)) both; }
+@keyframes finale-light { from { opacity: 0; transform: scale(.4); } }
+.axes-track.is-settled, .axes-track.is-settled * { transition: none !important; }
+/* The one axis coming apart (a store chosen on it is no longer the same): the merge run backwards.
+   The wreath's leaves and bow fade, its halves draw back up into the knot they came from, a few small lights
+   rise out of it; then the axes part (is-one comes off) and the ties still shared come back. */
+.axis-unwind { position: absolute; left: 50%; width: 7rem; transform: translateX(-50%); pointer-events: none; }
+.axis-unwind svg { display: block; width: 7rem; height: auto; overflow: visible; }
+.unwind-fill { fill: url(#unwind-fill); fill-rule: evenodd; opacity: .7; animation: unwind-dim .5s ease-in both; }
+.axis-unwind :is(.finale-berries, .finale-bow) { animation: unwind-dim .35s ease-in both; }
+.unwind-strand { fill: none; stroke: var(--mixed-deep); stroke-width: 2.4; stroke-linecap: round; stroke-dasharray: 1; filter: drop-shadow(0 0 3px var(--mixed)); animation: unwind-back .75s cubic-bezier(.5, 0, .7, .4) .2s both; }
+.unwind-spark { position: absolute; left: calc(50% + var(--x)); top: 45%; width: 5px; height: 5px; border-radius: 50%; background: var(--mixed-light); box-shadow: 0 0 6px var(--mixed); opacity: 0; animation: unwind-rise 1.2s ease-out var(--delay) both; }
+@keyframes unwind-dim { to { opacity: 0; } }
+@keyframes unwind-back { from { stroke-dashoffset: 0; } to { stroke-dashoffset: 1; } }
+@keyframes unwind-rise { 0% { opacity: 0; transform: translateY(0) scale(.6); } 25% { opacity: 1; } 100% { opacity: 0; transform: translateY(-3.2rem) scale(1); } }
+/* While the bookings ticket is peeled off (day-builder.js reserveBlownOf), the panel is not shown;
+   it fades in once the ticket is gone. */
+.axes-actions { transition: opacity .3s ease-out; }
+.axes.is-peeling .axes-actions { visibility: hidden; opacity: 0; transition: none; }
+.axes-foot { margin: 0; padding: 0 1.2rem; font-size: .62rem; color: var(--muted); text-align: center; }
+/* The way back in gold, the day's own actions as soft pills, the rest under "…": on a panel of
+   their own, so the town behind does not run through them. */
+.axes-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: .5rem;
+  width: min(100% - 1.5rem, 26rem);
+  margin: 0 auto;
+  padding: .6rem .7rem;
+  border: 1px solid var(--glass-line);
+  border-radius: 1.6rem;
+  background: #1b1930d9;
+  box-shadow: 0 .6rem 1.6rem rgba(0, 0, 0, .35);
+}
+.soft {
+  padding: .55rem 1rem;
+  border: 1px solid #f4d39466;
+  border-radius: 999px;
+  background: #f4d39414;
+  color: var(--gold);
+  font-size: .78rem;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.soft:hover, .soft:focus-visible { background: #f4d39426; }
+.soft[hidden] { display: none; }
+
+/* Dialogs */
+dialog { color: var(--ink); }
+dialog::backdrop { background: rgba(6, 8, 20, .55); backdrop-filter: blur(3px); }
+.sheet {
+  width: min(100%, 26rem);
+  max-height: 85dvh;
+  margin: auto auto 0;
+  padding: 0;
+  overflow: auto;
+  border: 1px solid var(--glass-line);
+  border-radius: 1.4rem 1.4rem 0 0;
+  background: #1b1930f5;
+  box-shadow: 0 -1rem 3rem rgba(0, 0, 0, .5);
+}
+.sheet[open] { animation: sheet-up .3s cubic-bezier(.2, .8, .3, 1); }
+@keyframes sheet-up { from { transform: translateY(40%); opacity: 0; } }
+@media (min-width: 640px) {
+  .sheet { margin: auto; border-radius: 1.4rem; }
+}
+.sheet-close-form { position: absolute; top: .6rem; right: .6rem; margin: 0; }
+/* The sheet's content as one page: a sideways flick carries it to the next candidate (day-builder.js,
+   wireSheetFlick). Up and down stays the browser's scrolling; the gallery keeps its own sideways swipe. */
+.sheet-page { touch-action: pan-y; }
+/* The page carried aside must not make the sheet scroll sideways. */
+.sheet { overflow-x: hidden; }
+/* Where this one is among the candidates: the arrows, a dot for each, and "3 / 7". */
+.sheet-nav { display: flex; align-items: center; justify-content: center; gap: .6rem; padding: .75rem 1.2rem 0; }
+.sheet-nav[hidden] { display: none; }
+.sheet-step { display: grid; place-items: center; width: 2rem; height: 2rem; padding: 0 0 .1rem; border: 1px solid var(--glass-line); border-radius: 50%; background: var(--glass); color: var(--ink); font: inherit; font-size: 1.2rem; line-height: 1; cursor: pointer; transition: opacity .15s; }
+.sheet-step:disabled { opacity: .3; cursor: default; }
+.sheet-dots { display: flex; flex-wrap: wrap; justify-content: center; gap: .3rem; max-width: 9rem; }
+.sheet-dots span { width: .4rem; height: .4rem; border-radius: 50%; background: var(--glass-line); transition: background .2s, transform .2s; }
+.sheet-dots .is-current { background: var(--area); transform: scale(1.35); }
+.sheet-count { min-width: 2.8em; font-size: .68rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+.sheet-close { width: 2rem; height: 2rem; border: 0; border-radius: 50%; background: rgba(12, 14, 30, .6); font-size: 1.1rem; cursor: pointer; }
+.sheet-photo { display: block; width: 100%; aspect-ratio: 16 / 10; object-fit: cover; background: #2a2742; }
+.sheet-photo[hidden] { display: none; }
+/* An area's illuminations: photos side by side, one in view with the next peeking in. */
+.sheet-gallery { display: flex; gap: .6rem; padding: 3rem 1.2rem .2rem; overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x mandatory; scroll-padding-inline: 1.2rem; }
+.sheet-gallery[hidden] { display: none; }
+.sheet-gallery figure { flex: 0 0 86%; margin: 0; scroll-snap-align: start; }
+.sheet-gallery img { display: block; width: 100%; aspect-ratio: 16 / 10; object-fit: cover; border-radius: .9rem; background: #2a2742; }
+.sheet-gallery figcaption { margin-top: .35rem; font-size: .68rem; line-height: 1.4; color: var(--muted); }
+.sheet-body { display: grid; gap: .45rem; padding: 1rem 1.2rem max(1.2rem, env(safe-area-inset-bottom)); }
+.sheet-meta { display: flex; align-items: center; gap: .4rem; margin: 0; font-size: .72rem; color: var(--muted); }
+.sheet-meta::before { content: ""; width: .5rem; height: .5rem; border-radius: 50%; background: var(--area); }
+.sheet h2 { margin: 0; font-family: var(--round); font-size: 1.25rem; font-weight: 600; }
+.sheet-theirs { display: flex; align-items: center; gap: .4rem; justify-self: start; margin: -.1rem 0 0; padding: .15rem .7rem .15rem .2rem; border: 1px solid color-mix(in srgb, var(--c, #ff8fab) 55%, transparent); border-radius: 999px; background: color-mix(in srgb, var(--c, #ff8fab) 14%, transparent); color: color-mix(in srgb, var(--c, #ff8fab) 60%, #fff); font-size: .74rem; font-weight: 600; }
+.sheet-theirs[hidden] { display: none; }
+.sheet-theirs-face { flex: none; width: 1.5rem; height: 1.5rem; overflow: hidden; border: 1.5px solid var(--c, #ff8fab); border-radius: 50%; background: #1b1930; }
+.sheet-theirs-face img { width: 3rem; max-width: none; height: 1.5rem; margin-left: -1.5rem; }
+.sheet-place { margin: 0; font-size: .74rem; color: var(--muted); }
+.sheet-line { margin: .2rem 0 0; font-size: .95rem; line-height: 1.6; }
+.sheet-quote { margin: -.2rem 0 0; font-size: .62rem; color: var(--muted); }
+.sheet-facts { display: grid; gap: .2rem; margin: 0; padding: 0; list-style: none; font-size: .74rem; color: var(--muted); }
+.sheet-facts:empty { display: none; }
+.sheet-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem 1rem; margin-top: .5rem; }
+.primary { padding: .65rem 1.3rem; border: 0; border-radius: 999px; background: var(--gold); color: #1b1730; font-weight: 600; cursor: pointer; }
+.secondary { padding: .4rem 0; border: 0; background: none; color: var(--muted); font-size: .78rem; text-decoration: underline; text-underline-offset: .2em; cursor: pointer; }
+/* Choosing one's character: a Christmas card from the room (its cream walls and wood, a seam sewn
+   round it like the stockings' cuffs), held up against the night. */
+.role {
+  --paper-ink: #4a3426;
+  --paper-muted: #8a6f5a;
+  width: min(100% - 1.5rem, 24rem);
+  padding: .45rem;
+  border: 0;
+  border-radius: 1.5rem;
+  background: linear-gradient(170deg, #fbf6ec, #f2e7d3);
+  color: var(--paper-ink);
+  box-shadow: 0 0 0 4px #c9a27a, 0 0 0 5px #7a5038, 0 1.6rem 4rem rgba(0, 0, 0, .6);
+}
+.role[open] { animation: ask-in .32s cubic-bezier(.2, .9, .3, 1.15); }
+.role-body { display: grid; justify-items: center; gap: .7rem; margin: 0; padding: 1.2rem 1rem .9rem; border: 1.5px dashed #d2b08a; border-radius: 1.15rem; text-align: center; }
+.role h2 { margin: 0; font-family: var(--round); font-size: 1.2rem; color: var(--paper-ink); text-wrap: balance; }
+/* The heading takes the focus when a question opens, so no choice starts out ringed. */
+.role h2:focus { outline: none; }
+.role-note { margin: 0; font-size: .72rem; line-height: 1.6; color: var(--paper-muted); }
+.role .secondary { color: var(--paper-muted); }
+.role-choices { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .5rem; width: 100%; }
+/* "自分の靴下を選んでね": the whole screen, a lived-in Nordic living room in dusty colors. Two knitted
+   stockings with the names hang from the mantelpiece of a whitewashed brick fireplace (day-room.js
+   draws the room: fireplaceArt; day-builder.js the stockings: stockingSvg; たくや's pastel orange
+   and yellow, あかり's pastel sky blue and pink). The flames and their glow flicker, the stockings
+   sway; the one tapped hops and lets a few soft lights drift up out of it before the question
+   closes. Only transform and opacity move. The room's art is 400 × 760, at the bottom; the
+   cream wall (clean and bright, unlike the room's dusty things) and the oak floor go on past it.
+   The question is written in chalk on a small blackboard hung on a nail at the top of the wall,
+   with a chalk arrow pointing down at the stockings, so it belongs to the room instead of floating
+   over it. */
+.who {
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+  --scene-w: min(100vw, 30rem, calc((100dvh - 10.2rem) * 400 / 760));
+  --floor-h: calc(var(--scene-w) * 64 / 400);
+  width: 100%;
+  max-width: none;
+  height: 100%;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  overflow: hidden;
+  color: #5a3b28;
+}
+.who::backdrop { background: transparent; backdrop-filter: none; }
+.who-body {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  height: 100%;
+  margin: 0;
+  padding: calc(env(safe-area-inset-top, 0px) + 1.6rem) 0 0;
+  overflow: hidden;
+  isolation: isolate;
+  text-align: center;
+}
+/* The wall and the floor are part of the room, so they go with it through the window. */
+.who-body::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background:
+    linear-gradient(to top, #c8a87f 0, #d3b48c var(--floor-h), #fbf7f0 var(--floor-h), #fbf7f0 calc(var(--floor-h) + .45rem), #e2d4c0 calc(var(--floor-h) + .45rem), #e2d4c0 calc(var(--floor-h) + .6rem), transparent calc(var(--floor-h) + .6rem)),
+    repeating-linear-gradient(to top, transparent 0 1.7rem, #9a785640 1.7rem calc(1.7rem + 1px)) 0 100% / 100% var(--floor-h) no-repeat,
+    radial-gradient(ellipse 80% 55% at 30% 18%, #fff6e6, #f6ecdd 55%, #efe2cf 100%);
+}
+/* The blackboard: an oak frame on a string from a nail, chalk dust left by the eraser, the words
+   and an arrow down in chalk (rough edges and grainy gaps: the #who-chalk filter in the page). */
+.who h2 {
+  position: relative;
+  z-index: 2;
+  margin: 1.3rem 0 0;
+  padding: .75rem 1.2rem .45rem calc(1.2rem + .1em);
+  border: 6px solid #c4a27c;
+  border-radius: 4px;
+  background:
+    radial-gradient(ellipse 45% 40% at 22% 35%, #ffffff12, #fff0 70%),
+    radial-gradient(ellipse 40% 35% at 78% 72%, #ffffff0e, #fff0 70%),
+    linear-gradient(170deg, #fff0 30%, #ffffff0a 45%, #fff0 60%),
+    #2f3833;
+  box-shadow: 0 .35rem .7rem #33251c33, inset 0 0 0 1px #00000040;
+  color: #f1eee4;
+  font-family: var(--round);
+  font-size: min(1.4rem, 5.4vw);
+  font-weight: 700;
+  letter-spacing: .1em;
+  white-space: nowrap;
+}
+.who-chalk, .who-arrow { filter: url(#who-chalk); }
+.who-chalk { display: block; opacity: .93; text-shadow: 0 0 1px #f1eee4aa, 0 0 5px #f1eee430; }
+.who-arrow { display: block; width: 1.3rem; height: 2.15rem; margin: .2rem auto 0; fill: none; stroke: #f1eee4; stroke-width: 2.8; opacity: .93; stroke-linecap: round; stroke-linejoin: round; }
+.who-defs { position: absolute; width: 0; height: 0; }
+.who h2::before {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: -2.1rem;
+  width: 4.2rem;
+  height: 1.7rem;
+  transform: translateX(-50%);
+  background:
+    linear-gradient(to bottom right, transparent calc(50% - .5px), #9c8c78 50%, transparent calc(50% + .5px)) left / 50% 100% no-repeat,
+    linear-gradient(to bottom left, transparent calc(50% - .5px), #9c8c78 50%, transparent calc(50% + .5px)) right / 50% 100% no-repeat;
+}
+.who h2::after { content: ""; position: absolute; left: 50%; top: -2.35rem; width: .45rem; height: .45rem; margin-left: -.225rem; border-radius: 50%; background: #7c6c5c; }
+.who h2:focus { outline: none; }
+.who-scene { position: relative; width: var(--scene-w); aspect-ratio: 400 / 760; margin-top: auto; }
+.who-art { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.who-flames { position: absolute; left: 50%; bottom: 9.6%; width: 22%; height: 11%; transform: translateX(-50%); }
+.who-flame {
+  position: absolute;
+  bottom: 0;
+  border-radius: 50% 50% 46% 46% / 70% 70% 30% 30%;
+  filter: blur(2px);
+  transform-origin: 50% 100%;
+  will-change: transform, opacity;
+  animation: flame-dance var(--d, 1.6s) ease-in-out var(--delay, 0s) infinite alternate;
+}
+.who-flame.is-outer { left: 12%; width: 76%; height: 100%; background: radial-gradient(ellipse 50% 60% at 50% 75%, #ffb24c 0%, #ff7a32 50%, #ff5a2a00 100%); --d: 1.9s; }
+.who-flame.is-left { left: 6%; width: 40%; height: 62%; background: radial-gradient(ellipse 50% 60% at 50% 75%, #ff9a40, #ff6a2a00); --d: 1.3s; --delay: -.5s; }
+.who-flame.is-right { left: 56%; width: 38%; height: 70%; background: radial-gradient(ellipse 50% 60% at 50% 75%, #ffa848, #ff6a2a00); --d: 1.5s; --delay: -.9s; }
+.who-flame.is-inner { left: 30%; width: 40%; height: 62%; background: radial-gradient(ellipse 50% 60% at 50% 78%, #fff6d0 0%, #ffd27a 45%, #ffb24c00 100%); --d: 1.1s; --delay: -.3s; }
+/* The fire's light on the bricks and the hearth. */
+.who-glow {
+  position: absolute;
+  left: 50%;
+  bottom: 2%;
+  width: 90%;
+  height: 34%;
+  transform: translateX(-50%);
+  background: radial-gradient(ellipse at 50% 80%, #ffa04a33 0%, #ff8a3a12 45%, #ff8a3a00 70%);
+  pointer-events: none;
+  animation: fire-glow 4.2s ease-in-out infinite;
+}
+.who-choices { position: absolute; inset: 0; z-index: 1; pointer-events: none; }
+.who-choice {
+  position: absolute;
+  top: 50.6%;
+  width: 27%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+  pointer-events: auto;
+  transform-origin: 24% 0;
+  touch-action: manipulation;
+  animation: stocking-sway 5.4s ease-in-out infinite alternate;
+  /* Let go: it springs back past where it was, a little. scale, not transform, so the sway and the
+     hop (transform) go on under it. */
+  transition: scale .32s cubic-bezier(.3, 1.6, .5, 1);
+}
+/* Under the finger: it gives a little toward its hook at once. */
+.who-choice.is-pressed { scale: .96 .93; transition: scale .09s ease-out; }
+.who-choice.is-reindeer { left: 19%; }
+.who-choice.is-snowman { left: 53%; animation-duration: 6.2s; animation-delay: -2.8s; }
+.who-choice:focus-visible { outline: 2px solid #8a6a52; outline-offset: 4px; border-radius: .8rem; }
+.who-choice svg { display: block; width: 100%; height: auto; filter: drop-shadow(0 .4rem .45rem #5a3b2833); }
+/* The fire's light on the stocking, from below on the fire's side, rising and falling with its
+   light on the bricks (fire-glow, kept in step by day-builder.js). Soft light only warms the
+   stocking's own colors, so they stay clean. */
+.who-firelight {
+  position: absolute;
+  inset: 0;
+  -webkit-mask: var(--shape) 0 0 / 100% 100% no-repeat;
+  mask: var(--shape) 0 0 / 100% 100% no-repeat;
+  background: radial-gradient(ellipse 110% 75% at var(--light-x) 108%, #ff9d48d9 0%, #ffae5a73 45%, #ffae5a00 78%);
+  mix-blend-mode: soft-light;
+  pointer-events: none;
+  animation: fire-glow 4.2s ease-in-out infinite;
+}
+.who-choice.is-reindeer .who-firelight { --light-x: 82%; }
+.who-choice.is-snowman .who-firelight { --light-x: 22%; }
+.who-choice.is-picked { animation: stocking-hop .62s cubic-bezier(.3, .7, .4, 1) both; }
+.who-spark {
+  position: absolute;
+  top: 16%;
+  left: 40%;
+  width: .55rem;
+  height: .55rem;
+  border-radius: 50%;
+  background: var(--spark);
+  box-shadow: 0 0 .8rem var(--spark);
+  opacity: 0;
+  pointer-events: none;
+  animation: stocking-spark 1.05s ease-out var(--delay) both;
+}
+/* Snow falling outside: the page's crystals (css/sky-weather.css) on the glass (x 261, y 73,
+   110 × 182 of the room), behind the window's bars and curtain (who-panes). */
+.who-snow { position: absolute; left: 65.25%; top: 9.605%; width: 27.5%; height: 23.947%; overflow: hidden; pointer-events: none; }
+.who-snow.sky-snow span { animation-play-state: running; }
+/* The advent star in the window: a layer of its own, so it can stay behind as one of the night's stars. */
+.who-star {
+  position: absolute;
+  left: 66.25%;
+  top: 9.47%;
+  width: 26%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: radial-gradient(circle, #ffd98ad9 0%, #ffcf7a4d 45%, #ffcf7a00 70%);
+  pointer-events: none;
+}
+.who-star svg { display: block; width: 100%; height: 100%; }
+/* The window's bars, its curtain and the plant on its sill (viewBox 240 48 156 232 of the room): a
+   layer of their own, gone before the room reaches the glass, so the way out is clear. */
+.who-panes { position: absolute; left: 60%; top: 6.316%; width: 39%; height: 30.526%; pointer-events: none; }
+.who-panes svg { display: block; width: 100%; height: 100%; }
+/* After a stocking is chosen: the room moves in on the window until its night covers the screen
+   (two thirds of the way), then goes on in while it fades into the page's own night (Santa Claus
+   Village); the window's bars go first, and the star shrinks to a far one. */
+.who.is-leaving .who-body { animation: who-through 1.88s linear .12s forwards; }
+.who.is-leaving .who-body::before,
+.who.is-leaving .who-body > h2,
+.who.is-leaving .who-scene > :not(.who-star, .who-panes) { animation: who-fade 1.88s linear .12s forwards; }
+.who.is-leaving .who-panes { animation: who-panes-off 1.88s ease-out .12s forwards; }
+.who-star.is-free { position: fixed; animation: who-star-go 1.88s linear .12s forwards; }
+.who.is-fading .who-body { animation: who-fade-quick .4s ease forwards; }
+/* On the way in (day-builder.js: intoRoom): the window's night comes over the page's and covers the
+   screen, then closes in to the glass (--glass-*) and melts into the window drawn there, while the
+   room, under it from the moment it covers the screen, settles back from a little larger. Only the
+   night's outline and the room's slight size change, so nothing has to be drawn again large. The
+   stockings cannot be tapped until it stops. */
+.who-night {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  display: none;
+  background:
+    radial-gradient(circle at var(--star-x) var(--star-y), #ffd98ab3 0, #ffcf7a40 calc(var(--star-r) * .9), #ffcf7a00 calc(var(--star-r) * 2.6)),
+    radial-gradient(ellipse 90% 9% at 50% var(--aurora-y), #5ff0b052, #9f8cff1f 55%, #9f8cff00 100%),
+    linear-gradient(#0c1529, #1b1a33 60%, #2c2140);
+  pointer-events: none;
+}
+.who.is-entering .who-night { display: block; animation: who-night-in 1.2s linear both; }
+.who.is-entering .who-body { animation: who-settle 1.2s linear both; }
+.who.is-entering .who-choice { pointer-events: none; }
+/* Before that, the room is open but not yet seen while the guide star comes to its window (laid out
+   already, so the star knows where to go). */
+.who.is-awaiting .who-body { opacity: 0; pointer-events: none; }
+/* The blackboard is written as the room comes in: the words come out from the left, as if chalked
+   one after another, then the arrow is drawn down, its shaft and then its head, each in one stroke.
+   (Only the board: the stockings can be tapped as soon as the room has settled.) */
+/* Each line is timed by the page (--start, --time, and --ease for two lines written on without
+   stopping: day-builder.js chalkBoard), the arrow after the last (--arrow-at); words that only chat
+   have no arrow (.is-plain). */
+.who-line { display: block; width: fit-content; margin-inline: auto; }
+.who h2.is-plain .who-arrow { display: none; }
+.who.is-writing .who-line {
+  -webkit-mask: linear-gradient(90deg, #000 45%, #0000 55%) 100% 0 / 250% 100% no-repeat;
+  mask: linear-gradient(90deg, #000 45%, #0000 55%) 100% 0 / 250% 100% no-repeat;
+  animation: chalk-write var(--time, 1.4s) var(--ease, cubic-bezier(.4, .1, .6, 1)) var(--start, .9s) both;
+}
+.who.is-writing .who-arrow path { stroke-dasharray: 1; animation: chalk-stroke .4s cubic-bezier(.45, .05, .55, 1) var(--arrow-at, 2.4s) both; }
+.who.is-writing .who-arrow path + path { animation-duration: .32s; animation-delay: calc(var(--arrow-at, 2.4s) + .5s); }
+@keyframes chalk-write {
+  from { -webkit-mask-position: 100% 0; mask-position: 100% 0; }
+  to { -webkit-mask-position: 0 0; mask-position: 0 0; }
+}
+@keyframes chalk-stroke {
+  0% { stroke-dashoffset: 1; opacity: 0; }
+  10% { opacity: 1; }
+  100% { stroke-dashoffset: 0; opacity: 1; }
+}
+@keyframes who-through {
+  0% { transform: none; animation-timing-function: cubic-bezier(.55, .05, .7, .45); }
+  66% { transform: translate(var(--dx), var(--dy)) scale(var(--zoom)); animation-timing-function: linear; }
+  100% { transform: translate(var(--dx), var(--dy)) scale(calc(var(--zoom) * 1.35)); }
+}
+@keyframes who-fade { 0%, 66% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes who-night-in {
+  0% { opacity: 0; -webkit-clip-path: inset(0); clip-path: inset(0); }
+  18% { opacity: 1; -webkit-clip-path: inset(0); clip-path: inset(0); animation-timing-function: cubic-bezier(.35, .6, .25, 1); }
+  84% { opacity: 1; -webkit-clip-path: inset(var(--glass-top) var(--glass-right) var(--glass-bottom) var(--glass-left)); clip-path: inset(var(--glass-top) var(--glass-right) var(--glass-bottom) var(--glass-left)); }
+  100% { opacity: 0; -webkit-clip-path: inset(var(--glass-top) var(--glass-right) var(--glass-bottom) var(--glass-left)); clip-path: inset(var(--glass-top) var(--glass-right) var(--glass-bottom) var(--glass-left)); }
+}
+@keyframes who-settle {
+  0%, 17.9% { opacity: 0; transform: scale(1.08); }
+  18% { opacity: 1; transform: scale(1.08); animation-timing-function: cubic-bezier(.35, .6, .25, 1); }
+  100% { opacity: 1; transform: none; }
+}
+@keyframes who-panes-off { 0% { opacity: 1; } 45%, 100% { opacity: 0; } }
+@keyframes who-fade-quick { to { opacity: 0; } }
+/* The star keeps the room's place for it (the same two stretches), only growing smaller. */
+@keyframes who-star-go {
+  0% { transform: none; animation-timing-function: cubic-bezier(.55, .05, .7, .45); }
+  66% { transform: translate(var(--sx), var(--sy)) scale(.32); animation-timing-function: linear; }
+  100% { transform: translate(var(--sx2), var(--sy2)) scale(.26); }
+}
+@keyframes stocking-sway { from { transform: rotate(-2deg); } to { transform: rotate(2deg); } }
+@keyframes stocking-hop {
+  0% { transform: rotate(0) translateY(0); }
+  35% { transform: rotate(-4deg) translateY(-1rem); }
+  65% { transform: rotate(3deg) translateY(.2rem); }
+  100% { transform: rotate(0) translateY(0); }
+}
+/* Each light rises in a wide arc: out to the side first, then up, fading as it goes. */
+@keyframes stocking-spark {
+  0% { opacity: 0; transform: translate(-50%, 0) scale(.6); }
+  20% { opacity: 1; }
+  55% { transform: translate(calc(-50% + var(--dx) * .8), calc(var(--dy) * .45)) scale(1); }
+  100% { opacity: 0; transform: translate(calc(-50% + var(--dx)), var(--dy)) scale(.7); }
+}
+@keyframes flame-dance {
+  0% { transform: scale(1, 1) skewX(0); opacity: .92; }
+  30% { transform: scale(.95, 1.08) skewX(2deg); opacity: 1; }
+  65% { transform: scale(1.04, .93) skewX(-3deg); opacity: .86; }
+  100% { transform: scale(.97, 1.05) skewX(1deg); opacity: 1; }
+}
+@keyframes fire-glow { 0%, 100% { opacity: .82; } 22% { opacity: 1; } 38% { opacity: .9; } 61% { opacity: 1; } 80% { opacity: .86; } }
+@media (prefers-reduced-motion: reduce) {
+  .who-choice, .who-choice.is-picked, .who-flame, .who-glow, .who-firelight { animation: none; }
+  .who.is-writing .who-line { -webkit-mask: none; mask: none; animation: none; }
+  .who.is-writing .who-arrow path { animation: none; }
+}
+.role-choice {
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  gap: .25rem;
+  min-width: 0;
+  padding: .6rem .3rem .5rem;
+  border: 1px solid var(--glass-line);
+  border-radius: 1rem;
+  background: var(--glass);
+  cursor: pointer;
+}
+.role-choice:hover:not(:disabled), .role-choice:focus-visible { border-color: var(--gold); }
+.role-choice.is-taken { cursor: not-allowed; opacity: .5; }
+.role-choice.is-taken .role-face { filter: grayscale(.8); }
+.role-face { width: 3.2rem; height: 3.2rem; overflow: hidden; }
+.role-face img { width: 6.4rem; max-width: none; height: 3.2rem; margin-left: -3.2rem; }
+.role-choice strong { font-size: .72rem; white-space: nowrap; }
+.role-choice small { font-size: .6rem; color: var(--gold); }
+/* Each character framed in its own color: the color its person's axis takes (the lines, the hearts
+   they send), so the frame says it without words. */
+.role-choice { border-color: color-mix(in srgb, var(--c, #fff) 55%, transparent); background: linear-gradient(color-mix(in srgb, var(--c, #fff) 16%, transparent), color-mix(in srgb, var(--c, #fff) 6%, transparent)); }
+.role-choice .role-face { border-radius: 50%; background: color-mix(in srgb, var(--c, #fff) 22%, #1b1930); box-shadow: 0 0 0 2px var(--c, #fff); }
+/* On the card: white tiles, each with its color as a ring and a soft wash. */
+.role .role-choice { border-color: color-mix(in srgb, var(--c, #c9a27a) 45%, #e8dcc8); background: linear-gradient(#fffdf8, color-mix(in srgb, var(--c, #fff) 12%, #fffaf0)); box-shadow: 0 .15rem .4rem rgba(122, 80, 56, .12); color: var(--paper-ink); }
+.role .role-choice .role-face { background: color-mix(in srgb, var(--c, #fff) 18%, #fff); }
+.role .role-choice small { color: color-mix(in srgb, var(--c, #c9a27a) 70%, #4a3426); font-weight: 600; }
+.role .role-choice.is-taken { opacity: .45; }
+.role-choice strong::after { content: ""; display: block; width: 1.4rem; height: 3px; margin: .2rem auto 0; border-radius: 2px; background: var(--c, #fff); }
+.role-choice:hover:not(:disabled), .role-choice:focus-visible { border-color: var(--c, var(--gold)); box-shadow: 0 0 .9rem color-mix(in srgb, var(--c, #fff) 45%, transparent); }
+.role-choice.is-current { border-color: var(--c); border-width: 2px; }
+.role-choice.is-current small { color: var(--c); }
+[data-role-cancel][hidden] { display: none; }
+/* One's own face over the axes: tapped to choose the character again (a small ⇄ in one's color). */
+.axis-avatar.is-changeable { position: relative; padding: 0; border: 0; background: none; cursor: pointer; }
+.axis-avatar.is-changeable::after { content: "⇄"; position: absolute; right: 0; bottom: 0; display: grid; place-items: center; width: 1.05rem; height: 1.05rem; border: 1.5px solid var(--c); border-radius: 50%; background: #1b1930; color: var(--c); font-size: .58rem; line-height: 1; }
+
+/* The list for choosing one's own cafe or dinner on the axes (a sheet like the store's). */
+.pick-body { display: grid; gap: .45rem; padding: 1.1rem 1.2rem max(1.2rem, env(safe-area-inset-bottom)); }
+.pick h2 { margin: 0; font-family: var(--round); font-size: 1.2rem; font-weight: 600; }
+.pick-list { display: grid; gap: .45rem; margin: .3rem 0 0; padding: 0; list-style: none; }
+.pick-row { display: flex; align-items: center; gap: .4rem; padding: .35rem .5rem .35rem .4rem; border: 1px solid var(--glass-line); border-radius: 1rem; background: var(--glass); }
+.pick-row.is-current { border-color: var(--gold); background: #f4d3941a; }
+.pick-choose { display: flex; flex: 1; align-items: center; gap: .6rem; min-width: 0; padding: 0; border: 0; background: none; text-align: left; cursor: pointer; }
+.pick-ball { position: relative; flex: none; display: grid; place-items: center; width: 3rem; height: 3rem; border: 2px solid var(--area); border-radius: 50%; background: #1b1930; overflow: hidden; }
+.pick-ball img { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: 50%; object-fit: cover; }
+.pick-ball svg { width: 1.2rem; height: 1.2rem; fill: none; stroke: var(--ink); stroke-width: 1.6; }
+.pick-text { display: grid; gap: .1rem; min-width: 0; }
+.pick-text strong { overflow: hidden; font-size: .84rem; font-weight: 600; white-space: nowrap; text-overflow: ellipsis; }
+.pick-text small { overflow: hidden; font-size: .66rem; color: var(--muted); white-space: nowrap; text-overflow: ellipsis; }
+.pick-tags { display: grid; justify-items: end; gap: .2rem; margin-left: auto; }
+.pick-tag { padding: .05rem .45rem; border-radius: 999px; font-size: .58rem; font-weight: 700; white-space: nowrap; }
+.pick-tag.is-mine { background: var(--gold); color: #1b1730; }
+.pick-tag.is-theirs { background: var(--c, #ff8fab); color: #1b1730; }
+.pick-more { flex: none; padding: .3rem .2rem; border: 0; background: none; color: var(--muted); font-size: .66rem; text-decoration: underline; text-underline-offset: .2em; cursor: pointer; }
+
+/* A question in the page's own look (in place of the browser's confirm): a small night card with
+   a picture of what changes, the question, and two answers. */
+.ask {
+  width: min(100% - 1.5rem, 23rem);
+  padding: 0;
+  border: 1px solid #f4d39444;
+  border-radius: 1.4rem;
+  background: radial-gradient(120% 70% at 50% 0%, #34305c, #1b1930 70%);
+  color: var(--ink);
+  box-shadow: 0 1.5rem 4rem rgba(0, 0, 0, .6);
+}
+.ask::backdrop { background: rgba(6, 8, 20, .6); backdrop-filter: blur(3px); }
+.ask[open] { animation: ask-in .32s cubic-bezier(.2, .9, .3, 1.15); }
+@keyframes ask-in { from { opacity: 0; transform: translateY(.8rem) scale(.96); } }
+.ask-body { display: grid; justify-items: center; gap: .55rem; margin: 0; padding: 1.3rem 1.2rem 1rem; text-align: center; }
+.ask h2 { margin: .1rem 0 0; font-family: var(--round); font-size: 1.2rem; font-weight: 600; letter-spacing: .04em; }
+.ask-text { margin: 0; font-size: .8rem; line-height: 1.75; color: var(--muted); }
+.ask-actions { display: flex; align-items: center; justify-content: center; gap: 1.4rem; margin-top: .35rem; }
+.ask-art { display: flex; align-items: center; justify-content: center; gap: .5rem; padding: .2rem 0; }
+.ask-art[hidden] { display: none; }
+.ask-group { display: grid; justify-items: center; gap: .3rem; }
+.ask-row { display: flex; gap: .4rem; }
+.ask-caption { margin: 0; font-size: .58rem; letter-spacing: .25em; color: var(--muted); }
+.ask-group.is-get .ask-caption { color: var(--gold); }
+.ask-piece { display: grid; justify-items: center; gap: .25rem; width: 3.3rem; }
+.ask-piece small { max-width: 100%; overflow: hidden; font-size: .58rem; white-space: nowrap; text-overflow: ellipsis; }
+.ask-ball { position: relative; display: grid; place-items: center; width: 2.8rem; height: 2.8rem; border: 2px solid var(--area); border-radius: 50%; background: #1b1930; box-shadow: 0 0 .8rem color-mix(in srgb, var(--area) 60%, transparent); }
+.ask-ball img { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: 50%; object-fit: cover; }
+.ask-ball svg { width: 1.2rem; height: 1.2rem; fill: none; stroke: var(--ink); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.ask-piece.is-star .ask-ball { border-color: var(--gold); }
+.ask-piece.is-star .ask-ball svg { width: 1.55rem; height: 1.55rem; fill: var(--gold); stroke: #fff6dd; stroke-width: 1.2; filter: drop-shadow(0 0 .3rem var(--gold)); }
+.ask-piece.is-lost .ask-ball { border-style: dashed; box-shadow: none; filter: grayscale(.75) brightness(.7); }
+.ask-piece.is-lost .ask-ball::after { content: "×"; position: absolute; right: -.3rem; top: -.3rem; display: grid; place-items: center; width: 1.05rem; height: 1.05rem; border-radius: 50%; background: #5a1f2c; color: #ffc9c9; font-size: .7rem; line-height: 1; }
+.ask-piece.is-lost small { color: var(--muted); text-decoration: line-through; }
+.ask-arrow svg { display: block; width: 1.3rem; height: 1.3rem; margin-bottom: 1.1rem; fill: none; stroke: var(--gold); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+@media (prefers-reduced-motion: reduce) { .ask[open] { animation: none; } }
+
+/* A short note near the bottom (taking from the other person: where it goes, what was done), over
+   the axes or the tree: above the 確定 button, leaving the hint at the top in view. Shown by a
+   class so it can fade both ways. */
+.toast {
+  position: fixed;
+  bottom: calc(max(.6rem, env(safe-area-inset-bottom)) + 8rem);
+  left: 50%;
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  gap: .55rem;
+  width: max-content;
+  max-width: min(100% - 1.5rem, 26rem);
+  padding: .45rem 1rem .45rem .5rem;
+  border: 1px solid #f4d39455;
+  border-radius: 1.2rem;
+  background: #1b1930eb;
+  box-shadow: 0 .6rem 1.6rem rgba(0, 0, 0, .45);
+  opacity: 0;
+  visibility: hidden;
+  transform: translate(-50%, .5rem);
+  transition: opacity .3s, transform .3s, visibility 0s .3s;
+  pointer-events: none;
+}
+.toast.is-shown { opacity: 1; visibility: visible; transform: translate(-50%, 0); transition: opacity .3s, transform .3s; }
+.toast-face { flex: none; width: 2rem; height: 2rem; overflow: hidden; }
+.toast-face:empty { display: none; }
+.toast-face img { width: 4rem; max-width: none; height: 2rem; margin-left: -2rem; }
+.toast-text { display: grid; gap: .05rem; font-family: var(--round); font-size: .92rem; line-height: 1.4; }
+.toast-text small { font-size: .72rem; color: var(--gold); }
+.toast-text small:empty { display: none; }
+/* An undo in the note: it can be tapped then. */
+.toast.has-action { pointer-events: auto; }
+.toast-action { flex: none; margin-left: .3rem; padding: .35rem .8rem; border: 1px solid var(--gold); border-radius: 999px; background: none; color: var(--gold); font-size: .74rem; font-weight: 600; cursor: pointer; }
+.toast-action[hidden] { display: none; }
+@media (prefers-reduced-motion: reduce) { .toast, .toast.is-shown { transform: translate(-50%, 0); } }
+
+/* The first drag, once on a device: a hand takes a candidate up and carries it to the star (or
+   the tree), twice. */
+.drag-hint { position: fixed; left: 0; top: 0; z-index: 22; display: grid; justify-items: center; gap: .2rem; pointer-events: none; animation: drag-hint 2.4s ease-in-out 2 both; }
+.drag-hint svg { width: 2.6rem; height: 2.6rem; fill: #fff; stroke: #1b1730; stroke-width: 1.2; stroke-linejoin: round; filter: drop-shadow(0 .3rem .6rem rgba(0, 0, 0, .5)); }
+.drag-hint span { padding: .1rem .55rem; border-radius: 999px; background: #1b1930e6; color: var(--gold); font-size: .72rem; font-weight: 600; white-space: nowrap; }
+@keyframes drag-hint {
+  0% { opacity: 0; transform: translate(var(--from-x), var(--from-y)) translate(-30%, 10%); }
+  12% { opacity: 1; transform: translate(var(--from-x), var(--from-y)) translate(-30%, 10%) scale(1); }
+  22% { transform: translate(var(--from-x), var(--from-y)) translate(-30%, 10%) scale(.88); }
+  72% { opacity: 1; transform: translate(var(--to-x), var(--to-y)) translate(-30%, 10%) scale(.88); }
+  86% { opacity: 1; transform: translate(var(--to-x), var(--to-y)) translate(-30%, 10%) scale(1); }
+  100% { opacity: 0; transform: translate(var(--to-x), var(--to-y)) translate(-30%, 10%); }
+}
+
+/* A light hello at each visit: fades in under the top bar, stays a moment and goes. */
+.greeting {
+  position: fixed;
+  top: calc(env(safe-area-inset-top, 0px) + 3.6rem);
+  left: 50%;
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  gap: .5rem;
+  padding: .35rem .5rem .35rem .4rem;
+  border: 1px solid var(--glass-line);
+  border-radius: 999px;
+  background: #1b1930e0;
+  font-family: var(--round);
+  font-size: .95rem;
+  white-space: nowrap;
+  opacity: 0;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+.greeting[hidden] { display: none; }
+.greeting.is-showing { animation: greet 4.2s ease both; pointer-events: auto; }
+.greeting-face { width: 1.8rem; height: 1.8rem; overflow: hidden; }
+.greeting-face img { width: 3.6rem; max-width: none; height: 1.8rem; margin-left: -1.8rem; }
+.greeting-switch { padding: .2rem .4rem; border: 0; background: none; color: var(--muted); font-size: .66rem; text-decoration: underline; text-underline-offset: .2em; cursor: pointer; }
+@keyframes greet {
+  0% { opacity: 0; transform: translate(-50%, -.4rem); }
+  12%, 82% { opacity: 1; transform: translate(-50%, 0); }
+  100% { opacity: 0; transform: translate(-50%, 0); }
+}
+@media (prefers-reduced-motion: reduce) {
+  @keyframes greet { 0% { opacity: 0; } 12%, 82% { opacity: 1; } 100% { opacity: 0; } }
+}
+
+@media (max-width: 480px) {
+  .tree { width: min(72vw, calc((100dvh - var(--reserve, 26rem)) * .833)); }
+  .chips { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .3rem; }
+  .chip { justify-content: center; gap: .2rem; min-width: 0; padding: .35rem .3rem; font-size: .72rem; }
+  .chip svg { width: .9rem; height: .9rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}

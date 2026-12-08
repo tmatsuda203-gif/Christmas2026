@@ -1,0 +1,310 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="theme-color" content="#0c1529">
+  <meta name="referrer" content="no-referrer">
+  <title>12/23をつくる</title>
+  <!-- The page's round lettering (Zen Maru Gothic). Without it, the Mac's and iPhone's own round
+       gothic (day-builder.css: --round). -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@500;700&display=swap">
+  <link rel="stylesheet" href="../css/sky-weather.css">
+  <link rel="stylesheet" href="day-builder.css">
+  <script type="module" src="day-builder.js"></script>
+</head>
+<body class="is-identifying">
+  <div class="night-stars" aria-hidden="true"></div>
+  <div class="night-meteors" aria-hidden="true" data-meteors><span class="shooting-star"></span><img class="santa-sleigh" src="../media/santa-sleigh-flying.svg" alt="" width="360" height="120"><div class="santa-dust"></div></div>
+  <div class="skyline" aria-hidden="true" data-skyline></div>
+  <div class="night-snow sky-snow" aria-hidden="true">
+    <span></span><span></span><span></span><span></span>
+    <span></span><span></span><span></span><span></span>
+    <span></span><span></span><span></span><span></span>
+    <span></span><span></span><span></span><span></span>
+    <span></span><span></span><span></span><span></span>
+    <span></span><span></span><span></span><span></span>
+    <span></span><span></span><span></span><span></span>
+    <span></span><span></span><span></span><span></span>
+    <span></span><span></span><span></span><span></span>
+    <span></span><span></span><span></span><span></span>
+    <span></span><span></span><span></span><span></span>
+    <span></span><span></span><span></span><span></span>
+  </div>
+  <div class="ground" aria-hidden="true"></div>
+  <!-- The guide star (day-lodestar.js): here from the first paint, before the script, waiting while
+       the page is read, then going ahead into the room's window or onto the top of the tree. Drawn as
+       the room's advent star (day-room.js: ADVENT_STAR, the same points). -->
+  <div class="lodestar is-resting is-dawning" aria-hidden="true" data-lodestar>
+    <div class="lodestar-fall">
+      <div class="lodestar-light"><svg viewBox="-52 -52 104 104"><polygon points="0.0,-19.0 3.1,-7.4 13.4,-13.4 7.4,-3.1 19.0,0.0 7.4,3.1 13.4,13.4 3.1,7.4 0.0,19.0 -3.1,7.4 -13.4,13.4 -7.4,3.1 -19.0,0.0 -7.4,-3.1 -13.4,-13.4 -3.1,-7.4" fill="#fff0c8"/></svg></div>
+    </div>
+  </div>
+  <p class="lodestar-note" role="status" data-lodestar-note></p>
+  <main class="stage" aria-labelledby="builder-title">
+    <header class="top">
+      <div class="title-row">
+        <h1 class="sr-only" id="builder-title">12/23 をつくる</h1>
+        <p class="top-date" aria-hidden="true">Christmas 2026 · 12/23</p>
+        <div class="sync-slot" data-sync-status="tree"></div>
+        <div class="top-actions">
+          <button class="pill" type="button" data-open-axes hidden>ふたりの軸</button>
+          <details class="more" data-more>
+            <summary class="more-toggle" aria-label="そのほかの操作"><span aria-hidden="true"></span></summary>
+            <div class="more-list">
+              <button type="button" data-reset>やり直す</button>
+              <a href="../?list">旧サイト</a>
+              <button class="is-quiet" type="button" data-logout>ログアウト</button>
+            </div>
+          </details>
+        </div>
+      </div>
+      <nav class="chips" aria-label="選ぶもの" data-chips></nav>
+      <p class="hint" data-hint>読み込んでいます…</p>
+    </header>
+    <div class="tree-wrap">
+      <section class="tree" aria-label="ツリー（上から時間の順）" data-tree>
+        <!-- The tree, in the same flat night style as the town and the village behind it: no outlines,
+             lit by the moon on its left and rounding into shade on its right (each tier also shading
+             the one under it), warmed from inside by its own lights,
+             its snow moonlit blue, and a warm pool of light on the ground under it (as under the
+             village's lanterns). Still, so it is painted once; the twinkling garland is two pictures
+             of its own (warm and pink, each only faded). Its tips stay where day-builder.js expects
+             them (TREE_TIPS). -->
+        <svg class="tree-art" viewBox="0 0 300 360" aria-hidden="true">
+          <defs>
+            <linearGradient id="tree-green" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stop-color="#2b6650"/>
+              <stop offset="1" stop-color="#133a32"/>
+            </linearGradient>
+            <radialGradient id="tree-glow" cx=".5" cy=".55" r=".55">
+              <stop offset="0" stop-color="#ffe7b3" stop-opacity=".22"/>
+              <stop offset="1" stop-color="#ffe7b3" stop-opacity="0"/>
+            </radialGradient>
+            <radialGradient id="tree-warm" cx=".5" cy=".5" r=".5">
+              <stop offset="0" stop-color="#ffcf8a" stop-opacity=".22"/>
+              <stop offset="1" stop-color="#ffcf8a" stop-opacity="0"/>
+            </radialGradient>
+            <radialGradient id="tree-pool" cx=".5" cy=".5" r=".5">
+              <stop offset="0" stop-color="#ffd98a" stop-opacity=".4"/>
+              <stop offset=".6" stop-color="#ffd98a" stop-opacity=".14"/>
+              <stop offset="1" stop-color="#ffd98a" stop-opacity="0"/>
+            </radialGradient>
+            <!-- Across the tree: moonlight on the left, rounding off into shade on the right. -->
+            <linearGradient id="tree-round" x1="0" y1="0" x2="1" y2="0">
+              <stop offset="0" stop-color="#e8f4ff" stop-opacity=".12"/>
+              <stop offset=".3" stop-color="#e8f4ff" stop-opacity="0"/>
+              <stop offset=".55" stop-color="#06141c" stop-opacity=".08"/>
+              <stop offset="1" stop-color="#06141c" stop-opacity=".5"/>
+            </linearGradient>
+            <!-- Under a tier's hem, its shadow on the tier below. -->
+            <linearGradient id="tree-hem" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stop-color="#06141c" stop-opacity=".38"/>
+              <stop offset="1" stop-color="#06141c" stop-opacity="0"/>
+            </linearGradient>
+            <clipPath id="tree-shape">
+              <path d="M150 168 L38 322 q16 12 32 0 q16 12 32 0 q16 12 32 0 q16 12 32 0 q16 12 32 0 q16 12 32 0 q16 12 32 0 Z"/>
+              <path d="M150 94 L68 232 q16.4 11 32.8 0 q16.4 11 32.8 0 q16.4 11 32.8 0 q16.4 11 32.8 0 q16.4 11 32.8 0 Z"/>
+              <path d="M150 40 L94 142 q14 9 28 0 q14 9 28 0 q14 9 28 0 q14 9 28 0 Z"/>
+            </clipPath>
+          </defs>
+          <ellipse cx="150" cy="200" rx="150" ry="170" fill="url(#tree-glow)"/>
+          <ellipse cx="150" cy="348" rx="128" ry="17" fill="url(#tree-pool)"/>
+          <rect x="139" y="314" width="22" height="38" fill="#3d2a2c"/>
+          <g fill="url(#tree-green)">
+            <path d="M150 168 L38 322 q16 12 32 0 q16 12 32 0 q16 12 32 0 q16 12 32 0 q16 12 32 0 q16 12 32 0 q16 12 32 0 Z"/>
+            <path d="M150 94 L68 232 q16.4 11 32.8 0 q16.4 11 32.8 0 q16.4 11 32.8 0 q16.4 11 32.8 0 q16.4 11 32.8 0 Z"/>
+            <path d="M150 40 L94 142 q14 9 28 0 q14 9 28 0 q14 9 28 0 q14 9 28 0 Z"/>
+          </g>
+          <g clip-path="url(#tree-shape)">
+            <rect x="30" y="30" width="240" height="310" fill="url(#tree-round)"/>
+            <rect x="30" y="143" width="240" height="22" fill="url(#tree-hem)"/>
+            <rect x="30" y="234" width="240" height="26" fill="url(#tree-hem)"/>
+          </g>
+          <ellipse cx="150" cy="225" rx="115" ry="135" fill="url(#tree-warm)" clip-path="url(#tree-shape)"/>
+          <path d="M38 322 q16 12 32 0 q16 12 32 0 q16 12 32 0 q16 12 32 0 q16 12 32 0 q16 12 32 0 q16 12 32 0 M68 232 q16.4 11 32.8 0 q16.4 11 32.8 0 q16.4 11 32.8 0 q16.4 11 32.8 0 q16.4 11 32.8 0 M94 142 q14 9 28 0 q14 9 28 0 q14 9 28 0 q14 9 28 0" fill="none" stroke="#dfe6f7" stroke-opacity=".9" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
+          <g fill="#e8eefb">
+            <circle cx="38" cy="321" r="4.6"/><circle cx="262" cy="321" r="4.6"/>
+            <circle cx="68" cy="231" r="4.2"/><circle cx="232" cy="231" r="4.2"/>
+            <circle cx="94" cy="141" r="3.8"/><circle cx="206" cy="141" r="3.8"/>
+          </g>
+          <g>
+            <ellipse cx="122" cy="351" rx="30" ry="3" fill="#06101c" fill-opacity=".35"/>
+            <ellipse cx="227" cy="351" rx="16" ry="2.5" fill="#06101c" fill-opacity=".35"/>
+            <rect x="97" y="327" width="30" height="23" rx="2" fill="#a9465c"/>
+            <path d="M112 327 v23 M97 337.5 h30" stroke="#e6c47e" stroke-width="3"/>
+            <path d="M112 327 c-7 -9 -14 -3 -8 1 M112 327 c7 -9 14 -3 8 1" fill="none" stroke="#e6c47e" stroke-width="2.2" stroke-linecap="round"/>
+            <rect x="125" y="337" width="17" height="14" rx="2" fill="#4a69a6"/>
+            <path d="M133.5 337 v14" stroke="#dfe6f7" stroke-width="2.4"/>
+            <rect x="214" y="332" width="26" height="19" rx="2" fill="#c79f5c"/>
+            <path d="M227 332 v19 M214 340.5 h26" stroke="#a9465c" stroke-width="2.8"/>
+            <path d="M227 332 c-6 -8 -12 -2 -7 1 M227 332 c6 -8 12 -2 7 1" fill="none" stroke="#a9465c" stroke-width="2" stroke-linecap="round"/>
+          </g>
+        </svg>
+        <!-- The garland's two layers, in one box that comes on from the top down as the tree lights
+             (day-builder.css: string-on). -->
+        <div class="tree-string" aria-hidden="true">
+          <svg class="tree-art tree-lights" viewBox="0 0 300 360" aria-hidden="true">
+            <path class="garland" d="M112 96 Q150 118 190 100 M86 180 Q150 210 214 176 M60 270 Q150 300 242 262"/>
+          </svg>
+          <svg class="tree-art tree-lights is-pink" viewBox="0 0 300 360" aria-hidden="true">
+            <path class="garland" d="M112 96 Q150 118 190 100 M86 180 Q150 210 214 176 M60 270 Q150 300 242 262"/>
+          </svg>
+        </div>
+        <button class="star" type="button" data-star>
+          <span class="star-shape" aria-hidden="true">
+            <svg class="star-icon" viewBox="0 0 24 24"><path d="m12 2.6 2.7 6 6.5.6-4.9 4.3 1.5 6.4L12 16.6l-5.8 3.3 1.5-6.4-4.9-4.3 6.5-.6Z"/></svg>
+            <span class="star-lit"><svg viewBox="0 0 24 24"><path d="m12 2.6 2.7 6 6.5.6-4.9 4.3 1.5 6.4L12 16.6l-5.8 3.3 1.5-6.4-4.9-4.3 6.5-.6Z"/></svg></span>
+          </span>
+          <span class="star-label" data-star-label>エリア</span>
+        </button>
+        <button class="ornament" type="button" data-slot="skate" style="--x: 37%; --y: 33%;"></button>
+        <button class="ornament" type="button" data-slot="cafe" style="--x: 64%; --y: 50%;"></button>
+        <button class="ornament" type="button" data-slot="lights" style="--x: 34%; --y: 67%;"></button>
+        <button class="ornament is-large" type="button" data-slot="dinner" style="--x: 61%; --y: 84%;"></button>
+      </section>
+      <p class="status" data-status></p>
+    </div>
+  </main>
+  <div class="bubbles" data-bubbles>
+    <svg class="guide" aria-hidden="true"><path d=""/></svg>
+  </div>
+  <div class="finish-bar" data-finish-bar hidden>
+    <button class="finish-redo" type="button" data-reset>やり直す</button>
+    <button class="finish" type="button" data-finish>
+      <svg class="finish-star" viewBox="0 0 24 24" aria-hidden="true"><path d="m12 2.6 2.7 6 6.5.6-4.9 4.3 1.5 6.4L12 16.6l-5.8 3.3 1.5-6.4-4.9-4.3 6.5-.6Z"/></svg>
+      <span class="finish-text"><span class="finish-label" data-finish-label>予定を確認する</span></span>
+    </button>
+  </div>
+  <form class="link-bar" novalidate data-link-form>
+    <label class="sr-only" for="link-input">食べログのお店のURL</label>
+    <input id="link-input" type="text" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="go" placeholder="食べログのURLを貼ってオーナメントをつくる" data-link-input>
+    <button type="submit" aria-label="オーナメントをつくる"><span aria-hidden="true">つくる</span></button>
+    <p class="link-status" role="status" data-link-status></p>
+  </form>
+  <div class="trash" aria-hidden="true" data-trash hidden>
+    <svg viewBox="0 0 24 24"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3"/></svg>
+    <span>ここで離すと消えるよ</span>
+  </div>
+  <section class="axes" aria-labelledby="axes-title" data-axes hidden>
+    <header class="axes-top">
+      <p class="eyebrow">Christmas 2026 · 12/23</p>
+      <h2 id="axes-title"><span class="axes-marker" aria-hidden="true"></span>ふたりの12/23</h2>
+      <span class="axes-synced" aria-hidden="true" data-axes-synced hidden></span>
+      <p class="sync-status" data-sync-status="axes"></p>
+      <p class="axes-note" data-axes-note></p>
+      <p class="axes-weather" data-axes-weather hidden></p>
+      <span class="decide-clip">
+        <span class="decide-stamp" role="img" aria-label="BOOKED!（ディナーは予約済み）" data-decide hidden>
+          <svg class="decide-ink" viewBox="0 0 160 84" aria-hidden="true"><defs><filter id="decide-worn" x="-5%" y="-5%" width="110%" height="110%"><feTurbulence type="fractalNoise" baseFrequency=".9" numOctaves="2" seed="5" result="grain"/><feColorMatrix in="grain" values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 -1.5 0 0 0 1.55" result="specks"/><feComposite in="SourceGraphic" in2="specks" operator="in"/></filter></defs><g filter="url(#decide-worn)"><rect class="decide-line" x="3" y="3" width="154" height="78" rx="11" stroke-width="2.6"/><rect class="decide-line" x="8.5" y="8.5" width="143" height="67" rx="7" stroke-width="1" stroke-dasharray="1.6 2.6"/><text x="80" y="22.5" font-size="10.5" letter-spacing="2.5">12.23</text><g transform="rotate(-8 26 42)"><circle class="decide-line" cx="26" cy="42" r="15.5" stroke-width="2"/><circle class="decide-line" cx="26" cy="42" r="12.6" stroke-width=".8" stroke-dasharray="1.3 1.9"/><g class="decide-icon" transform="translate(18.5 34.5) scale(0.625)"><path d="M6.5 3h5.5v7l4.8 1.5c1.9.6 3.2 2 3.2 3.8V17H6.5Z"/><path d="M4.5 21H20c1.3 0 2.2-.9 2.2-2.2M9 17v4M17 17v4"/><path d="M8.8 6.2h3.2M8.8 9h3.2" stroke-width="1.5"/></g></g><g transform="rotate(6 62 42)"><circle class="decide-line" cx="62" cy="42" r="15.5" stroke-width="2"/><circle class="decide-line" cx="62" cy="42" r="12.6" stroke-width=".8" stroke-dasharray="1.3 1.9"/><g class="decide-icon" transform="translate(54.5 34.5) scale(0.625)"><path d="M4 9.5h12v2.5a6 6 0 0 1-12 0Z"/><path d="M16 10.5h1.2a2.6 2.6 0 0 1 0 5.2h-1.8"/><path d="M2.5 21h17"/><path d="M8 2.6c-1.1 1.2 1.1 2 0 3.6M12 2.6c-1.1 1.2 1.1 2 0 3.6" stroke-width="1.5"/></g></g><g transform="rotate(-5 98 42)"><circle class="decide-line" cx="98" cy="42" r="15.5" stroke-width="2"/><circle class="decide-line" cx="98" cy="42" r="12.6" stroke-width=".8" stroke-dasharray="1.3 1.9"/><g class="decide-icon" transform="translate(90.5 34.5) scale(0.625)"><path d="M1.5 4.5Q12 12 22.5 4.5"/><path class="decide-fill" d="M5.7 8.1c1.9 1.4 2.9 3.2 2.9 4.7a2.9 2.9 0 0 1-5.8 0c0-1.5 1-3.3 2.9-4.7Z"/><path class="decide-fill" d="M12 9.399999999999999c1.9 1.4 2.9 3.2 2.9 4.7a2.9 2.9 0 0 1-5.8 0c0-1.5 1-3.3 2.9-4.7Z"/><path class="decide-fill" d="M18.3 8.1c1.9 1.4 2.9 3.2 2.9 4.7a2.9 2.9 0 0 1-5.8 0c0-1.5 1-3.3 2.9-4.7Z"/></g></g><g transform="rotate(7 134 42)"><circle class="decide-line" cx="134" cy="42" r="15.5" stroke-width="2"/><circle class="decide-line" cx="134" cy="42" r="12.6" stroke-width=".8" stroke-dasharray="1.3 1.9"/><g class="decide-icon" transform="translate(126.5 34.5) scale(0.625)"><path d="M6.5 2.5v5M9 2.5v5M11.5 2.5v5M6.5 7.5a2.5 2.5 0 0 0 5 0M9 10v11.5"/><path d="M17 21.5v-19c2.6 1.6 3.6 5 3.6 9.4H17"/></g></g><path class="decide-fill" d="M32 56.5h96l-4.6 6.2 4.6 6.2H32l4.6-6.2Z"/><text class="decide-cut" x="80" y="66" font-size="8.8" letter-spacing="2.2" data-decide-word>BOOKED!</text></g></svg>
+        </span>
+      </span>
+    </header>
+    <div class="axes-scroll" role="region" aria-label="ふたりの予定（上から時間の順）">
+      <div class="axes-track" data-axes-track></div>
+    </div>
+    <p class="axes-foot">移動時間は直線距離からの目安だよ</p>
+    <div class="axes-actions">
+      <button class="primary" type="button" data-axes-back>ツリーに戻る</button>
+      <button class="soft" type="button" data-axes-image hidden>画像で保存</button>
+      <button class="soft" type="button" data-axes-take hidden>まるごともらう</button>
+      <details class="more is-up" data-more>
+        <summary class="more-toggle" aria-label="そのほかの操作"><span aria-hidden="true"></span></summary>
+        <div class="more-list">
+          <button type="button" data-axes-refresh>相手の選択を更新</button>
+          <button type="button" data-axes-clear hidden>自分の軸をクリア</button>
+          <button type="button" data-axes-snow hidden>雪を2Dにする</button>
+          <button class="is-danger" type="button" data-axes-start-over hidden>はじめからにする</button>
+        </div>
+      </details>
+    </div>
+    <button class="like-sticker" type="button" data-like-sticker hidden>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-7-4.5-9.3-9.2C1.2 8.6 3.1 5 6.6 5c2.1 0 3.6 1.2 5.4 3.2C13.8 6.2 15.3 5 17.4 5c3.5 0 5.4 3.6 3.9 6.8C19 16.5 12 21 12 21Z"/></svg>
+    </button>
+  </section>
+  <dialog class="sheet" id="sheet" aria-labelledby="sheet-title">
+    <form method="dialog" class="sheet-close-form">
+      <button class="sheet-close" type="submit" aria-label="閉じる">×</button>
+    </form>
+    <div class="sheet-page" data-sheet-page>
+      <img class="sheet-photo" alt="" draggable="false" data-sheet-photo>
+      <div class="sheet-gallery" aria-label="イルミネーションの写真（横にスワイプ）" data-sheet-gallery hidden></div>
+      <div class="sheet-nav" data-sheet-nav hidden>
+        <button class="sheet-step" type="button" aria-label="前の候補" data-sheet-prev><span aria-hidden="true">‹</span></button>
+        <span class="sheet-dots" aria-hidden="true" data-sheet-dots></span>
+        <span class="sheet-count" data-sheet-count></span>
+        <button class="sheet-step" type="button" aria-label="次の候補" data-sheet-next><span aria-hidden="true">›</span></button>
+      </div>
+      <div class="sheet-body">
+        <p class="sheet-meta" data-sheet-meta></p>
+        <h2 id="sheet-title" data-sheet-title></h2>
+        <p class="sheet-theirs" data-sheet-theirs hidden></p>
+        <p class="sheet-place" data-sheet-place></p>
+        <p class="sheet-line" data-sheet-line></p>
+        <p class="sheet-quote" data-sheet-quote hidden>食べログ掲載の店舗PRより引用</p>
+        <ul class="sheet-facts" data-sheet-facts></ul>
+        <div class="sheet-actions" data-sheet-actions></div>
+      </div>
+    </div>
+  </dialog>
+  <dialog class="who" id="who" aria-labelledby="who-title">
+    <form method="dialog" class="who-body">
+      <h2 id="who-title" tabindex="-1" autofocus><span class="who-chalk">自分の靴下を選んでね</span><svg class="who-arrow" viewBox="0 0 24 40" aria-hidden="true"><path d="M12.5 3C10.5 13 14 23 12 34" pathLength="1"/><path d="M5.5 26.5L12 35L18.5 26" pathLength="1"/></svg></h2>
+      <svg class="who-defs" aria-hidden="true">
+        <filter id="who-chalk" x="-5%" y="-20%" width="110%" height="140%">
+          <feTurbulence type="fractalNoise" baseFrequency="1.1 .45" numOctaves="2" seed="4" result="grain"/>
+          <feDisplacementMap in="SourceGraphic" in2="grain" scale="1.8" xChannelSelector="R" yChannelSelector="G" result="rough"/>
+          <feColorMatrix in="grain" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 -2.8 2.25" result="dust"/>
+          <feComposite in="rough" in2="dust" operator="in"/>
+        </filter>
+      </svg>
+      <div class="who-scene" data-who-scene>
+        <div class="who-choices" data-who-choices></div>
+      </div>
+    </form>
+  </dialog>
+  <dialog class="role" id="role" aria-labelledby="role-title">
+    <form method="dialog" class="role-body">
+      <h2 id="role-title" tabindex="-1" autofocus>好きなキャラクターを選んでね</h2>
+      <p class="role-note" data-role-note></p>
+      <div class="role-choices" data-role-choices></div>
+      <button class="secondary" value="" data-role-cancel hidden>やめておく</button>
+    </form>
+  </dialog>
+  <div class="greeting" role="status" data-greeting hidden>
+    <span class="greeting-face" data-greeting-face></span>
+    <span data-greeting-text></span>
+    <button class="greeting-switch" type="button" data-greeting-switch>ちがう？</button>
+  </div>
+  <dialog class="sheet pick" id="pick" aria-labelledby="pick-title">
+    <form method="dialog" class="sheet-close-form">
+      <button class="sheet-close" type="submit" aria-label="閉じる">×</button>
+    </form>
+    <div class="pick-body">
+      <p class="sheet-meta" data-pick-meta></p>
+      <h2 id="pick-title" data-pick-title></h2>
+      <ul class="pick-list" data-pick-list></ul>
+    </div>
+  </dialog>
+  <dialog class="ask" id="ask" aria-labelledby="ask-title">
+    <form method="dialog" class="ask-body">
+      <div class="ask-art" aria-hidden="true" data-ask-art></div>
+      <h2 id="ask-title" data-ask-title></h2>
+      <p class="ask-text" data-ask-text></p>
+      <div class="ask-actions">
+        <button class="secondary" value="no" data-ask-no>やめておく</button>
+        <button class="primary" value="yes" autofocus data-ask-yes>もらう</button>
+      </div>
+    </form>
+  </dialog>
+  <div class="toast" role="status" data-toast>
+    <span class="toast-face" data-toast-face></span>
+    <span class="toast-text"><span data-toast-text></span><small data-toast-sub></small></span>
+    <button class="toast-action" type="button" data-toast-action hidden></button>
+  </div>
+  <p class="sr-only" aria-live="polite" data-live></p>
+</body>
+</html>

@@ -1,0 +1,19 @@
+{
+  "name": "christmas-date-2026",
+  "main": "worker.js",
+  "compatibility_date": "2026-11-29",
+  "workers_dev": false,
+  "preview_urls": false,
+  "durable_objects": {
+    "bindings": [{ "name": "DAY_PLANS_STORE", "class_name": "DayPlansStore", "script_name": "christmas-checklist-store" }]
+  },
+  "assets": {
+    "directory": "./public",
+    "binding": "ASSETS",
+    "run_worker_first": true
+  },
+  // 共有データのKV（確認事項・一日の流れ・食べログの読み取り結果。試作ページの予定は移行前の読み取りだけ）
+  "kv_namespaces": [
+    { "binding": "CHECKS", "id": "f38dd941fa5e444493d6529c101af654" }
+  ]
+}

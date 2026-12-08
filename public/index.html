@@ -1,0 +1,180 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="theme-color" content="#c8deee">
+  <title>12月23日</title>
+  <script>
+    // The front page is 「12/23をつくる」. The list opens from it (?list) or for an area (#area);
+    // once open it keeps an area in the address, so a reload stays on the list.
+    if (!location.hash && !new URLSearchParams(location.search).has('list')) location.replace('lab/day-builder.html');
+  </script>
+  <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/sky-weather.css">
+  <link rel="stylesheet" href="css/updates.css">
+  <link rel="stylesheet" href="css/cafes.css">
+  <link rel="stylesheet" href="css/illuminations.css">
+  <link rel="stylesheet" href="css/routes.css">
+  <link rel="stylesheet" href="css/controls.css">
+  <link rel="stylesheet" href="css/page-tools.css">
+  <link rel="stylesheet" href="css/store-photos.css">
+  <link rel="stylesheet" href="css/plan-overview.css">
+  <script type="module" src="js/app.js"></script>
+</head>
+<body data-sky-motion>
+  <div class="sky" aria-hidden="true">
+    <div class="sky-sunset"></div>
+    <div class="sky-night"><span class="shooting-star"></span><img class="santa-sleigh" src="media/santa-sleigh.svg" alt="" width="360" height="120"><div class="santa-dust"></div></div>
+    <div class="sky-snow">
+      <span></span><span></span><span></span><span></span>
+      <span></span><span></span><span></span><span></span>
+      <span></span><span></span><span></span><span></span>
+      <span></span><span></span><span></span><span></span>
+      <span></span><span></span><span></span><span></span>
+      <span></span><span></span><span></span><span></span>
+      <span></span><span></span><span></span><span></span>
+      <span></span><span></span><span></span><span></span>
+      <span></span><span></span><span></span><span></span>
+      <span></span><span></span><span></span><span></span>
+      <span></span><span></span><span></span><span></span>
+      <span></span><span></span><span></span><span></span>
+    </div>
+  </div>
+  <main class="itinerary" aria-label="12月23日の予定">
+    <noscript><p class="scene-inner">予定の表示にはJavaScriptを有効にしてください</p></noscript>
+    <div class="scene scene-day">
+      <div class="scene-inner">
+        <header class="date">
+          <p class="date-eyebrow">Christmas 2026</p>
+          <time datetime="2026-12-23"><span>12/23</span><span class="weekday">水曜日</span></time>
+          <span class="place"><span aria-hidden="true">✦</span> <span data-active-area>六本木</span></span>
+        </header>
+        <details class="updates" id="updates">
+          <summary><span class="updates-title" id="updates-title">最新情報</span><span class="updates-count" data-updates-count>11件</span><time data-site-updated datetime="2026-12-03">12/03 更新</time><span class="toggle" aria-hidden="true"></span></summary>
+          <div class="updates-scroll" role="region" aria-labelledby="updates-title" aria-describedby="updates-help" tabindex="0">
+            <ul class="updates-list">
+              <li><time datetime="2026-12-03">12/03</time><span class="updates-area">全エリア</span><p>新サイト「12/23をつくろう」を公開</p></li>
+              <li><time datetime="2026-12-03">12/03</time><span class="updates-area">辰巳・台場</span><p>スケート・カフェ・イルミ・ディナー候補を公開</p></li>
+              <li><time datetime="2026-12-01">12/01</time><span class="updates-area">丸の内</span><p>スケート・カフェ・イルミ・ディナー候補を公開</p></li>
+              <li><time datetime="2026-11-30">11/30</time><span class="updates-area">全エリア</span><p>ディナー候補にお酒評価を追加</p></li>
+              <li><time datetime="2026-11-30">11/30</time><span class="updates-area">全エリア</span><p>周辺の簡単な地図を追加</p></li>
+              <li><time datetime="2026-11-30">11/30</time><span class="updates-area">神宮外苑</span><p>スケート・カフェ・イルミ・ディナー候補を公開</p></li>
+              <li><time datetime="2026-11-30">11/30</time><span class="updates-area">二子玉川</span><p>スケート・カフェ・イルミ・ディナー候補を公開</p></li>
+              <li><time datetime="2026-11-30">11/30</time><span class="updates-area">全エリア</span><p>スケートリンクの評価項目を追加</p></li>
+              <li><time datetime="2026-11-29">11/29</time><span class="updates-area">全エリア</span><p>いちご特集を追加（以後、スイーツはいちご優先）</p></li>
+              <li><time datetime="2026-11-29">11/29</time><span class="updates-area">六本木</span><p>スケート・カフェ・イルミ・ディナー候補を公開</p></li>
+              <li><time datetime="2026-11-29">11/29</time><span class="updates-area">全エリア</span><p>サイトを公開</p></li>
+            </ul>
+          </div>
+          <p class="updates-help" id="updates-help"></p>
+        </details>
+        <div class="area-tabs" role="tablist" aria-label="予定のエリア" hidden>
+          <button type="button" id="tab-roppongi" role="tab" aria-selected="true" aria-controls="roppongi">六本木</button>
+          <button type="button" id="tab-futakotamagawa" role="tab" aria-selected="false" aria-controls="futakotamagawa" tabindex="-1">二子玉川</button>
+          <button type="button" id="tab-jingugaien" role="tab" aria-selected="false" aria-controls="jingugaien" tabindex="-1">神宮外苑</button>
+          <button type="button" id="tab-marunouchi" role="tab" aria-selected="false" aria-controls="marunouchi" tabindex="-1">丸の内</button>
+          <button type="button" id="tab-tatsumi-odaiba" role="tab" aria-selected="false" aria-controls="tatsumi-odaiba" tabindex="-1">辰巳・台場</button>
+        </div>
+        <details class="updates checks" id="checks">
+          <summary><span class="checks-progress" aria-hidden="true"></span><span class="updates-title" id="checks-title"><span data-checks-area>六本木</span>の確認事項</span><span class="updates-count" data-updates-count>0/1 確認済み</span><span class="toggle" aria-hidden="true"></span></summary>
+          <div class="updates-scroll" role="region" aria-labelledby="checks-title" aria-describedby="checks-help" tabindex="0">
+            <ul class="checks-list">
+              <li data-check-area="all"><label class="check-item"><input type="checkbox" data-check-id="roppongi-gloves"><span class="updates-area">全エリア</span><span class="check-text">あかりちゃんに手袋を持っているか確認（スケートは手袋の持参が必要）</span><span class="check-face" data-character="snowman" aria-hidden="true"></span></label></li>
+              <li data-check-area="futakotamagawa"><label class="check-item"><input type="checkbox" data-check-id="futakotamagawa-arcon"><span class="updates-area">二子玉川</span><span class="check-text">Arcon：クリスマス特別コースが12/23に適用されるか確認。20時に終えるなら事前相談</span><span class="check-face" data-character="reindeer" aria-hidden="true"></span></label></li>
+              <li data-check-area="futakotamagawa"><label class="check-item"><input type="checkbox" data-check-id="futakotamagawa-30th"><span class="updates-area">二子玉川</span><span class="check-text">The 30th Restaurant：18時開始・20時終了の希望を予約時に相談</span><span class="check-face" data-character="gingerbread" aria-hidden="true"></span></label></li>
+              <li data-check-area="jingugaien"><label class="check-item"><input type="checkbox" data-check-id="jingugaien-lature"><span class="updates-area">神宮外苑</span><span class="check-text">LATURE：あかりちゃんがジビエOKか確認</span><span class="check-face" data-character="elf" aria-hidden="true"></span></label></li>
+              <li data-check-area="jingugaien"><label class="check-item"><input type="checkbox" data-check-id="jingugaien-benoit"><span class="updates-area">神宮外苑</span><span class="check-text">ブノワ青山：予約画面で12/23と入店時刻を指定して確認。20:30終了の希望を相談</span><span class="check-face" data-character="polarbear" aria-hidden="true"></span></label></li>
+              <li data-check-area="jingugaien"><label class="check-item"><input type="checkbox" data-check-id="jingugaien-hamasaki"><span class="updates-area">神宮外苑</span><span class="check-text">リストランテ濱﨑：予約は電話のみ。終了時刻・当日の料理を相談</span><span class="check-face" data-character="tree" aria-hidden="true"></span></label></li>
+            </ul>
+            <p class="checks-empty" data-checks-empty hidden>このエリアの確認事項はまだありません</p>
+          </div>
+          <form class="checks-add" data-checks-add hidden>
+            <label class="checks-add-label" for="checks-add-text">確認事項を追加</label>
+            <select name="area" aria-label="追加するエリア" data-checks-area-select></select>
+            <input id="checks-add-text" name="text" type="text" maxlength="200" required autocomplete="off" placeholder="確認事項を追加…">
+            <button type="submit" aria-label="追加" title="追加"></button>
+          </form>
+          <div class="checks-tools">
+            <p class="checks-status" data-checks-status role="status"></p>
+            <button class="checks-edit-toggle" type="button" data-checks-edit aria-pressed="false" hidden>編集</button>
+          </div>
+          <p class="updates-help" id="checks-help"></p>
+        </details>
+      </div>
+    </div>
+    <section class="area-panel" id="roppongi" data-content="content/roppongi.html" aria-busy="true" role="tabpanel" aria-labelledby="tab-roppongi" tabindex="0">
+      <div class="scene-inner"><p role="status">予定を読み込んでいます…</p></div>
+    </section>
+    <section class="area-panel" id="futakotamagawa" data-content="content/futakotamagawa.html" aria-busy="true" role="tabpanel" aria-labelledby="tab-futakotamagawa" tabindex="0" hidden>
+      <div class="scene-inner"><p role="status">予定を読み込んでいます…</p></div>
+    </section>
+    <section class="area-panel" id="jingugaien" data-content="content/jingugaien.html" aria-busy="true" role="tabpanel" aria-labelledby="tab-jingugaien" tabindex="0" hidden>
+      <div class="scene-inner"><p role="status">予定を読み込んでいます…</p></div>
+    </section>
+    <section class="area-panel" id="marunouchi" data-content="content/marunouchi.html" aria-busy="true" role="tabpanel" aria-labelledby="tab-marunouchi" tabindex="0" hidden>
+      <div class="scene-inner"><p role="status">予定を読み込んでいます…</p></div>
+    </section>
+    <section class="area-panel" id="tatsumi-odaiba" data-content="content/tatsumi-odaiba.html" aria-busy="true" role="tabpanel" aria-labelledby="tab-tatsumi-odaiba" tabindex="0" hidden>
+      <div class="scene-inner"><p role="status">予定を読み込んでいます…</p></div>
+    </section>
+  </main>
+  <dialog class="store-photo-viewer" aria-label="店舗の写真">
+    <div class="store-photo-content">
+      <header class="store-photo-header">
+        <h2 class="store-photo-title"></h2>
+        <button type="button" data-photo-close autofocus aria-label="写真を閉じる">閉じる</button>
+      </header>
+      <figure class="store-photo-figure">
+        <div class="store-photo-stage">
+          <p class="store-photo-status" role="status"></p>
+        </div>
+      </figure>
+      <div class="store-photo-navigation">
+        <button type="button" data-photo-previous aria-label="前の写真">前の写真</button>
+        <p class="store-photo-position" aria-live="polite" aria-atomic="true"></p>
+        <button type="button" data-photo-next aria-label="次の写真">次の写真</button>
+      </div>
+      <nav class="actions" aria-label="写真の関連リンク">
+        <a data-photo-more target="_blank" rel="noopener noreferrer">写真をもっと見る（外部サイト）</a>
+      </nav>
+    </div>
+  </dialog>
+  <aside class="page-tools" aria-label="ページ操作" hidden>
+    <section class="page-tools-panel" id="page-tools-panel" data-tools-panel aria-labelledby="page-tools-title" hidden>
+      <header class="page-tools-header">
+        <h2 id="page-tools-title" tabindex="-1">ページ操作</h2>
+        <button class="page-tools-close" type="button" data-tools-close aria-label="操作パネルを閉じる">閉じる</button>
+      </header>
+      <a class="page-tools-builder" href="lab/day-builder.html">12/23をつくる</a>
+      <label class="page-tools-label" for="page-tools-area">エリア</label>
+      <select id="page-tools-area" data-tools-area></select>
+      <nav aria-label="表示中のエリアの予定へ移動">
+        <p class="page-tools-label">予定へ移動</p>
+        <div class="page-tools-jumps">
+          <button type="button" data-tools-jump="route">周辺の地図</button>
+          <button type="button" data-tools-jump="skate">スケート</button>
+          <button type="button" data-tools-jump="cafe">カフェ</button>
+          <button type="button" data-tools-jump="lights">イルミ</button>
+          <button type="button" data-tools-jump="dinner">ディナー</button>
+        </div>
+        <button class="page-tools-secondary" type="button" data-tools-top>ページの先頭へ</button>
+      </nav>
+      <button class="page-tools-secondary" type="button" data-tools-copy>このエリアのURLをコピー</button>
+      <form action="/logout" method="post">
+        <button class="page-tools-secondary" type="submit">ログアウト</button>
+      </form>
+      <div data-tools-url-fallback hidden>
+        <label class="page-tools-label" for="page-tools-url">コピーするURL</label>
+        <input id="page-tools-url" type="url" data-tools-url readonly>
+      </div>
+      <p class="page-tools-status" role="status" aria-live="polite"></p>
+    </section>
+    <button class="page-tools-toggle" type="button" data-tools-toggle aria-expanded="false" aria-controls="page-tools-panel">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true" focusable="false"><path d="M4 7h16M4 17h16"/><circle cx="9" cy="7" r="3" fill="currentColor" stroke="none"/><circle cx="15" cy="17" r="3" fill="currentColor" stroke="none"/></svg>
+      <span>操作</span>
+    </button>
+  </aside>
+</body>
+</html>

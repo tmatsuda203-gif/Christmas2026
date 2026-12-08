@@ -1,0 +1,183 @@
+/* Login: no card, a string of lights over the date on the night sky. */
+:root {
+  color-scheme: dark;
+  --ink: #fff4e6;
+  --muted: #c9b8c4;
+  --champagne: #f3d9a8;
+  --serif: "Yu Mincho", "YuMincho", "Hiragino Mincho ProN", serif;
+  font-family: "Yu Gothic", "YuGothic", "Hiragino Kaku Gothic ProN", Meiryo, sans-serif;
+  color: var(--ink);
+  background: #15132b;
+}
+* { box-sizing: border-box; }
+body {
+  min-width: 280px;
+  min-height: 100vh;
+  min-height: 100svh;
+  margin: 0;
+  display: grid;
+  place-items: center;
+  overflow-x: hidden;
+  padding: max(2rem, env(safe-area-inset-top)) max(1.5rem, env(safe-area-inset-right)) max(2rem, env(safe-area-inset-bottom)) max(1.5rem, env(safe-area-inset-left));
+  background:
+    radial-gradient(ellipse 70% 40% at 50% 32%, #ffcf8a14, transparent 70%),
+    radial-gradient(ellipse 100% 45% at 50% 108%, #c76a7a55, transparent 70%),
+    linear-gradient(180deg, #100f26 0%, #1d1834 55%, #36203a 100%);
+}
+body::before,
+body::after {
+  content: "";
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 2px;
+  height: 2px;
+  border-radius: 50%;
+  pointer-events: none;
+}
+body::before {
+  box-shadow:
+    8vw 12vh #fff6e0cc, 22vw 6vh #fff6e099, 37vw 18vh #fff6e077, 54vw 9vh #fff6e0bb,
+    71vw 15vh #fff6e088, 88vw 7vh #fff6e0cc, 93vw 28vh #fff6e066, 4vw 36vh #fff6e077,
+    15vw 58vh #fff6e055, 84vw 52vh #fff6e077, 96vw 74vh #fff6e055, 6vw 82vh #fff6e066;
+  animation: login-twinkle 5s ease-in-out infinite alternate;
+}
+body::after {
+  width: 1px;
+  height: 1px;
+  box-shadow:
+    13vw 24vh #fff, 29vw 31vh #fff, 46vw 4vh #fff, 63vw 26vh #fff, 79vw 34vh #fff,
+    90vw 18vh #fff, 3vw 64vh #fff, 11vw 92vh #fff, 89vw 88vh #fff, 75vw 64vh #fff;
+  animation: login-twinkle 7s 1.5s ease-in-out infinite alternate-reverse;
+}
+@keyframes login-twinkle { from { opacity: .3; } to { opacity: .95; } }
+
+.login-snow,
+.login-meteors { position: fixed; inset: 0; overflow: hidden; pointer-events: none; }
+.login-snow { opacity: .7; }
+.login-snow.sky-snow span { animation-play-state: running; }
+.login-meteors .shooting-star { animation: login-shooting-star 10s 10s linear infinite; }
+@keyframes login-shooting-star {
+  0% { opacity: 0; transform: translate3d(0, 0, 0) rotate(-34deg); }
+  1.8% { opacity: .95; }
+  10.5% { opacity: .8; }
+  15%, 100% { opacity: 0; transform: translate3d(calc(-1 * var(--meteor-travel)), calc(var(--meteor-travel) * .67), 0) rotate(-34deg); }
+}
+
+.login-card {
+  position: relative;
+  z-index: 1;
+  width: min(100%, 19rem);
+  text-align: center;
+}
+/* Fade the pieces, never the card or form: a fading ancestor would cut the
+   input's backdrop blur off from the snow, letting it show through. */
+.login-card > :not(form),
+.login-card form > * {
+  animation: login-rise .9s cubic-bezier(.2, .7, .2, 1) backwards;
+}
+@keyframes login-rise { from { opacity: 0; transform: translateY(.75rem); } }
+
+.login-garland {
+  display: block;
+  width: calc(100% + 3rem);
+  height: auto;
+  margin: 0 -1.5rem 1.5rem;
+  overflow: visible;
+}
+.login-wire { fill: none; stroke: #6b5a68; stroke-width: 1.2; stroke-linecap: round; }
+.login-bulb rect { fill: #8d7f8b; }
+.login-bulb ellipse { fill: #ff7a7a; animation: login-bulb 2.4s ease-in-out infinite alternate; }
+.login-bulb:nth-of-type(4n + 2) ellipse { fill: #ffd37a; animation-delay: -.6s; }
+.login-bulb:nth-of-type(4n + 3) ellipse { fill: #86d9ae; animation-delay: -1.2s; }
+.login-bulb:nth-of-type(4n + 4) ellipse { fill: #fff2d8; animation-delay: -1.8s; }
+.login-bulb:nth-of-type(3n) ellipse { animation-duration: 3.1s; }
+@keyframes login-bulb { from { opacity: .55; } to { opacity: 1; } }
+
+.login-date {
+  margin: 0;
+  color: var(--champagne);
+  font: 300 3.25rem/1.1 var(--serif);
+  letter-spacing: .06em;
+  padding-left: .06em;
+  text-shadow: 0 0 1.5rem #f3d9a84d;
+}
+h1 {
+  margin: .6rem 0 2.25rem;
+  font: 500 1.0625rem/1.6 var(--serif);
+  letter-spacing: .32em;
+  padding-left: .32em;
+}
+form { text-align: center; }
+label {
+  display: block;
+  margin: 0 0 .5rem;
+  color: var(--muted);
+  font-size: .75rem;
+  letter-spacing: .18em;
+}
+input {
+  width: 100%;
+  min-height: 3.125rem;
+  padding: .75rem 1.25rem;
+  border: 1px solid #ffffff3d;
+  border-radius: 999px;
+  font: inherit;
+  font-size: 1rem;
+  letter-spacing: .14em;
+  text-align: center;
+  color: var(--ink);
+  /* Frosted glass: falling snow behind the field is blurred away, not seen through. */
+  background: linear-gradient(180deg, #ffffff24, #ffffff14);
+  -webkit-backdrop-filter: blur(16px) saturate(120%);
+  backdrop-filter: blur(16px) saturate(120%);
+  box-shadow: inset 0 1px 0 #ffffff1f;
+  transition: border-color .2s, box-shadow .2s, background-color .2s;
+}
+input:hover { border-color: #ffffff66; }
+input:focus { outline: none; border-color: var(--champagne); background: linear-gradient(180deg, #ffffff2e, #ffffff1c); box-shadow: inset 0 1px 0 #ffffff1f, 0 0 0 4px #f3d9a826; }
+.login-message { min-height: 1.5em; margin: .5rem 0 .875rem; color: #ffb3bd; font-size: .8125rem; line-height: 1.6; }
+button {
+  display: block;
+  width: 100%;
+  min-height: 3.125rem;
+  border: 0;
+  border-radius: 999px;
+  background: #fff1dc;
+  box-shadow: 0 0 1.75rem -.25rem #ffd8a14d;
+  color: #3a1f33;
+  font: inherit;
+  font-size: .9375rem;
+  font-weight: 700;
+  letter-spacing: .3em;
+  text-indent: .3em;
+  cursor: pointer;
+  transition: transform .15s, box-shadow .2s, background-color .2s;
+}
+button:hover { background: #fff8ec; box-shadow: 0 0 2.25rem 0 #ffd8a166; }
+button:active { transform: translateY(1px); }
+button:focus-visible { outline: 3px solid var(--champagne); outline-offset: 3px; }
+.login-note { margin: 1.5rem 0 0; color: var(--muted); font-size: .75rem; letter-spacing: .06em; }
+
+/* Typing on a phone, the keyboard rises over the lower half, where the centered field and button
+   are. On Android the page itself shrinks above the keyboard (interactive-widget in login.html), so
+   the card stays centered in what is left. An iPhone does not do that, nor tell the page (and this
+   page runs no script): there, while the field has the focus, the card goes up near the top, a
+   little closer together, so the field and the button stay above the keyboard. The field is never
+   focused on its own (no autofocus in login.html: an iPhone would focus it on opening the page,
+   without the keyboard, and the card would sit up there for nothing), so it has the focus only
+   once tapped, with the keyboard up. (-webkit-touch-callout: only an iPhone's or iPad's browser.) */
+@supports (-webkit-touch-callout: none) {
+  body:has(#login-aikotoba:focus) { place-items: start center; }
+  body:has(#login-aikotoba:focus) .login-card { animation: login-lift .35s cubic-bezier(.2, .7, .2, 1); }
+  body:has(#login-aikotoba:focus) .login-garland { margin-bottom: .75rem; }
+  body:has(#login-aikotoba:focus) h1 { margin-bottom: 1.25rem; }
+}
+@keyframes login-lift { from { transform: translateY(1.5rem); } }
+
+@media (prefers-reduced-motion: reduce) {
+  body:has(#login-aikotoba:focus) .login-card { animation: none; }
+  .login-snow, .login-meteors { display: none; }
+  body::before, body::after, .login-card > :not(form), .login-card form > *, .login-bulb ellipse { animation: none; }
+  input, button { transition: none; }
+}
