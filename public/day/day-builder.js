@@ -578,7 +578,7 @@ function renderTree() {
   const hint = !empty ? stepOf(state.step).hint
     : LINK_FIELD ? `食べログのURLを貼って<strong>${stepOf(state.step).label}</strong>をつくろう`
     : `このエリアの<strong>${stepOf(state.step).label}</strong>候補はまだないよ`;
-  $('[data-hint]').innerHTML = done ? 'ぜんぶ飾れた！ <strong>予定を確認する</strong>と、ふたりの軸が見られるよ' : hint;
+  $('[data-hint]').innerHTML = done ? 'ぜんぶ飾れた！ <strong>予定を確認する</strong>と、ふたりの予定が並んで見られるよ' : hint;
   const finish = $('[data-finish]');
   const mine = state.role ? state.plans[state.role]?.plan : null;
   $('[data-finish-bar]').hidden = !done;
@@ -1992,7 +1992,7 @@ async function savePlan(entry, role = state.role) {
 // Clear this person's own confirmed day (the character stays); the other person's axis is theirs.
 async function clearMyPlan() {
   if (!state.role || !state.plans[state.role]?.plan) return;
-  if (!await askChoice({ title: '自分の軸をクリアする？', text: '確定した一日を消すよ。キャラクターはそのままだよ', yes: 'クリアする' })) return;
+  if (!await askChoice({ title: '自分の予定をクリアする？', text: '確定した一日を消すよ。キャラクターはそのままだよ', yes: 'クリアする' })) return;
   if (!await savePlan({ avatar: avatarOf(state.role), plan: null })) return;
   // The tree goes bare with it, as it opens for someone with no day: what hung there was this day.
   // (Left on, a day taken from the other person afterwards would be found already hung.)
@@ -2002,7 +2002,7 @@ async function clearMyPlan() {
   refreshStep();
   renderAxes();
   renderTree();
-  announce('あなたの軸をクリアしました');
+  announce('あなたの予定をクリアしました');
 }
 
 // A modal question that must be answered: Escape does not close it.
@@ -2402,7 +2402,7 @@ function askAvatar() {
   const dialog = $('#role');
   const other = otherRole(state.role);
   const taken = avatarOf(other);
-  $('[data-role-note]', dialog).textContent = '枠の色が、ふたりの軸でのあなたの色になるよ。あとから選び直せるよ';
+  $('[data-role-note]', dialog).textContent = '枠の色が、ふたりの予定でのあなたの色になるよ。あとから選び直せるよ';
   $('[data-role-choices]', dialog).replaceChildren(...avatarChoices({ taken }));
   $('[data-role-cancel]', dialog).hidden = true;
   return askInDialog(dialog, value => AVATAR_KEYS.includes(value) && value !== taken);
@@ -2538,7 +2538,7 @@ async function confirmPlan() {
     finish.disabled = false;
     renderTree();
     openAxes(revealIn);
-    announce(state.saveStatus === 'shared' ? '保存したよ。ふたりの軸を見てみよう' : 'この端末にとっておいたよ。つながったら送るね');
+    announce(state.saveStatus === 'shared' ? '保存したよ。ふたりの予定を見てみよう' : 'この端末にとっておいたよ。つながったら送るね');
   };
   if (reduceMotion.matches) {
     show();
@@ -3425,7 +3425,7 @@ async function chooseAvatarAgain() {
   const taken = avatarOf(otherRole(state.role));
   if (!mine) return;
   const dialog = $('#role');
-  $('[data-role-note]', dialog).textContent = '枠の色が、ふたりの軸でのあなたの色になるよ';
+  $('[data-role-note]', dialog).textContent = '枠の色が、ふたりの予定でのあなたの色になるよ';
   $('[data-role-choices]', dialog).replaceChildren(...avatarChoices({ current: mine, taken }));
   const cancel = $('[data-role-cancel]', dialog);
   cancel.hidden = false;
@@ -3528,7 +3528,7 @@ async function pollPlans() {
 // What changed between two of the other person's plans, said short ('' for nothing).
 function describeChange(before, after) {
   if (!before && after) return '一日を確定したよ';
-  if (before && !after) return '軸をクリアしたよ';
+  if (before && !after) return '予定をクリアしたよ';
   if (!before || !after) return '';
   if (before.area !== after.area) return `★を${state.areaById.get(after.area)?.name ?? ''}に変えたよ`;
   const scenes = ['cafe', 'dinner'].filter(scene => before[scene]?.id !== after[scene]?.id);
