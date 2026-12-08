@@ -1829,6 +1829,17 @@ button.axis-stop { padding: 0; border: 0; background: none; text-align: inherit;
 }
 .soft:hover, .soft:focus-visible { background: #f4d39426; }
 .soft[hidden] { display: none; }
+/* A secondary action beside the way back (clearing one's own day): smaller and quieter, so it
+   does not read as the next step. */
+.soft.is-minor {
+  padding: .4rem .8rem;
+  border-color: var(--glass-line);
+  background: transparent;
+  color: var(--muted);
+  font-size: .7rem;
+  font-weight: 500;
+}
+.soft.is-minor:hover, .soft.is-minor:focus-visible { background: #ffffff10; color: var(--ink); }
 
 /* Dialogs */
 dialog { color: var(--ink); }
