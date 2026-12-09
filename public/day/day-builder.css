@@ -2403,6 +2403,14 @@ dialog::backdrop { background: rgba(6, 8, 20, .55); backdrop-filter: blur(3px); 
   .chips { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .3rem; }
   .chip { justify-content: center; gap: .2rem; min-width: 0; padding: .35rem .3rem; font-size: .72rem; }
   .chip svg { width: .9rem; height: .9rem; }
+  /* The tag over the two axes, smaller on a phone: less paper round the words and smaller words
+     (the hole, the twine and the cut corners stay where they are). */
+  .axes-top { width: min(100% - 2rem, 26rem); padding: .55rem 1rem .65rem 2.5rem; }
+  .axes-top h2 { margin-top: .25rem; font-size: 1.22rem; }
+  .axes-top .sync-status { margin-top: .25rem; font-size: .68rem; }
+  .axes-note { margin-top: .2rem; font-size: .74rem; }
+  .axes-weather { margin-top: .2rem; font-size: .68rem; }
+  .decide-stamp { width: 8.6rem; }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
