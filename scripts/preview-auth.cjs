@@ -25,6 +25,7 @@ const env = {
     try { pathname = decodeURIComponent(new URL(request.url).pathname); } catch { return new Response(null, { status: 400 }); }
     if (pathname === '/') pathname = '/index.html';
     if (pathname === '/login') pathname = '/login.html';
+    if (pathname === '/morning') pathname = '/morning.html';
     const file = path.resolve(publicDir, '.' + pathname);
     if (!file.startsWith(publicDir + path.sep) || !fs.existsSync(file) || !fs.statSync(file).isFile()) return new Response('Not found', { status: 404 });
     const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.webp': 'image/webp', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg' };

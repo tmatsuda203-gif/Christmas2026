@@ -10,6 +10,7 @@ const load = createModuleLoader(vm.createContext({ Request, Response, Headers, U
 const { createSession, hasSession, sessionCookie, SESSION_SECONDS } = load(path.join(root, 'server/auth/session.js'));
 const { default: worker } = load(path.join(root, 'worker.js'));
 const { onRequest: middleware } = load(path.join(root, 'functions/_middleware.js'));
+const { handleSiteAccess, MORNING_AT } = load(path.join(root, 'server/auth/access.js'));
 const origin = 'https://trip.example';
 const password = 'test-only-password-2026';
 let client = 0;
@@ -21,6 +22,7 @@ const env = {
     downstream++;
     const pathname = new URL(request.url).pathname;
     if (pathname === '/login') return new Response(fs.readFileSync(path.join(root, 'public/login.html'), 'utf8'));
+    if (pathname === '/morning') return new Response(fs.readFileSync(path.join(root, 'public/morning.html'), 'utf8'));
     return new Response('private asset', { headers: { 'Cache-Control': 'public, max-age=3600' } });
   } }
 };
@@ -169,10 +171,48 @@ async function main() {
   const pages = await middleware(context(request('/', { headers: { Cookie: cookie } })));
   assert.equal(await pages.text(), 'Pages content'); assert.equal(calls, 1);
   assert.equal(pages.headers.get('Cache-Control'), 'private, no-store');
+  // From 6:00 on 24 December, Japan time, the login page is the morning picture: no words, no form,
+  // no script, and logging in is refused. A session already open no longer counts: it ends there too.
+  assert.equal(MORNING_AT, Date.UTC(2026, 11, 23, 21, 0, 0), 'The morning begins at 6:00 JST on 24 December');
+  const morningHtml = fs.readFileSync(path.join(root, 'public/morning.html'), 'utf8');
+  assert.doesNotMatch(morningHtml, /<script|<form|<input|<img|<text|<foreignObject/);
+  const morningBody = morningHtml.match(/<body>([\s\S]*)<\/body>/)[1].replace(/<!--[\s\S]*?-->/g, '');
+  assert.equal(morningBody.replace(/<[^>]*>/g, '').trim(), '', 'The morning picture has no words on it');
+  assert.match(morningHtml, /href="\/css\/morning\.css"/);
+  const atLogin = async (when, req) => handleSiteAccess(req, env, () => new Response('private asset'), when);
+  const before = await atLogin(MORNING_AT - 1, request('/login'));
+  assert.match(await before.text(), /name="aikotoba"/, 'Until then the login page is shown');
+  for (const pathname of ['/login', '/login/', '/login.html']) {
+    const response = await atLogin(MORNING_AT, request(pathname));
+    assert.equal(response.status, 200);
+    const html = await response.text();
+    assert.match(html, /class="morning"/); assert.doesNotMatch(html, /aikotoba|<form/);
+    assert.match(response.headers.get('Content-Security-Policy'), /form-action 'none'/);
+    assert.doesNotMatch(response.headers.get('Content-Security-Policy'), /script-src/);
+    assert.equal(response.headers.get('Cache-Control'), 'private, no-store', 'The page is not cached past the change');
+  }
+  const lateNavigation = await atLogin(MORNING_AT, request('/', { headers: { Accept: 'text/html' } }));
+  assert.equal(lateNavigation.headers.get('Location'), '/login', 'The trip still needs a session; without one, the picture');
+  const lateLogin = await atLogin(MORNING_AT, login());
+  assert.equal(lateLogin.status, 403); assert.equal(lateLogin.headers.get('Set-Cookie'), null, 'No one logs in after the morning');
+  assert.match(await lateLogin.text(), /class="morning"/);
+  const withSession = (pathname, headers = {}) => request(pathname, { headers: { Cookie: cookie, ...headers } });
+  assert.equal(await (await atLogin(MORNING_AT - 1, withSession('/'))).text(), 'private asset', 'Until then a session reaches the trip');
+  assert.equal((await atLogin(MORNING_AT - 1, withSession('/login'))).headers.get('Location'), '/');
+  const openNavigation = await atLogin(MORNING_AT, withSession('/', { Accept: 'text/html' }));
+  assert.equal(openNavigation.headers.get('Location'), '/login', 'A session opened before then ends at the picture');
+  const openLogin = await atLogin(MORNING_AT, withSession('/login'));
+  assert.equal(openLogin.status, 200); assert.match(await openLogin.text(), /class="morning"/);
+  assert.equal((await atLogin(MORNING_AT, withSession('/api/schedule'))).status, 401, 'Nor do the APIs answer an old session');
+  const off = await handleSiteAccess(withSession('/'), openEnv, () => new Response('open site'), MORNING_AT);
+  assert.equal(await off.text(), 'open site', 'With authentication off the site stays open as set');
+  assert.equal((await worker.fetch(request('/css/morning.css'), { ASSETS: env.ASSETS })).status, 200);
+  assert.equal((await worker.fetch(request('/morning.html'), env)).status, 401, 'The picture itself is not opened without the gate');
+
   const local = new URL('http://127.0.0.1:8001/');
   assert.doesNotMatch(sessionCookie(local, token), /__Host-|; Secure/);
   const insecure = await worker.fetch(new Request('http://trip.example/'), env);
   assert.equal(insecure.status, 403);
-  console.log('PASS: login, Worker/Pages coverage, fail-closed configuration, signed/expired/rotated sessions, cookies, cache, CSRF, request limits, throttling and logout');
+  console.log('PASS: login, the morning picture closing the site from 6:00 JST on 24 Dec, Worker/Pages coverage, fail-closed configuration, signed/expired/rotated sessions, cookies, cache, CSRF, request limits, throttling and logout');
 }
 module.exports = main();

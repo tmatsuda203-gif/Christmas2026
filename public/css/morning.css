@@ -1,0 +1,116 @@
+/* The morning after (public/morning.html, drawn by scripts/build_morning.py): the view from the
+   porch, in the place of the login page from 6:00 on 24 December, Japan time. One picture filling
+   the screen, cut round the middle; what moves is here, no script.
+   The picture is five layers, one over another, all the scene's size. The two that stay still and
+   take long to draw (the fells and their forests; the snow, the trees and the porch) each get a
+   layer of their own, so the phone draws them once and only moves what moves over them. */
+:root { color-scheme: light; background: #4c3e37; }
+html, body { height: 100%; margin: 0; }
+body { overflow: hidden; background: #e9ecee; }
+.morning { position: fixed; inset: 0; }
+.morning svg { position: absolute; inset: 0; display: block; width: 100%; height: 100%; }
+.still { will-change: transform; }
+
+/* Meltwater at the icicles: a drop swells slowly, lets go and falls (faster and faster) past the
+   porch's edge, and a while later the next one. Each icicle at its own pace. */
+.drip {
+  transform-box: fill-box;
+  transform-origin: 50% 0;
+  opacity: 0;
+  animation: drip var(--every, 9s) var(--after, 0s) infinite;
+}
+@keyframes drip {
+  0% { opacity: 0; transform: translateY(0) scale(.25); animation-timing-function: ease-out; }
+  8% { opacity: 1; }
+  58% { opacity: 1; transform: translateY(0) scale(1, 1.15); animation-timing-function: cubic-bezier(.55, 0, 1, .5); }
+  64% { opacity: 1; transform: translateY(var(--fall, 820px)) scale(.8, 1.3); }
+  65%, 100% { opacity: 0; transform: translateY(var(--fall, 820px)) scale(.8, 1.3); }
+}
+.drip-eave-0 { --every: 8.6s; --after: 1.2s; }
+.drip-eave-1 { --every: 11.3s; --after: 4.1s; }
+.drip-eave-2 { --every: 13.9s; --after: 7.4s; }
+.drip-eave-3 { --every: 10.1s; --after: 2.6s; }
+
+/* Once, a little after the page opens: a lump of the eave's snow tips over the edge and drops onto
+   the porch's edge (855px down, 6px across: build_morning.py prints it), getting smaller as it goes
+   away from us; it bursts there in a soft puff and leaves a little heap. */
+.clump { transform-box: fill-box; transform-origin: 50% 0; animation: clump 1.6s 6s both; }
+@keyframes clump {
+  0% { transform: translate(0, 0) rotate(0) scale(1); animation-timing-function: cubic-bezier(.5, 0, .9, .6); }
+  22% { transform: translate(0, 6px) rotate(8deg) scale(1); opacity: 1; animation-timing-function: cubic-bezier(.45, 0, 1, .55); }
+  78% { transform: translate(-6px, 849px) rotate(34deg) scale(.72); opacity: 1; }
+  80%, 100% { transform: translate(-6px, 851px) rotate(34deg) scale(.72); opacity: 0; }
+}
+.landed { transform-box: fill-box; transform-origin: 50% 100%; animation: landed 1.6s 6s both; }
+@keyframes landed {
+  0%, 78% { opacity: 0; transform: scale(.5, .3); }
+  90%, 100% { opacity: 1; transform: scale(1); }
+}
+/* The puff: a few soft round bits thrown out in wide arcs, slowing, and gone. It outlasts the fall. */
+.puff { transform-box: fill-box; transform-origin: 50% 50%; opacity: 0; animation: puff 2.6s 6s both; }
+@keyframes puff {
+  0%, 48% { opacity: 0; transform: translate(0, 0) scale(.4); }
+  52% { opacity: .95; animation-timing-function: cubic-bezier(.2, .7, .4, 1); }
+  100% { opacity: 0; transform: translate(var(--dx), var(--dy)) scale(1.7); }
+}
+.puff-0 { --dx: -52px; --dy: -30px; }
+.puff-1 { --dx: -14px; --dy: -46px; }
+.puff-2 { --dx: 30px; --dy: -28px; }
+.puff-3 { --dx: 56px; --dy: 4px; }
+
+/* Steam from the two mugs: soft puffs rise one after another, curling a little, spreading, gone. */
+.steam, .vapor { transform-box: fill-box; transform-origin: 50% 50%; opacity: 0; animation: steam 4.5s ease-out infinite; }
+.steam-1, .vapor-1 { animation-delay: -1.5s; }
+.steam-2, .vapor-2 { animation-delay: -3s; }
+.vapor { animation-duration: 5.2s; }
+.vapor-0 { animation-delay: -.8s; }
+.vapor-1 { animation-delay: -2.5s; }
+.vapor-2 { animation-delay: -4.1s; }
+.steam-0, .vapor-1 { --sx: 9px; }
+.steam-1, .vapor-2 { --sx: -7px; }
+.steam-2, .vapor-0 { --sx: 4px; }
+@keyframes steam {
+  0% { opacity: 0; transform: translate(0, 0) scale(.6); }
+  20% { opacity: .75; }
+  50% { transform: translate(calc(var(--sx, 6px) * -.6), -30px) scale(1.5); }
+  100% { opacity: 0; transform: translate(var(--sx, 6px), -66px) scale(2.4); }
+}
+
+/* The mist along the forest drifts to and fro, very slowly. */
+.mist-0 { animation: drift 50s ease-in-out infinite alternate; }
+.mist-1 { animation: drift 64s ease-in-out -20s infinite alternate-reverse; }
+@keyframes drift { from { transform: translateX(-36px); } to { transform: translateX(36px); } }
+
+/* Two birds cross the sky together now and then, rising and dipping a little, flapping. */
+.birds { animation: fly 46s 4s linear infinite; }
+@keyframes fly {
+  0% { transform: translate(-60px, 0); }
+  15% { transform: translate(400px, -12px); }
+  30% { transform: translate(860px, 4px); }
+  45% { transform: translate(1320px, -8px); }
+  54%, 100% { transform: translate(1700px, 0); }
+}
+.wing { transform-box: fill-box; transform-origin: 50% 100%; animation: flap .55s ease-in-out infinite alternate; }
+.wing-1 { animation-delay: -.3s; }
+@keyframes flap { from { transform: scaleY(1); } to { transform: scaleY(.25); } }
+
+/* The sunlight breathes a little. */
+.sunwash { animation: breathe 11s ease-in-out infinite alternate; }
+@keyframes breathe { from { opacity: .82; } to { opacity: 1; } }
+
+/* Now and then the sun catches the snow here and there, one glint at a time. */
+.glint { opacity: 0; animation: glint 9s infinite; }
+.glint-1 { animation-duration: 11s; animation-delay: 2s; }
+.glint-2 { animation-duration: 8s; animation-delay: 4.5s; }
+.glint-3 { animation-duration: 13s; animation-delay: 1s; }
+.glint-4 { animation-duration: 10s; animation-delay: 6s; }
+.glint-5 { animation-duration: 12s; animation-delay: 3.5s; }
+@keyframes glint {
+  0%, 88%, 100% { opacity: 0; }
+  92% { opacity: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .drip, .clump, .landed, .puff, .steam, .vapor, .mist, .birds, .wing, .sunwash, .glint { animation: none; }
+  .landed, .birds { opacity: 0; }
+}

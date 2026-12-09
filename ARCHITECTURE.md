@@ -144,7 +144,7 @@ Cloudflareの仕様は [Pagesのバインディング](https://developers.cloudf
 
 通常の環境変数`AUTH_ENABLED`が文字列`false`のときだけ認証をOFFにする。未設定・`true`・その他の値はON。切り替えは`access.js`内でリクエストごとに判定し、PagesとWorkersで共有する。OFFでもHTTPS・書き込みのOrigin検証・no-storeを維持し、ログイン画面へのアクセスはトップへ戻す。ONに戻したときは通常のSecret・セッション検証を再開する。
 
-`server/auth/access.js`がログイン・ログアウトとリクエスト全体の認証を担当し、`session.js`がパスワード比較と7日間のHMAC署名付きセッションを扱う。認証後だけ既存APIや静的ファイルの処理へ渡す。ブラウザーの表示状態やlocalStorageを認証の根拠にしない。
+`server/auth/access.js`がログイン・ログアウトとリクエスト全体の認証を担当し、`session.js`がパスワード比較と7日間のHMAC署名付きセッションを扱う。認証後だけ既存APIや静的ファイルの処理へ渡す。ブラウザーの表示状態やlocalStorageを認証の根拠にしない。日本時間12/24 6:00（`MORNING_AT`）以降は、認証ONならセッションを一律に無効として扱い、ログイン画面の代わりに翌朝の絵（`public/morning.html`、スクリプト・フォームなし）を返す。判定はサーバーの時計で行う。
 
 Pagesは`functions/_middleware.js`と`public/_routes.json`で全パスを通す。Workersは`worker.js`と`assets.run_worker_first: true`で同じ処理を使う。ログイン画面のテンプレートは`env.ASSETS`から直接読み、認証を再帰呼び出ししない。ログインHTMLとCSS以外の未認証リクエストは、HTMLナビゲーションならログインへ移動、それ以外は401で止める。Secret未設定時は503で閉じる。Pagesでは配信側のFail closed設定も必要。
 

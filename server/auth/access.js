@@ -4,6 +4,11 @@ const failures = new Map();
 const WINDOW_MS = 5 * 60 * 1000;
 const MAX_FAILURES = 8;
 const LOGIN_PATHS = new Set(['/login', '/login/', '/login.html']);
+// From 6:00 on 24 December, Japan time (the morning after the day), the site closes: the login page
+// gives way to a picture of that morning (public/morning.html, no words and no form), no one logs
+// in, and sessions already open no longer count, so every visit ends at the picture. Decided here
+// by the server's clock, not the phone's. With authentication off the site stays open as set.
+export const MORNING_AT = Date.parse('2026-12-24T06:00:00+09:00');
 
 function privateResponse(response, request) {
   const headers = new Headers(response.headers);
@@ -31,6 +36,16 @@ async function loginPage(request, env, message = '', status = 200, extraHeaders 
     'Content-Type': 'text/html; charset=utf-8',
     'Content-Security-Policy': "default-src 'none'; style-src 'self'; img-src data:; form-action 'self'; frame-ancestors 'none'; base-uri 'none'",
     ...extraHeaders
+  } });
+}
+
+async function morningPage(request, env, status = 200) {
+  // /morning is the canonical asset URL of public/morning.html on both Pages and Workers.
+  const page = await env.ASSETS.fetch(new Request(new URL('/morning', request.url)));
+  if (!page.ok) return new Response(null, { status: 503 });
+  return new Response(await page.text(), { status, headers: {
+    'Content-Type': 'text/html; charset=utf-8',
+    'Content-Security-Policy': "default-src 'none'; style-src 'self'; form-action 'none'; frame-ancestors 'none'; base-uri 'none'"
   } });
 }
 
@@ -70,7 +85,7 @@ function failureRecord(request) {
   return failures.get(ip);
 }
 
-export async function handleSiteAccess(request, env, next) {
+export async function handleSiteAccess(request, env, next, now = Date.now()) {
   const url = new URL(request.url);
   const finish = response => privateResponse(response, request);
   const read = request.method === 'GET' || request.method === 'HEAD';
@@ -78,7 +93,7 @@ export async function handleSiteAccess(request, env, next) {
   // Read AUTH_ENABLED from the dashboard setting; "false" is only its comparison value.
   const enabled = env.AUTH_ENABLED !== 'false';
   // These are the only public assets; all trip content and APIs stay behind the gate.
-  if (read && ['/css/login.css', '/css/sky-weather.css'].includes(url.pathname)) return finish(await next());
+  if (read && ['/css/login.css', '/css/sky-weather.css', '/css/morning.css'].includes(url.pathname)) return finish(await next());
   if (url.protocol !== 'https:' && !['localhost', '127.0.0.1', '[::1]'].includes(url.hostname)) {
     return finish(new Response('HTTPSでアクセスしてください。', { status: 403 }));
   }
@@ -86,11 +101,13 @@ export async function handleSiteAccess(request, env, next) {
     return finish(await loginPage(request, env, 'ただいま準備中です。しばらくしてからお試しください。', 503));
   }
   if (!read && !sameOrigin(request, url)) return finish(new Response('この操作は受け付けられません。', { status: 403 }));
-  const authenticated = !enabled || await hasSession(request, env);
+  const morning = enabled && now >= MORNING_AT;
+  const authenticated = !enabled || (!morning && await hasSession(request, env));
   if (LOGIN_PATHS.has(url.pathname)) {
-    if (read) return finish(authenticated ? redirect('/') : await loginPage(request, env));
+    if (read) return finish(authenticated ? redirect('/') : await (morning ? morningPage(request, env) : loginPage(request, env)));
     if (request.method !== 'POST') return finish(new Response(null, { status: 405, headers: { Allow: 'GET, HEAD, POST' } }));
     if (!enabled) return finish(redirect('/'));
+    if (morning) return finish(await morningPage(request, env, 403));
     const record = failureRecord(request);
     if (record.count >= MAX_FAILURES) {
       return finish(await loginPage(request, env, '少し時間をおいてから、もう一度お試しください。', 429,
