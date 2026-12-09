@@ -1229,6 +1229,98 @@ body.is-gust .finish-redo { opacity: 0; transform: translateX(40vw) rotate(10deg
 .axis-kind { font-size: .6rem; color: var(--muted); }
 .axis-move { position: absolute; left: .2rem; padding: .05rem .4rem; border: 1px dashed #f4d394aa; border-radius: 999px; background: #141a30; font-size: .58rem; white-space: nowrap; transform: translateY(-50%); }
 .axis-move.is-late { border-color: var(--late); color: #ffb3b3; }
+/* One's own day cleared (day-builder.js: dropOrnaments). The names fade; the ornaments rock on the
+   cord together, pivoting at the cap; then one by one from the bottom (--drop) each comes off, drops
+   a little and melts into light: a glow swells behind it, the ball brightens and shrinks away, and
+   specks of light swirl round it on a tilted round, widening and rising, then go out. The specks go
+   down with the ball (they are in its body); behind it they are dimmer and smaller. */
+.axis-fall { position: absolute; inset: 0; pointer-events: none; }
+.axis-fall :is(.axis-text, .axis-move) { animation: ornament-name-out .4s ease-in var(--fall-at, 0ms) both; }
+@keyframes ornament-name-out { to { opacity: 0; } }
+.axis-fall.is-parting :is(.axis-text, .axis-move) { visibility: hidden; }
+.fall-body { position: relative; display: grid; place-items: center; width: 3.2rem; height: 3.2rem; isolation: isolate; animation: ornament-drop .95s cubic-bezier(.5, 0, .75, .6) calc(var(--fall-at, 0ms) + var(--drop, 0ms)) both; }
+.axis-lane.is-left .fall-body { grid-column: 2; grid-row: 1; }
+.fall-shape { position: relative; z-index: 1; animation: ornament-melt .7s ease-in calc(var(--fall-at, 0ms) + var(--drop, 0ms) + 150ms) both; }
+.axis-fall .axis-stop .axis-ball { transform-origin: 50% -.42rem; animation: ornament-rock 1.5s linear var(--fall-at, 0ms) both; }
+@keyframes ornament-rock {
+  0% { transform: rotate(0); animation-timing-function: ease-out; }
+  12% { transform: rotate(calc(var(--lean, 1) * 13deg)); animation-timing-function: ease-in-out; }
+  30% { transform: rotate(calc(var(--lean, 1) * -10deg)); animation-timing-function: ease-in-out; }
+  48% { transform: rotate(calc(var(--lean, 1) * 7deg)); animation-timing-function: ease-in-out; }
+  66% { transform: rotate(calc(var(--lean, 1) * -4deg)); animation-timing-function: ease-in-out; }
+  84% { transform: rotate(calc(var(--lean, 1) * 2deg)); animation-timing-function: ease-in-out; }
+  100% { transform: rotate(0); }
+}
+/* Off the cord: a small lift as the cap slips free, then down, gathering speed. */
+@keyframes ornament-drop {
+  0% { transform: translate(0, 0); animation-timing-function: ease-out; }
+  12% { transform: translate(0, -.22rem); animation-timing-function: cubic-bezier(.5, 0, .8, .5); }
+  100% { transform: translate(calc(var(--lean, 1) * .5rem), 2.6rem); }
+}
+@keyframes ornament-melt {
+  0% { opacity: 1; transform: scale(1); filter: brightness(1); }
+  45% { opacity: .9; transform: scale(.86); filter: brightness(1.55) saturate(1.2); }
+  100% { opacity: 0; transform: scale(.45); filter: brightness(2.2) saturate(1.3); }
+}
+.fall-glow {
+  position: absolute;
+  inset: -.4rem;
+  border-radius: 50%;
+  background: radial-gradient(circle, #fff8e6cc 0 18%, color-mix(in srgb, var(--area) 55%, var(--gold)) 42%, #0000 70%);
+  mix-blend-mode: screen;
+  animation: ornament-glow .85s ease-out calc(var(--fall-at, 0ms) + var(--drop, 0ms) + 120ms) both;
+}
+@keyframes ornament-glow {
+  0% { opacity: 0; transform: scale(.6); }
+  40% { opacity: .85; transform: scale(1.15); }
+  100% { opacity: 0; transform: scale(1.7); }
+}
+/* A speck goes round its ornament (--orbit), further out (--reach) and higher (--rise) as it goes;
+   seen on a tilt, so it passes in front of the ball and behind it. */
+@property --orbit { syntax: "<angle>"; inherits: false; initial-value: 0deg; }
+@property --reach { syntax: "<length>"; inherits: false; initial-value: 0px; }
+@property --rise { syntax: "<length>"; inherits: false; initial-value: 0px; }
+.fall-swirl { position: absolute; left: 50%; top: 50%; width: 0; height: 0; }
+.fall-mote {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: calc(sign(sin(var(--orbit))) * 2);
+  opacity: calc(.6 + sin(var(--orbit)) * .4);
+  transform: translate(calc(cos(var(--orbit)) * var(--reach)), calc(sin(var(--orbit)) * var(--reach) * .36 + var(--rise))) scale(calc(1 + sin(var(--orbit)) * .35));
+  animation: mote-orbit 1.15s cubic-bezier(.25, .1, .35, 1) calc(var(--fall-at, 0ms) + var(--drop, 0ms) + var(--mote-at, 0ms)) both;
+}
+@keyframes mote-orbit {
+  from { --orbit: var(--a0, 0deg); --reach: 1.75rem; --rise: 0rem; }
+  to { --orbit: calc(var(--a0, 0deg) + var(--turn, 360deg)); --reach: var(--r1, 2.8rem); --rise: var(--up, -1rem); }
+}
+.fall-mote > i {
+  position: absolute;
+  width: var(--size);
+  height: var(--size);
+  margin: calc(var(--size) / -2);
+  border-radius: 50%;
+  background: radial-gradient(circle, #fff 0 28%, var(--mote) 58%, #0000 74%);
+  box-shadow: 0 0 .3rem var(--mote), 0 0 .6rem color-mix(in srgb, var(--mote) 50%, #0000);
+  animation: mote-light 1.15s linear calc(var(--fall-at, 0ms) + var(--drop, 0ms) + var(--mote-at, 0ms)) both;
+}
+.fall-mote.is-star > i {
+  width: calc(var(--size) * 2.4);
+  height: calc(var(--size) * 2.4);
+  margin: calc(var(--size) * -1.2);
+  border-radius: 0;
+  background: radial-gradient(circle, #fff 0 20%, var(--mote) 50%);
+  box-shadow: none;
+  clip-path: polygon(50% 0, 58% 42%, 100% 50%, 58% 58%, 50% 100%, 42% 58%, 0 50%, 42% 42%);
+}
+@keyframes mote-light {
+  0% { opacity: 0; transform: scale(.3) rotate(0); }
+  14% { opacity: 1; transform: scale(1.1) rotate(30deg); }
+  45% { opacity: .7; transform: scale(.9) rotate(90deg); }
+  60% { opacity: 1; transform: scale(1) rotate(120deg); }
+  100% { opacity: 0; transform: scale(.25) rotate(200deg); }
+}
+.axis-empty.is-after-fall { animation: tie-fade .5s ease-out var(--after, 0ms) both; }
 /* Two people face each other: the left axis has its balls on its right and its names outward, and
    both keep --tie between their balls, where the ties run. A tie is 100px (6.25rem) from one ball's
    center to the other's: 3.2rem of balls and --tie between them. */

@@ -2005,6 +2005,7 @@ async function clearMyPlan() {
   if (!state.role || !state.plans[state.role]?.plan) return;
   if (!await askChoice({ title: '自分の予定をクリアする？', text: '確定した一日を消すよ。キャラクターはそのままだよ', yes: 'クリアする' })) return;
   if (!await savePlan({ avatar: avatarOf(state.role), plan: null })) return;
+  dropOrnaments();
   // The tree goes bare with it, as it opens for someone with no day: what hung there was this day.
   // (Left on, a day taken from the other person afterwards would be found already hung.)
   state.area = null;
@@ -2014,6 +2015,97 @@ async function clearMyPlan() {
   renderAxes();
   renderTree();
   announce('あなたの予定をクリアしました');
+}
+
+// One's own day cleared on the axes: its ornaments rock on the cord together, then come off it one
+// by one from the bottom (so none falls onto another), drop a little, and melt into light: a glow
+// swells, the ball shrinks away, and specks of light swirl round it, widening and rising, then go
+// out (CSS .axis-fall). Copies of them are drawn over the bare axis by renderAxes until they are
+// gone; a redraw meanwhile goes on from where they are.
+const FALL_DROP = 380; // the first comes off after rocking this long
+const FALL_STEP = 150; // and each one above it this much later
+const FALL_LIFE = 1450; // from coming off to its last speck out
+const MOTES = 10;
+const MOTE_STEP = 28;
+const MOTE_COLORS = ['#fff8e6', 'var(--gold)', 'var(--area)', '#fff8e6', 'var(--gold)'];
+
+// The specks of light that swirl round one ornament as it goes, each on its own round.
+function motesOf() {
+  const swirl = node('span', 'fall-swirl');
+  for (let index = 0; index < MOTES; index++) {
+    const mote = node('span', `fall-mote${index % 4 === 2 ? ' is-star' : ''}`);
+    const values = {
+      '--a0': `${Math.round(index * 360 / MOTES + Math.random() * 24)}deg`,
+      '--turn': `${Math.round(280 + Math.random() * 140)}deg`,
+      '--r1': `${(2.4 + Math.random() * 0.9).toFixed(2)}rem`,
+      '--up': `${(-(0.9 + Math.random() * 1.1)).toFixed(2)}rem`,
+      '--size': `${(0.26 + Math.random() * 0.16).toFixed(2)}rem`,
+      '--mote': MOTE_COLORS[index % MOTE_COLORS.length],
+      '--mote-at': `${index * MOTE_STEP}ms`
+    };
+    for (const [name, value] of Object.entries(values)) mote.style.setProperty(name, value);
+    mote.append(node('i'));
+    swirl.append(mote);
+  }
+  return swirl;
+}
+
+function dropOrnaments() {
+  state.falling = null;
+  const lane = document.querySelector(`.axis-lane[data-role="${state.role}"]`);
+  if (!lane || reduceMotion.matches || $('[data-axes]').hidden) return;
+  // Merged, one's balls are hidden under the one axis: they fall as the axes part again (their
+  // names, said on the other axis, stay hidden).
+  const parting = $('[data-axes-track]').classList.contains('is-one');
+  const start = performance.now() + (parting ? SPLIT_AT + 450 : 0);
+  const sources = [...lane.querySelectorAll(':scope > :is(.axis-stop, .axis-move)')];
+  const balls = sources.filter(source => source.classList.contains('axis-stop'));
+  let lowest = 0;
+  const nodes = sources.map(source => {
+    const copy = source.cloneNode(true);
+    // Only a picture now: nothing in it is found, tapped or read out as the day's.
+    for (const name of ['data-scene', 'data-id', 'data-mark', 'aria-label', 'type']) copy.removeAttribute(name);
+    copy.classList.remove('is-pickable', 'is-takeable');
+    copy.querySelectorAll('[data-like-id]').forEach(heart => {
+      heart.removeAttribute('data-like-id');
+      heart.classList.remove('is-arriving');
+    });
+    const ball = copy.querySelector(':scope > .axis-ball');
+    if (ball) {
+      const order = balls.indexOf(source);
+      // Each rocks first to its own side, a little more or less than the next.
+      copy.style.setProperty('--lean', ((order % 2 ? -1 : 1) * (0.8 + Math.random() * 0.4)).toFixed(2));
+      copy.style.setProperty('--drop', `${FALL_DROP + (balls.length - 1 - order) * FALL_STEP}ms`);
+      // The ball is held in a body that drops, with the light that it melts into.
+      const body = node('span', 'fall-body');
+      const shape = node('span', 'fall-shape');
+      ball.replaceWith(body);
+      shape.append(ball);
+      body.append(node('span', 'fall-glow'), shape, motesOf());
+      lowest = Math.max(lowest, parseFloat(copy.style.top) || 0);
+    }
+    return copy;
+  });
+  if (!nodes.length) return;
+  const until = start + FALL_DROP + Math.max(0, balls.length - 1) * FALL_STEP + FALL_LIFE;
+  // floor: room kept under the lowest one while it falls (its drop and the light round it), so the
+  // page does not grow under it.
+  const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+  state.falling = { nodes, start, until, parting, fallen: until - 300, floor: balls.length ? lowest + 6 * rem : 0 };
+}
+
+// The falling ornaments, as they are at this moment (none once they are gone).
+function fallingOf(moment) {
+  if (!state.falling || moment > state.falling.until) {
+    state.falling = null;
+    return [];
+  }
+  const fall = node('div', `axis-fall${state.falling.parting ? ' is-parting' : ''}`);
+  fall.inert = true;
+  fall.setAttribute('aria-hidden', 'true');
+  fall.style.setProperty('--fall-at', `${Math.round(state.falling.start - moment)}ms`);
+  fall.append(...state.falling.nodes);
+  return [fall];
 }
 
 // A modal question that must be answered: Escape does not close it.
@@ -4759,8 +4851,14 @@ function renderAxes() {
     lane.dataset.role = row.role;
     lane.style.setProperty('--row', colorOf(row));
     if (!row.stops.length) {
-      lane.append(node('p', 'axis-empty', state.online || row.role === state.role
-        ? 'まだツリーを飾っていないよ' : 'まだ届いていないよ（相手の選択は通信が完了すると見られるよ）'));
+      const empty = node('p', 'axis-empty', state.online || row.role === state.role
+        ? 'まだツリーを飾っていないよ' : 'まだ届いていないよ（相手の選択は通信が完了すると見られるよ）');
+      // Just cleared: said once the ornaments have fallen.
+      if (row.role === state.role && state.falling && moment < state.falling.until) {
+        empty.classList.add('is-after-fall');
+        empty.style.setProperty('--after', `${Math.round(state.falling.fallen - moment)}ms`);
+      }
+      lane.append(empty);
     }
     let lastY = -Infinity;
     row.stops.forEach((stop, at) => {
@@ -4874,6 +4972,7 @@ function renderAxes() {
       item.append(ball, text);
       lane.append(item);
     });
+    if (row.role === state.role) lane.append(...fallingOf(moment));
     bottom = Math.max(bottom, lastY + 48);
     body.append(lane);
   });
@@ -4888,6 +4987,13 @@ function renderAxes() {
   if (holdHeight > bottom) {
     body.style.height = `${holdHeight}px`;
     setTimeout(() => { if (body.isConnected) body.style.height = `${bottom}px`; }, PEEL_MS);
+  }
+  // Room under one's falling ornaments, until they are gone.
+  const falling = state.falling;
+  if (falling && moment < falling.until && falling.floor > parseFloat(body.style.height)) {
+    const settled = body.style.height;
+    body.style.height = `${falling.floor}px`;
+    setTimeout(() => { if (body.isConnected) body.style.height = settled; }, falling.until - moment);
   }
   dayChecks.show(one ? rows[0].area : null, { played, since: parseFloat(track.style.getPropertyValue('--one-since')) || 0 });
   state.newHearts.clear();
