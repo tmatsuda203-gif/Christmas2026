@@ -21,6 +21,11 @@ const { year, month, day } = SITE_CONFIG;
 const pad = value => String(value).padStart(2, '0');
 
 export const SITE_PEOPLE = SITE_CONFIG.people;
+// Which of the two this browser is, as chosen in 「12/23をつくる」 (localStorage; the list page reads
+// it too, to put that person first).
+export const SITE_PERSON_STORAGE_KEY = 'christmas2026-day-builder-person';
+// The two people with the one looking first (key unknown: as listed above).
+export const sitePeopleFirst = key => [...SITE_PEOPLE].sort((left, right) => Number(right.key === key) - Number(left.key === key));
 export const SITE_YEAR = year;
 // 2026-12-23, 12/23, 12月23日, 12.23, 水曜日.
 export const SITE_DAY_ISO = `${year}-${pad(month)}-${pad(day)}`;

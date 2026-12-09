@@ -3,9 +3,10 @@ import { createChecklistController } from './checklist-controller.js';
 import {
   CHECKLIST_MAX_TEXT, CHECKLIST_STATE_WORDS, checklistNeedsOf, checklistPeopleOf, checklistWhoOf
 } from '../shared/checklist-rules.js';
-import { SITE_PEOPLE } from '../shared/site-config.js';
+import { sitePeopleFirst } from '../shared/site-config.js';
 
-export function initializeChecklist(panel, list, refresh, { gateway, cache, areas }) {
+// person(): which of the two this browser is (from 「12/23をつくる」), put first in the names; null if unknown.
+export function initializeChecklist(panel, list, refresh, { gateway, cache, areas, person = () => null }) {
   const status = panel.querySelector('[data-checks-status]');
   const editToggle = panel.querySelector('[data-checks-edit]');
   const addForm = panel.querySelector('[data-checks-add]');
@@ -81,7 +82,7 @@ export function initializeChecklist(panel, list, refresh, { gateway, cache, area
     const select = element('select');
     select.name = 'who';
     select.setAttribute('aria-label', label);
-    [['both', 'ふたり'], ...SITE_PEOPLE.map(person => [person.key, person.name])]
+    [['both', 'ふたり'], ...sitePeopleFirst(person()).map(entry => [entry.key, entry.name])]
       .forEach(([who, name]) => select.append(new Option(name, who, false, who === value)));
     return select;
   }
@@ -94,13 +95,14 @@ export function initializeChecklist(panel, list, refresh, { gateway, cache, area
       label.insertBefore(who, label.querySelector('.check-face'));
     }
     const people = checklistPeopleOf(item);
-    const key = SITE_PEOPLE.map(person => `${person.key}:${people[person.key]}`).join(' ');
+    const order = sitePeopleFirst(person());
+    const key = order.map(entry => `${entry.key}:${people[entry.key]}`).join(' ');
     if (who.dataset.people === key) return;
     who.dataset.people = key;
-    who.replaceChildren(...SITE_PEOPLE.map(person => {
-      const part = element('span', 'check-person', person.name);
-      part.dataset.state = people[person.key];
-      if (CHECKLIST_STATE_WORDS[people[person.key]]) part.append(element('small', '', CHECKLIST_STATE_WORDS[people[person.key]]));
+    who.replaceChildren(...order.map(entry => {
+      const part = element('span', 'check-person', entry.name);
+      part.dataset.state = people[entry.key];
+      if (CHECKLIST_STATE_WORDS[people[entry.key]]) part.append(element('small', '', CHECKLIST_STATE_WORDS[people[entry.key]]));
       return part;
     }));
   }

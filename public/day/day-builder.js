@@ -12,7 +12,7 @@ import { startMeteors } from './day-meteors.js';
 import { createLodestar } from './day-lodestar.js';
 import { createDayChecks } from './day-checks.js';
 import { addFlick } from './day-flick.js';
-import { SITE_DAY_ISO, SITE_DAY_LABEL, SITE_PEOPLE, SITE_YEAR, siteDay } from '../js/shared/site-config.js';
+import { SITE_DAY_ISO, SITE_DAY_LABEL, SITE_PEOPLE, SITE_PERSON_STORAGE_KEY, SITE_YEAR, siteDay } from '../js/shared/site-config.js';
 
 const BASE = new URL('../', location.href);
 const CUSTOM_KEY = 'christmas2026-day-builder-custom-v1';
@@ -23,7 +23,7 @@ const MAX_ORNAMENTS = 10;
 const LINK_FIELD = false;
 // Which of the two people this device is. (The key changed when the question became the person's
 // name: a device that only chose a character is asked again.)
-const ROLE_KEY = 'christmas2026-day-builder-person';
+const ROLE_KEY = SITE_PERSON_STORAGE_KEY;
 // The person's reset count when this device learned who it is: a higher one on the server means
 // they were started over (by the other person), and the device asks again.
 const RESET_KEY = 'christmas2026-day-builder-person-reset';

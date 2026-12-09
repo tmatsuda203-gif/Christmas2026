@@ -13,7 +13,7 @@ import { orderChecklistItems } from '../js/checklist/checklist-model.js';
 import {
   CHECKLIST_AREAS, CHECKLIST_MAX_TEXT, CHECKLIST_STATE_WORDS, checklistNeedsOf, checklistPeopleOf, checklistWhoOf
 } from '../js/shared/checklist-rules.js';
-import { SITE_PEOPLE } from '../js/shared/site-config.js';
+import { SITE_PEOPLE, sitePeopleFirst } from '../js/shared/site-config.js';
 import { addFlick } from './day-flick.js';
 
 const ICONS = {
@@ -90,7 +90,9 @@ export function createDayChecks(root, { base, ask, toast, role, colorOf }) {
     return result;
   }
   const areaChoices = () => [[area, areaName], [ALL, ALL_NAME]];
-  const whoChoices = () => [['both', 'ふたり'], ...SITE_PEOPLE.map(person => [person.key, person.name])];
+  // The names, this person's first.
+  const people = () => sitePeopleFirst(role());
+  const whoChoices = () => [['both', 'ふたり'], ...people().map(person => [person.key, person.name])];
 
   function iconButton(icon, className) {
     const button = node('button', `checks-action ${className}`);
@@ -171,8 +173,8 @@ export function createDayChecks(root, { base, ask, toast, role, colorOf }) {
   // Only what may have changed is written again: an unchanged row keeps its place and focus.
   function update(li, item) {
     li.dataset.checkArea = item.area;
-    const people = checklistPeopleOf(item);
-    const anyDone = Object.values(people).includes('done');
+    const parts = checklistPeopleOf(item);
+    const anyDone = Object.values(parts).includes('done');
     li.classList.toggle('is-done', item.checked && anyDone);
     li.classList.toggle('is-free', item.checked && !anyDone);
     const text = li.querySelector('.checks-text');
@@ -182,17 +184,18 @@ export function createDayChecks(root, { base, ask, toast, role, colorOf }) {
     if (where.textContent !== name) where.textContent = name;
     const face = li.querySelector('.check-face');
     if (face.dataset.character !== item.character) face.dataset.character = item.character;
-    const said = SITE_PEOPLE.map(person => `${person.name}：${SAID[people[person.key]]}`).join('、');
-    const key = SITE_PEOPLE.map(person => `${person.key}:${people[person.key]}`).join(' ');
+    const order = people();
+    const said = order.map(person => `${person.name}：${SAID[parts[person.key]]}`).join('、');
+    const key = order.map(person => `${person.key}:${parts[person.key]}`).join(' ');
     const who = li.querySelector('.checks-who');
     if (who.dataset.people !== key || fresh === item.id) {
       who.dataset.people = key;
-      who.replaceChildren(...SITE_PEOPLE.map(person => {
+      who.replaceChildren(...order.map(person => {
         const tag = node('span', `checks-person${fresh === item.id && person.key === role() ? ' is-stamping' : ''}`, person.name);
-        tag.dataset.state = people[person.key];
+        tag.dataset.state = parts[person.key];
         tag.style.setProperty('--c', colorOf(person.key));
         if (person.key === role()) tag.classList.add('is-mine');
-        if (CHECKLIST_STATE_WORDS[people[person.key]]) tag.append(node('small', '', CHECKLIST_STATE_WORDS[people[person.key]]));
+        if (CHECKLIST_STATE_WORDS[parts[person.key]]) tag.append(node('small', '', CHECKLIST_STATE_WORDS[parts[person.key]]));
         return tag;
       }));
     }

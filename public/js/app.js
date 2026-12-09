@@ -1,5 +1,6 @@
 import { initializeUpdates } from './ui/updates.js';
 import { initializeChecklist } from './checklist/checklist.js';
+import { SITE_PERSON_STORAGE_KEY } from './shared/site-config.js';
 import { createChecklistCache, createChecklistGateway } from './checklist/checklist-adapters.js';
 import { createAreaState } from './areas/area-state.js';
 import { initializeKeyboardFocus } from './ui/accessibility.js';
@@ -21,7 +22,9 @@ const areas = createAreaState(document.querySelector('.area-tabs [aria-selected=
 const activePanel = () => document.getElementById(areas.get());
 const gateway = createChecklistGateway((...args) => fetch(...args));
 const cache = createChecklistCache(() => window.localStorage);
-initializeUpdates((panel, list, refresh) => initializeChecklist(panel, list, refresh, { gateway, cache, areas }));
+// Which of the two this browser is (chosen in 「12/23をつくる」): their name comes first in the checklist.
+const person = () => { try { return window.localStorage.getItem(SITE_PERSON_STORAGE_KEY); } catch { return null; } };
+initializeUpdates((panel, list, refresh) => initializeChecklist(panel, list, refresh, { gateway, cache, areas, person }));
 const schedule = createScheduleController({
   gateway: createScheduleGateway((...args) => fetch(...args)),
   cache: createScheduleCache(() => window.localStorage)
