@@ -1,3 +1,5 @@
+import { SITE_DAY_LABEL_JA } from '../shared/site-config.js';
+
 export function initializeAreaTabs(onChange = () => {}, { reloaded = false } = {}) {
   const areaTablist = document.querySelector('.area-tabs');
   if (!areaTablist) return;
@@ -14,7 +16,7 @@ export function initializeAreaTabs(onChange = () => {}, { reloaded = false } = {
     });
     areaPanels.forEach(panel => { panel.hidden = panel.id !== panelId; });
     document.querySelector('[data-active-area]').textContent = tab.textContent;
-    document.title = `12月23日・${tab.textContent}`;
+    document.title = `${SITE_DAY_LABEL_JA}・${tab.textContent}`;
     if (updateUrl) window.history.replaceState(null, '', `#${panelId}`);
     onChange(panelId);
   }

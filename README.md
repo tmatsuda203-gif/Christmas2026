@@ -65,6 +65,16 @@ npm test
 
 模擬DOMは描画エンジンではないため、実ブラウザーでの描画確認は別途行う。Cloudflare実環境への接続・データ移行は行わない。
 
+## 日付と2人の名前（サイトの設定）
+
+当日の日付（12/23）と2人の名前は `public/js/shared/site-config.js` の `SITE_CONFIG` 1か所にまとめる。ブラウザー（ツリー画面・リストのタイトル）とサーバー（翌朝6:00の切り替え、2人の予定の枠）は、ここから読む。
+
+- `year`・`month`・`day`：当日。表示の「12/23」「12月23日」「12.23」「水曜日」、カウントダウン、天気予報の日、翌朝の絵に切り替わる時刻（翌日6:00 日本時間）がここから決まる。
+- `people`：2人。`name` は画面の名前、`call` はあいさつでの呼び方。`key`（`reindeer`・`snowman`）は予定や確認事項の保存に使う識別子なので変えない。
+- `SITE_CONFIG` は厳密なJSONで書く（ダブルクォート・末尾カンマなし）。Pythonのスクリプトも同じファイルを読む。
+
+HTMLに直接書かれた日付（タイトル・見出し・ログイン画面の日付など）は、要素に付けたテンプレートで管理する。`data-site-text="{day}をつくる"` は文字、`data-site-label` は `aria-label`、`data-site-datetime` は `datetime`（`2026-12-23`）。使える置き換えは `{year}`・`{day}`・`{dayJa}`・`{dayDots}`・`{weekday}`。設定を変えたら `py -3 scripts/apply_site_config.py` でHTMLへ書き込む（対象：`index.html`・`day/day-builder.html`・`login.html`）。書き忘れると `check_site.py` が失敗する。最新情報の履歴など、過去の出来事として書いた日付は対象にしない。
+
 ## 更新するファイル
 
 ファイルは機能ごとにまとめる。本文は `public/content/`、画像は `public/media/`、スタイルは `public/css/`、JavaScriptは `public/js/` の機能別フォルダー（`checklist/`・`schedule/`・`areas/`・`walk-map/`・`effects/`・`ui/`・`shared/`）、「12/23をつくる」は `public/day/`、サーバー側は `server/`、検証・生成・プレビューは `scripts/` に置く。各フォルダーの役割と依存の向きは [ARCHITECTURE.md](ARCHITECTURE.md) を参照。
@@ -92,10 +102,11 @@ npm test
 | 内容 | ファイル |
 | --- | --- |
 | 画面・エリア別の絞り込み・編集フォーム・演出 | `public/js/checklist/checklist.js` |
+| ツリー画面（予約チケットの下）の表示・編集 | `public/day/day-checks.js` |
 | 状態投影・並び順 | `public/js/checklist/checklist-model.js` |
 | 操作・同期・未送信管理 | `public/js/checklist/checklist-controller.js` |
 | HTTP・端末保存 | `public/js/checklist/checklist-adapters.js` |
-| ブラウザー・サーバー共通の制限・エリア一覧・キャラクター一覧 | `public/js/shared/checklist-rules.js` |
+| ブラウザー・サーバー共通の制限・エリア一覧・キャラクター一覧・2人それぞれの分の扱い | `public/js/shared/checklist-rules.js` |
 | APIの入口 | `functions/api/checklist.js`・`worker.js` |
 | ルール・ユースケース・保存 | `server/checklist/`（`checklist-domain.js`・`checklist-service.js`・`checklist-kv.js`・`checklist-object.js`） |
 | Durable Object専用Workerの設定 | `checklist-worker.js`・`wrangler.checklist.jsonc`（有効化は別途必要） |
@@ -170,6 +181,7 @@ npm test
 | 構造・参照・画像ファイルの一括チェック | `scripts/check_site.py`（チェック自体のテストは `scripts/test_*.py`） |
 | JavaScriptのチェック | `scripts/check_*.cjs`・`scripts/module_harness.cjs` |
 | ローカルプレビュー | `scripts/preview.py`・`scripts/preview-auth.cjs` |
+| 日付と2人の名前（設定） | `public/js/shared/site-config.js`・HTMLへの反映 `scripts/apply_site_config.py`（読み込みと置き換えは `scripts/site_config.py`） |
 
 ## リスト（index.html）
 
@@ -193,13 +205,25 @@ JavaScriptは `public/js/app.js` を唯一の `type="module"` エントリーと
 
 ### 確認事項
 
-確認事項はページ上で追加・編集・削除でき、チェックとあわせてサーバー側で共有する（共通パスワードでログインした人が編集できる）。`functions/api/checklist.js` が `/api/checklist` を受け、変更は `add`・`edit`・`delete`・`check` の操作としてPOSTする。保存先はCloudflare KV（バインディング名 `CHECKS`、キー `checklist`）で、`CHECKLIST_STORE` を接続した場合はDurable Objectsで更新を確定する。KVバインディングはPagesのダッシュボード（設定 → バインディング）で `CHECKS` として追加する。責務の分割・キャッシュ形式・保存先の移行手順は [ARCHITECTURE.md](ARCHITECTURE.md) を参照。
+確認事項はページ上で追加・編集・削除でき、チェックとあわせてサーバー側で共有する（共通パスワードでログインした人が編集できる）。`functions/api/checklist.js` が `/api/checklist` を受け、変更は `add`・`edit`・`delete`・`check`・`mark` の操作としてPOSTする。保存先はCloudflare KV（バインディング名 `CHECKS`、キー `checklist`）で、`CHECKLIST_STORE` を接続した場合はDurable Objectsで更新を確定する。KVバインディングはPagesのダッシュボード（設定 → バインディング）で `CHECKS` として追加する。責務の分割・キャッシュ形式・保存先の移行手順は [ARCHITECTURE.md](ARCHITECTURE.md) を参照。
 
 `index.html` に書いた確認事項は、サーバーに一覧がまだないときの初期データ（初回に `seed` として送る）と、読み込み中の表示にだけ使う。一覧ができた後にHTMLを書き換えても本番には反映されないので、項目の変更はページの「編集」から行う。初期データの各 `li` には `data-check-area`（エリアパネルのid、全エリア共通は `all`）、checkboxに `data-check-id`、`span.check-face` に `data-character` を付ける。
+
+#### 2人それぞれの分
+
+各項目は2人それぞれの分（`people`：`{ reindeer, snowman }`）を持つ。値は `todo`（まだ）・`done`（済み）・`skip`（その人は不要）。チェック（`checked`）はサーバーが分から決める：だれにも `todo` が残っていなければチェック済み（2人とも済み、または片方が済みでもう片方は不要。2人とも不要もチェック済み）。ルールは `checklist-rules.js` にまとめ、サーバーと未送信の表示で同じものを使う。
+
+- 追加・編集では「だれがやる？」（ふたり／名前）を選ぶ。選ばれなかった人は `skip`、選ばれた人は `todo`。済みの分は、だれを変えても済みのまま。編集で「だれ」を変えないときは分を送らない（文字だけ直しても分はそのまま）。
+- `mark`（`{ id, person, state }`）：1人の分だけを変える。ツリー画面のフリックが使う。
+- `check`（`{ id, checked }`）：リストのチェックボックス。リストではだれが見ているか分からないので、チェックすると `todo` の人を全員済みに、外すと済みの人を全員 `todo` に戻す。
+- 分を持たない古い項目は、以前のチェックが付いていれば2人とも済み、なければ2人ともまだとして扱う（次の保存で分が書き込まれる）。
+- リストでは各項目の下に名前の札を並べる（まだは点線、済みは緑、不要は取り消し線）。
 
 確認事項の欄はエリアタブの下にあり、選択中のエリアの項目と全エリア共通の項目だけを表示する。全エリア共通の項目を常に先頭へまとめ、それぞれのグループ内では元の順序を保つ。追加・エリア変更・共有データの再取得時にも同じ表示順を適用し、サーバーとキャッシュの保存順は変更しない。
 
 サーバーに届かないとき（ローカルの静的プレビュー等）は、最後に読み込んだ一覧をブラウザーの保存から表示し、チェックだけ端末に保存してつながったときに送り直す。この間は編集ボタンを出さない。
+
+同じ一覧は「12/23をつくる」の軸の画面でも、予約チケットの下に表示・編集できる（[ふたりの予定](#ふたりの予定)の「確認事項（予約チケットの下）」）。リストとツリー画面は同じ同期処理（`checklist-controller.js`）と端末保存のキーを使う。
 
 初回取得や共有データの更新では、項目IDを基準に既存の行とイラストを再利用し、変わった内容だけを更新する。チェックの保存は1件ずつ送り、連打中も最新の選択を表示・端末保存する。保存中の再取得と古い取得応答の反映を避け、遅い応答で表情が戻らないようにする。
 
@@ -217,7 +241,7 @@ JavaScriptは `public/js/app.js` を唯一の `type="module"` エントリーと
 - 両目・ほっぺ・角は左右で少し違え、顔を少し傾ける（考え中は「？」の方へ、確認済みは反対へ）。「？」も手描きの線。
 - キャラごとに固定の乱数を使い、毎回同じ形にする。
 
-表情を変更・追加したら、`build_characters.py` を直して実行し、続けて `py -3 scripts/build_check_faces.py` で表示用SVGを再生成する（通常の公開時にビルドは不要）。キャラクターを足すときは原本2枚を作って再生成し、`public/css/updates.css` に同じ形の1行と、`public/js/shared/checklist-rules.js` の `CHECKLIST_CHARACTERS` への追加を行う。
+表情を変更・追加したら、`build_characters.py` を直して実行し、続けて `py -3 scripts/build_check_faces.py` で表示用SVGを再生成する（通常の公開時にビルドは不要）。キャラクターを足すときは原本2枚を作って再生成し、`public/css/updates.css` と `public/day/day-builder.css`（ツリー画面の確認事項）にそれぞれ同じ形の1行と、`public/js/shared/checklist-rules.js` の `CHECKLIST_CHARACTERS` への追加を行う。
 
 ### 一日の流れとディナー候補の比較
 
@@ -559,6 +583,16 @@ HTMLのインデントは2スペース。カフェ写真は `figure`・`a`・`im
 
 - 下に「ツリーに戻る」、「画像で保存」「まるごともらう」（出せるときだけ）、小さめの控えめなボタンの「自分の予定をクリア」（自分の確定内容があるときだけ。「…」の直前）を並べ、「相手の選択を更新」「雪を2Dにする／3Dにする」（たくやだけ）「はじめからにする」は上向きに開く「…」メニューにまとめる。
 - 「自分の予定をクリア」は、確認のうえ自分の確定内容だけを消す（キャラクターは残り、相手の軸はそのまま）。
+
+**確認事項（予約チケットの下）**
+
+- 2人の一日がおそろいになって予約チケットが出ると、その下に「（エリア名）の確認事項」が出る。中身はリストの[確認事項](#確認事項)と同じ共有データ（`/api/checklist`）で、そのエリアの項目と全エリア共通の項目だけを、リストと同じ順に並べる。
+- 行は予約チケットの行と同じ見た目・同じ操作（`.reserve-row` 等を共用。フリックは `day-flick.js` の `addFlick` を予約の行と共用）。右へフリックで自分の分を済み、左へで自分は不要、同じ向きにもう一度で取り消す。左右の矢印キーでも同じ。動かす間は下から「済み」「不要」のはんこが見える。タップでは操作のヒントを出す。
+- 文の下に2人の名前の札（その人の色。まだは点線、済みは塗り、不要は取り消し線）。自分の分を変えた札は、はんこのように弾んで付く。だれにも残りがなくなると丸にチェックが入り、文に取り消し線、キャラクターが笑顔になる（2人とも不要のときは予約チケットと同じ緑の丸）。
+- 追加・編集・削除はリストと同じ（「編集」で各項目に鉛筆とごみ箱、下に追加欄。追加先はそのエリアか全エリア、「だれがやる？」も選ぶ）。編集中はフリックしない。削除はこの画面の確認ダイアログで聞く。変更はリストにも相手の画面にも共有される。
+- おそろいでなくなると、予約チケットと同じ剥がれる演出（`day-builder.js` の `peelOffOf`）でチケットと一緒に剥がれて飛んでいく。剥がれる間は軸の高さを保ち、終わってから詰める。大きさは軸を描き直す前に測る（描き直しの途中で測るとページが先頭へ飛ぶ）。
+- 欄は軸の描き直しで作り直さない（`day-checks.js` の `createDayChecks`。軸の外の `section.axes-checks` に置き、チケットの真下に来るよう軸の高さをチケットの実寸で決める）。編集中の入力は相手の更新が届いても消えない。
+- つながっている間は何も表示しない。つながらないときはフリックした分だけ端末に保存して、つながったら送る。編集ボタンは出さない。サーバーに一覧がまだなければ、リスト（`index.html`）の初期データを読んで登録する。
 
 **相手の一日をもらう**
 

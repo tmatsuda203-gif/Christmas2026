@@ -6,7 +6,9 @@
 // from a Tabelog link on another device. The slot names come from the first two characters; an
 // entry saved before characters could be chosen has no avatar: it holds none, and its person is
 // asked for one (their plan is sent back with it).
-export const DAY_PLAN_ROLES = ['reindeer', 'snowman'];
+import { SITE_PEOPLE } from '../../public/js/shared/site-config.js';
+
+export const DAY_PLAN_ROLES = SITE_PEOPLE.map(person => person.key);
 export const DAY_PLAN_AVATARS = ['reindeer', 'snowman', 'elf', 'gingerbread', 'polarbear', 'tree'];
 export const DAY_PLAN_MAX_BODY = 16000;
 const SCENES = ['cafe', 'dinner'];

@@ -1,6 +1,9 @@
 import { orderChecklistItems } from './checklist-model.js';
 import { createChecklistController } from './checklist-controller.js';
-import { CHECKLIST_MAX_TEXT } from '../shared/checklist-rules.js';
+import {
+  CHECKLIST_MAX_TEXT, CHECKLIST_STATE_WORDS, checklistNeedsOf, checklistPeopleOf, checklistWhoOf
+} from '../shared/checklist-rules.js';
+import { SITE_PEOPLE } from '../shared/site-config.js';
 
 export function initializeChecklist(panel, list, refresh, { gateway, cache, areas }) {
   const status = panel.querySelector('[data-checks-status]');
@@ -8,6 +11,7 @@ export function initializeChecklist(panel, list, refresh, { gateway, cache, area
   const addForm = panel.querySelector('[data-checks-add]');
   const addText = addForm.elements.text;
   const addArea = addForm.elements.area;
+  const addWho = addForm.elements.who;
   const empty = panel.querySelector('[data-checks-empty]');
   const areaHeading = panel.querySelector('[data-checks-area]');
   const tabs = [...document.querySelectorAll('.area-tabs [role="tab"]')];
@@ -72,6 +76,35 @@ export function initializeChecklist(panel, list, refresh, { gateway, cache, area
     return item.checked;
   }
 
+  // Who is to do it: everyone, or one of the two.
+  function whoSelect(value, label) {
+    const select = element('select');
+    select.name = 'who';
+    select.setAttribute('aria-label', label);
+    [['both', 'ふたり'], ...SITE_PEOPLE.map(person => [person.key, person.name])]
+      .forEach(([who, name]) => select.append(new Option(name, who, false, who === value)));
+    return select;
+  }
+
+  // Each person's part beside the text: their name, and 済 when done or 不要 when not theirs.
+  function showPeople(label, item) {
+    let who = label.querySelector('.check-who');
+    if (!who) {
+      who = element('span', 'check-who');
+      label.insertBefore(who, label.querySelector('.check-face'));
+    }
+    const people = checklistPeopleOf(item);
+    const key = SITE_PEOPLE.map(person => `${person.key}:${people[person.key]}`).join(' ');
+    if (who.dataset.people === key) return;
+    who.dataset.people = key;
+    who.replaceChildren(...SITE_PEOPLE.map(person => {
+      const part = element('span', 'check-person', person.name);
+      part.dataset.state = people[person.key];
+      if (CHECKLIST_STATE_WORDS[people[person.key]]) part.append(element('small', '', CHECKLIST_STATE_WORDS[people[person.key]]));
+      return part;
+    }));
+  }
+
   function renderItem(item) {
     const li = element('li');
     li.dataset.checkArea = item.area;
@@ -89,6 +122,7 @@ export function initializeChecklist(panel, list, refresh, { gateway, cache, area
     face.dataset.character = item.character;
     face.setAttribute('aria-hidden', 'true');
     label.append(box, element('span', 'updates-area', areaNames.get(item.area) ?? ''), element('span', 'check-text', item.text), face);
+    showPeople(label, item);
     li.append(label);
     if (editing) li.append(renderActions(item));
     return li;
@@ -126,6 +160,8 @@ export function initializeChecklist(panel, list, refresh, { gateway, cache, area
     text.autocomplete = 'off';
     text.setAttribute('aria-label', '確認事項の内容');
     const area = areaSelect(item.area, 'エリア');
+    const whoBefore = checklistWhoOf(checklistPeopleOf(item));
+    const who = whoSelect(whoBefore, 'だれがやる？');
     const cancel = button('キャンセル', 'check-editor-cancel');
     cancel.addEventListener('click', () => {
       editingId = null;
@@ -136,10 +172,12 @@ export function initializeChecklist(panel, list, refresh, { gateway, cache, area
       const value = text.value.trim();
       if (!value) return;
       editingId = null;
-      controller.edit({ op: 'edit', id: item.id, text: value, area: area.value });
+      // Who is sent only when changed, so editing the words keeps each part as it is.
+      controller.edit({ op: 'edit', id: item.id, text: value, area: area.value,
+        ...(who.value !== whoBefore ? { people: checklistNeedsOf(who.value) } : {}) });
     });
     const actions = element('div', 'check-editor-actions');
-    actions.append(area, cancel, button('保存', 'check-editor-save', 'submit'));
+    actions.append(area, who, cancel, button('保存', 'check-editor-save', 'submit'));
     form.append(text, actions);
     window.requestAnimationFrame(() => text.focus());
     return form;
@@ -195,6 +233,7 @@ export function initializeChecklist(panel, list, refresh, { gateway, cache, area
         if (area.textContent !== name) area.textContent = name;
         const face = li.querySelector('.check-face');
         if (face.dataset.character !== item.character) face.dataset.character = item.character;
+        showPeople(li.querySelector('.check-item'), item);
       }
       // Unchanged rows stay attached, including their image, focus and checkbox state.
       if (list.children[index] !== li) list.insertBefore(li, list.children[index] ?? null);
@@ -223,6 +262,7 @@ export function initializeChecklist(panel, list, refresh, { gateway, cache, area
     editToggle.textContent = value ? '完了' : '編集';
     addForm.hidden = !value;
     if (value) addArea.value = selectedArea() ?? 'all';
+    if (value && addWho) addWho.value = 'both';
     render();
   }
 
@@ -239,13 +279,15 @@ export function initializeChecklist(panel, list, refresh, { gateway, cache, area
     const text = addText.value.trim();
     if (!text) return;
     addText.value = '';
-    controller.edit({ op: 'add', text, area: addArea.value });
+    controller.edit({ op: 'add', text, area: addArea.value, ...(addWho ? { people: checklistNeedsOf(addWho.value) } : {}) });
   });
   areas.subscribe(() => {
     filterByArea();
     if (editing) addArea.value = selectedArea() ?? 'all';
   });
   addArea.replaceChildren(...areaSelect('all', '追加するエリア').options);
+  addWho?.replaceChildren(...whoSelect('both', 'だれがやる？').options);
+  if (addWho) addWho.value = 'both';
   // Pick up the other person's changes when the list is opened or the tab comes back.
   panel.addEventListener('toggle', () => { if (panel.open) pull(); });
   document.addEventListener('visibilitychange', () => {

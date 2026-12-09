@@ -1,14 +1,15 @@
 import { authConfigured, createSession, hasSession, passwordMatches, sessionCookie } from './session.js';
+import { SITE_MORNING_AT } from '../../public/js/shared/site-config.js';
 
 const failures = new Map();
 const WINDOW_MS = 5 * 60 * 1000;
 const MAX_FAILURES = 8;
 const LOGIN_PATHS = new Set(['/login', '/login/', '/login.html']);
-// From 6:00 on 24 December, Japan time (the morning after the day), the site closes: the login page
+// From 6:00 on the morning after the day, Japan time (site-config.js), the site closes: the login page
 // gives way to a picture of that morning (public/morning.html, no words and no form), no one logs
 // in, and sessions already open no longer count, so every visit ends at the picture. Decided here
 // by the server's clock, not the phone's. With authentication off the site stays open as set.
-export const MORNING_AT = Date.parse('2026-12-24T06:00:00+09:00');
+export const MORNING_AT = SITE_MORNING_AT;
 
 function privateResponse(response, request) {
   const headers = new Headers(response.headers);

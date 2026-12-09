@@ -945,9 +945,9 @@ body.is-gust .finish-redo { opacity: 0; transform: translateX(40vw) rotate(10deg
   --toast: #a8641c;
   position: relative;
   isolation: isolate;
-  width: min(100% - 2.4rem, 26rem);
+  width: min(100% - 2.4rem, 22rem);
   margin: .3rem auto 0;
-  padding: .8rem 1.2rem .95rem 2.7rem;
+  padding: .6rem 1rem .7rem 2.5rem;
   color: var(--paper-ink);
   filter: drop-shadow(0 .5rem .9rem rgba(0, 0, 0, .35));
 }
@@ -981,14 +981,14 @@ body.is-gust .finish-redo { opacity: 0; transform: translateX(40vw) rotate(10deg
   box-shadow: inset 0 0 0 1.5px var(--tag-paper-face), inset 0 0 0 2.5px var(--stamp);
   color: var(--stamp);
   font-family: var(--round);
-  font-size: .56rem;
+  font-size: .5rem;
   font-weight: 700;
   letter-spacing: .12em;
   transform: rotate(-4deg);
   transform-origin: left center;
   opacity: .88;
 }
-.axes-top h2 { position: relative; isolation: isolate; width: fit-content; margin: .35rem 0 0; font-family: var(--round); font-size: 1.5rem; font-weight: 600; letter-spacing: .06em; color: var(--paper-ink); }
+.axes-top h2 { position: relative; isolation: isolate; width: fit-content; margin: .25rem 0 0; font-family: var(--round); font-size: 1.25rem; font-weight: 600; letter-spacing: .06em; color: var(--paper-ink); }
 /* The tag sways from its punched hole (day-builder.js swayTag). It is kept on a layer of its own
    all the time: else the browser lifts it onto one only while it sways and puts it back after, and
    its words, drawn again then to whole pixels, jump a little as the sway ends. */
@@ -1078,7 +1078,7 @@ body.is-gust .finish-redo { opacity: 0; transform: translateX(40vw) rotate(10deg
   animation: tie-fade .5s ease-out both;
 }
 .axes-synced[hidden] { display: none; }
-.axes-note { margin: .3rem 0 0; font-size: .82rem; }
+.axes-note { margin: .25rem 0 0; font-size: .74rem; }
 /* The stamp on the tag once the day is one and its cafe and dinner are seen to (day-builder.html
    .decide-ink): in the top right corner and over the heading a little, in ink of both people's
    colors mixed (as the one line and the wreath), deepened, laid into the paper (multiply) and worn a
@@ -1093,7 +1093,7 @@ body.is-gust .finish-redo { opacity: 0; transform: translateX(40vw) rotate(10deg
   position: absolute;
   top: .1rem;
   right: .05rem;
-  width: 10.5rem;
+  width: 8.8rem;
   aspect-ratio: 160 / 84;
   pointer-events: none;
   visibility: hidden;
@@ -1351,7 +1351,7 @@ button.axis-stop { padding: 0; border: 0; background: none; text-align: inherit;
 .axis-now-tag { justify-self: start; padding: 0 .4rem; border-radius: 999px; background: #ffd27a; color: #1b1730; font-size: .56rem; font-weight: 700; }
 .axis-lane.is-left .axis-now-tag { justify-self: end; }
 .axes-today { display: block; margin-bottom: .25rem; color: var(--toast); font-size: .78rem; font-weight: 600; }
-.axes-weather { margin: .25rem 0 0; font-size: .74rem; color: var(--paper-ink); }
+.axes-weather { margin: .2rem 0 0; font-size: .68rem; color: var(--paper-ink); }
 .axes-weather[hidden] { display: none; }
 .sheet-weather { color: var(--ink); }
 /* The bookings under the wreath once the whole day is the same: a paper ticket, notched at the
@@ -1523,12 +1523,111 @@ button.axis-stop { padding: 0; border: 0; background: none; text-align: inherit;
 .book-spine { fill: none; stroke: #4f6b4d; stroke-width: 1.1; stroke-linecap: round; }
 .book-pages, .book-label { fill: #fbf3e2; }
 .book-ribbon { fill: var(--stamp); }
-.axes-hint { display: block; margin-top: .2rem; font-size: .7rem; color: var(--paper-muted); }
+/* The list page's checklist under the ticket (day-checks.js): the same paper, as wide as the ticket
+   and under its middle (the track's gutter and margins left out). Its rows are the ticket's rows
+   (.reserve-row, .reserve-track, .reserve-check, .reserve-box), flicked the same way for this
+   person's own part: to the right done, to the left not theirs. Under each item's words, the two
+   people's name tags in their colors: dashed while still to do, filled once done, struck through when
+   not theirs. The box is ticked (and the character smiles) once no one has anything left. Like the
+   ticket, it is there only once the axes are one, comes just after it, and is peeled off with it. */
+.axes-checks { width: min(100%, 40rem); margin: 0 auto; padding: 0 .5rem 1rem calc(.4rem + 1.9rem + .6rem); }
+.axes-checks[hidden] { display: none; }
+.axes-checks { opacity: 0; visibility: hidden; }
+.axes-track.is-one + .axes-checks, .axes-checks.is-peeling { opacity: 1; visibility: visible; }
+.axes-track.is-one + .axes-checks.is-new { animation: tie-fade .6s ease-out calc(3.4s - var(--one-since, 0ms)) both; }
+.checks-holder { position: relative; }
+/* Peeling: the copy (day-builder.js peelOffOf) peels where the card was; the card is hidden under it. */
+.axes-checks.is-peeling .checks-holder > .checks-card { visibility: hidden; }
+.checks-blown { top: 0; }
+.reserve-blown .checks-card { width: 100%; margin: 0; visibility: visible; }
+.checks-card {
+  --paper-ink: #4a3426;
+  --paper-muted: #6a503d;
+  --stamp: #c8442f;
+  /* Paper: its fields drawn light, not in the night's dark scheme. */
+  color-scheme: light;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: .4rem;
+  width: min(19rem, 100%);
+  margin: 0 auto;
+  padding: .7rem .9rem .9rem;
+  border-radius: .9rem;
+  background: var(--tag-paper);
+  color: var(--paper-ink);
+}
+.checks-head { display: flex; align-items: center; gap: .45rem; padding-bottom: .5rem; border-bottom: 1.5px dashed #ad8a62; }
+.checks-head h3 { flex: 1; min-width: 0; margin: 0; font-family: var(--round); font-size: .88rem; font-weight: 600; letter-spacing: .06em; }
+.checks-count { font-size: .66rem; font-variant-numeric: tabular-nums; color: var(--paper-muted); }
+[data-checks-complete] .checks-count { color: #4b8a5e; font-weight: 700; }
+.checks-edit { padding: .15rem .6rem; border: 1px solid #ad8a62; border-radius: 999px; background: none; font-size: .66rem; cursor: pointer; }
+.checks-edit[hidden] { display: none; }
+.checks-edit[aria-pressed="true"] { border-color: var(--paper-ink); background: var(--paper-ink); color: var(--tag-paper-face); }
+[data-checks-editing] .checks-hint { visibility: hidden; }
+.checks-list { display: grid; gap: .4rem; margin: 0; padding: 0; list-style: none; }
+.checks-check { padding-right: .35rem; }
+div.checks-check { cursor: default; }
+.checks-body { display: grid; flex: 1; gap: .2rem; min-width: 0; }
+/* The card names the area already: only an item for every area says so, over its words. */
+.checks-area { display: none; }
+[data-check-area="all"] .checks-area { display: block; justify-self: start; padding: 0 .35rem; border-radius: .3rem; background: #fbf3e2; color: #7a5a2a; font-size: .56rem; font-weight: 700; letter-spacing: .04em; }
+.checks-text { font-size: .74rem; line-height: 1.5; overflow-wrap: anywhere; transition: color .2s; }
+.reserve-row:is(.is-done, .is-free) .checks-text { color: var(--paper-muted); text-decoration: line-through; text-decoration-color: #ad8a62; }
+.checks-who { display: flex; flex-wrap: wrap; gap: .25rem; }
+.checks-person {
+  padding: 0 .4rem;
+  border: 1px dashed color-mix(in srgb, var(--c, #9a9cc0) 70%, var(--paper-ink));
+  border-radius: 999px;
+  color: var(--paper-ink);
+  font-size: .6rem;
+  font-weight: 700;
+  line-height: 1.55;
+  white-space: nowrap;
+}
+.checks-person small { margin-left: .15rem; font-size: .56rem; }
+.checks-person[data-state="done"] { border-style: solid; background: color-mix(in srgb, var(--c, #9a9cc0) 55%, #fbf3e2); }
+.checks-person[data-state="skip"] { border: 1px solid #c2ab85; color: #8a7360; text-decoration: line-through; text-decoration-color: #ad8a62; }
+.checks-person.is-stamping { animation: checks-tag .38s cubic-bezier(.3, 1.5, .5, 1) both; }
+@keyframes checks-tag { from { opacity: 0; transform: scale(1.5) rotate(-6deg); } }
+.checks-card .check-face { flex: none; width: 2.2rem; aspect-ratio: 1; background: var(--face-image) left center / 200% 100% no-repeat; }
+.reserve-row:is(.is-done, .is-free) .check-face { background-position: right center; }
+.check-face[data-character="snowman"] { --face-image: url("../media/characters/snowman.svg"); }
+.check-face[data-character="reindeer"] { --face-image: url("../media/characters/reindeer.svg"); }
+.check-face[data-character="gingerbread"] { --face-image: url("../media/characters/gingerbread.svg"); }
+.check-face[data-character="elf"] { --face-image: url("../media/characters/elf.svg"); }
+.check-face[data-character="polarbear"] { --face-image: url("../media/characters/polarbear.svg"); }
+.check-face[data-character="tree"] { --face-image: url("../media/characters/tree.svg"); }
+@media (prefers-reduced-motion: reduce) {
+  .checks-person.is-stamping { animation: none; }
+}
+/* Editing: the characters step aside for a pencil and a bin on each item, and a field to add one. */
+[data-checks-editing] .check-face { display: none; }
+.checks-actions { display: flex; flex: none; }
+.checks-action { display: grid; place-items: center; width: 1.9rem; height: 1.9rem; padding: 0; border: 0; border-radius: .5rem; background: none; color: var(--paper-muted); cursor: pointer; }
+.checks-action svg, .checks-add button svg { width: 1.05rem; height: 1.05rem; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.checks-action.is-edit:hover { background: #fbf3e2; color: var(--paper-ink); }
+.checks-action.is-delete:hover { background: #f6dcd3; color: #b23a2f; }
+.checks-editor { display: grid; flex: 1; grid-template-columns: minmax(0, 1fr); gap: .35rem; min-width: 0; padding: .45rem; border: 1px solid #ad8a62; border-radius: .7rem; background: var(--tag-card); }
+.checks-editor-choices, .checks-add-choices { display: flex; align-items: center; gap: .3rem; }
+.checks-editor-choices select, .checks-add-choices select { flex: 1; }
+.checks-editor-actions { display: flex; justify-content: flex-end; gap: .3rem; }
+/* 16px: a smaller field makes the iPhone zoom in on it. */
+:is(.checks-editor, .checks-add) :is(input, select) { min-width: 0; padding: .2rem .4rem; border: 1px solid #c2ab85; border-radius: .45rem; background: #fbf3e2; color: var(--paper-ink); font: inherit; font-size: 16px; }
+.checks-cancel, .checks-save { padding: .25rem .7rem; border-radius: 999px; font-size: .7rem; cursor: pointer; }
+.checks-cancel { border: 1px solid #ad8a62; background: none; }
+.checks-save { border: 1px solid var(--paper-ink); background: var(--paper-ink); color: var(--tag-paper-face); font-weight: 600; }
+.checks-add { display: grid; gap: .3rem; }
+.checks-add[hidden] { display: none; }
+.checks-add button { display: grid; flex: none; place-items: center; width: 2rem; height: 2rem; padding: 0; border: 0; border-radius: 50%; background: var(--paper-ink); color: var(--tag-paper-face); cursor: pointer; }
+.checks-empty, .checks-status { margin: 0; font-size: .66rem; color: var(--paper-muted); text-align: center; }
+:is(.checks-empty, .checks-status)[hidden] { display: none; }
+:is(.checks-edit, .checks-action, .checks-cancel, .checks-save, .checks-add button):focus-visible { outline: 2px solid #c9a27a; outline-offset: 1px; }
+.axes-hint { display: block; margin-top: .15rem; font-size: .64rem; color: var(--paper-muted); }
 /* Each line of help marked like a list: a candy cane (taking from the other person), a sprig of
    holly (choosing one's own again). A line too long wraps at its comma, not in a word (anywhere only
    if a part will not fit). */
-.axes-hint:is(.is-cane, .is-holly) { position: relative; padding-left: 1.15rem; word-break: keep-all; overflow-wrap: anywhere; }
-.axes-hint:is(.is-cane, .is-holly)::before { content: ""; position: absolute; left: 0; top: .05em; width: .95rem; height: .95rem; background: center / contain no-repeat; }
+.axes-hint:is(.is-cane, .is-holly) { position: relative; padding-left: 1.05rem; word-break: keep-all; overflow-wrap: anywhere; }
+.axes-hint:is(.is-cane, .is-holly)::before { content: ""; position: absolute; left: 0; top: .05em; width: .85rem; height: .85rem; background: center / contain no-repeat; }
 .axes-hint.is-cane::before { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke-linecap='round'%3E%3Cpath d='M10.5 14.5V5.8a3 3 0 0 0-6 0' stroke='%23b9a58c' stroke-width='4'/%3E%3Cpath d='M10.5 14.5V5.8a3 3 0 0 0-6 0' stroke='%23fffaf2' stroke-width='2.8'/%3E%3Cpath d='M10.5 14.5V5.8a3 3 0 0 0-6 0' stroke='%23c8442f' stroke-width='2.8' stroke-dasharray='1.5 1.7'/%3E%3C/svg%3E"); }
 .axes-hint.is-holly::before { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath id='l' d='M8 8.6C6.4 6.2 3.6 5.3 1.4 6.2c.7.4.9 1 .6 1.7.8 0 1.3.5 1.2 1.3.8-.2 1.4.2 1.6.9C6.3 10.6 7.4 9.8 8 8.6Z' fill='%235b8a5e'/%3E%3Cuse href='%23l' transform='matrix%28-1 0 0 1 16 0%29'/%3E%3Ccircle cx='8' cy='8.4' r='1.4' fill='%23c8442f'/%3E%3Ccircle cx='6.8' cy='9.9' r='1.3' fill='%23c8442f'/%3E%3Ccircle cx='9.2' cy='9.9' r='1.3' fill='%23c8442f'/%3E%3C/svg%3E"); }
 /* The ties sit under the balls, across both lanes and the room between them. */
@@ -2405,12 +2504,13 @@ dialog::backdrop { background: rgba(6, 8, 20, .55); backdrop-filter: blur(3px); 
   .chip svg { width: .9rem; height: .9rem; }
   /* The tag over the two axes, smaller on a phone: less paper round the words and smaller words
      (the hole, the twine and the cut corners stay where they are). */
-  .axes-top { width: min(100% - 2rem, 26rem); padding: .55rem 1rem .65rem 2.5rem; }
-  .axes-top h2 { margin-top: .25rem; font-size: 1.22rem; }
-  .axes-top .sync-status { margin-top: .25rem; font-size: .68rem; }
-  .axes-note { margin-top: .2rem; font-size: .74rem; }
-  .axes-weather { margin-top: .2rem; font-size: .68rem; }
-  .decide-stamp { width: 8.6rem; }
+  .axes-top { width: min(100% - 2rem, 22rem); padding: .45rem .85rem .55rem 2.4rem; }
+  .axes-top h2 { margin-top: .2rem; font-size: 1.05rem; }
+  .axes-top .sync-status { margin-top: .2rem; font-size: .64rem; }
+  .axes-note { margin-top: .15rem; font-size: .68rem; }
+  .axes-weather { margin-top: .15rem; font-size: .62rem; }
+  .axes-hint { font-size: .6rem; }
+  .decide-stamp { width: 7.4rem; }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }

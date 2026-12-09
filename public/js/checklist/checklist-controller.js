@@ -1,10 +1,15 @@
 import { projectChecklist } from './checklist-model.js';
 
 // Application layer. Ports: gateway.read/write, cache.load/save, and onChange(snapshot).
+// seedItems is the list itself, or a function that reads it (a page without the list in its markup
+// reads it only when the server has none yet).
 export function createChecklistController({ seedItems, gateway, cache, onChange = () => {} }) {
   const restored = cache.load();
-  let items = restored?.items ?? seedItems;
-  const pending = new Map((restored?.pendingChecks ?? []).map(operation => [operation.id, operation]));
+  let items = restored?.items ?? (Array.isArray(seedItems) ? seedItems : []);
+  // Unsent ticks, oldest first: a whole item's (check, from the list page) under its id, one
+  // person's part (mark) under the id and the person. A newer tick of the same takes its place.
+  const keyOf = operation => (operation.op === 'mark' ? `${operation.id}:${operation.person}` : operation.id);
+  const pending = new Map((restored?.pendingChecks ?? []).map(operation => [keyOf(operation), operation]));
   const edits = [];
   let online = false;
   let message;
@@ -19,7 +24,7 @@ export function createChecklistController({ seedItems, gateway, cache, onChange 
       pendingCount: pending.size, saving: queuedWrites > 0 };
   }
   function persist() {
-    cache.save({ items, pendingChecks: [...pending.values()].map(({ id, checked }) => ({ id, checked })) });
+    cache.save({ items, pendingChecks: [...pending.values()] });
   }
   function publish() { persist(); onChange(snapshot()); }
   function accept(next) {
@@ -27,7 +32,7 @@ export function createChecklistController({ seedItems, gateway, cache, onChange 
     items = next;
     // A remotely deleted item must not leave an operation that can never succeed.
     const ids = new Set(items.map(item => item.id));
-    pending.forEach((_value, id) => { if (!ids.has(id)) pending.delete(id); });
+    pending.forEach((operation, key) => { if (!ids.has(operation.id)) pending.delete(key); });
   }
   function enqueue(work) {
     queuedWrites += 1;
@@ -41,10 +46,10 @@ export function createChecklistController({ seedItems, gateway, cache, onChange 
     flushing = true;
     try {
       while (pending.size && online) {
-        const [id, operation] = pending.entries().next().value;
+        const [key, operation] = pending.entries().next().value;
         const ok = await enqueue(async () => {
-          const result = await gateway.write({ op: 'check', id, checked: operation.checked });
-          if (result.ok && pending.get(id) === operation) pending.delete(id);
+          const result = await gateway.write(operation);
+          if (result.ok && pending.get(key) === operation) pending.delete(key);
           accept(result.items);
           online = result.ok || Boolean(result.items);
           message = result.ok ? undefined : 'うまく保存できなかったよ。最新の内容を確認してもう一度試してね';
@@ -70,7 +75,10 @@ export function createChecklistController({ seedItems, gateway, cache, onChange 
       if (read !== latestRead || started !== generation || queuedWrites) return;
       if (!result.ok) throw new Error('unavailable');
       if (!result.items) {
-        try { result = await enqueue(() => gateway.write({ op: 'seed', items: seedItems })); }
+        try {
+          result = await enqueue(async () => gateway.write({ op: 'seed',
+            items: typeof seedItems === 'function' ? await seedItems() : seedItems }));
+        }
         finally { started = generation; }
         if (read !== latestRead || queuedWrites) return;
       }
@@ -88,12 +96,18 @@ export function createChecklistController({ seedItems, gateway, cache, onChange 
       }
     }
   }
-  function check(id, checked) {
-    if (!items.some(item => item.id === id)) return;
-    pending.set(id, { id, checked });
+  function queue(operation) {
+    if (!items.some(item => item.id === operation.id)) return;
+    const key = keyOf(operation);
+    pending.delete(key);
+    pending.set(key, operation);
     publish();
     void flush();
   }
+  // The list page's tick: every part still to do is done (or, unticked, to do again).
+  function check(id, checked) { queue({ op: 'check', id, checked }); }
+  // One person's part: 'todo', 'done' or 'skip' (not theirs to do).
+  function mark(id, person, state) { queue({ op: 'mark', id, person, state }); }
   async function edit(operation) {
     if (!online) return;
     edits.push(operation);
@@ -116,5 +130,5 @@ export function createChecklistController({ seedItems, gateway, cache, onChange 
       publish();
     }
   }
-  return { snapshot, check, edit, pull };
+  return { snapshot, check, mark, edit, pull };
 }

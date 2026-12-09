@@ -10,6 +10,8 @@ import re
 import sys
 from urllib.parse import unquote, urlsplit
 
+import site_config
+
 
 # Mirrors SCHEDULE_MAX_LABEL in public/js/shared/schedule-rules.js.
 SCHEDULE_MAX_LABEL = 12
@@ -578,6 +580,13 @@ def check(public_dir):
                 report(row, 'Rating row requires dt and dd')
             elif row.children[1].children:
                 report(row, 'Rating stars are generated from data-score; leave dd empty')
+
+    # The day and the two people live in js/shared/site-config.js; the HTML's fixed words follow it.
+    try:
+        for page in site_config.stale_pages(root):
+            errors.append(f'{page}: fixed words differ from js/shared/site-config.js; run py -3 scripts/apply_site_config.py')
+    except (ValueError, KeyError, TypeError) as error:
+        errors.append(f'{site_config.CONFIG}: {error}')
 
     for error in errors:
         print(error, file=sys.stderr)

@@ -34,6 +34,8 @@ worker.js                  Workersで配信する場合の入口
 checklist-worker.js        Durable Object（ChecklistStore・DayPlansStore）専用Worker
 ```
 
+日付と2人の名前は `public/js/shared/site-config.js` が唯一の置き場所で、ブラウザーとサーバー（`server/auth/access.js` の翌朝の時刻、`server/day-plans/` の枠）がimportする。HTMLの固定文言は `data-site-*` のテンプレートとして持ち、`scripts/apply_site_config.py` が書き込み、`check_site.py` がずれを検出する（実行時の差し込みはしない）。
+
 `public/` はそのまま公開する。共通ルールを `public/js/shared/` に置くのは、ブラウザーから直接importできる配信範囲を保つため。サーバーもこの純粋なルールを参照し、内容を複製しない。`public/js/app.js` とルートのWorkerが具体的な依存を組み合わせ、サーバー専用のコードは `public/` の外へ置く。
 
 HTMLとエリア本文の相対URLは `public/index.html`、CSSの `url(...)` は各CSSファイル、JavaScriptのimportは各モジュールを基準にする。CSS内の画像参照は `../media/`。検証ではサブディレクトリのモジュールとCSS内の参照も確認する。
@@ -44,7 +46,8 @@ HTMLとエリア本文の相対URLは `public/index.html`、CSSの `url(...)` �
 
 | 責務 | ファイル | 依存してよいもの |
 | --- | --- | --- |
-| 入力のルール・制限 | `public/js/shared/checklist-rules.js` | JavaScriptの標準機能 |
+| 日付と2人の名前（サイトの設定） | `public/js/shared/site-config.js` | なし（データと導出値だけ） |
+| 入力のルール・制限・2人それぞれの分 | `public/js/shared/checklist-rules.js` | `site-config.js`（2人の識別子） |
 | 並び順・表示用データの組み立て | `public/js/checklist/checklist-model.js` | データ |
 | 操作・同期 | `public/js/checklist/checklist-controller.js` | model、注入されたgateway/cache/onChange |
 | HTTP・端末保存 | `public/js/checklist/checklist-adapters.js` | fetch、localStorage、時計・待機 |
@@ -157,5 +160,7 @@ Pagesは`functions/_middleware.js`と`public/_routes.json`で全パスを通す�
 `public/day/day-plans-sync.js` はDOMから独立した通信キュー・確定キャッシュ・未送信予定を管理する。`day-builder.js` は保存状態を画面へ表示し、端末保存失敗／競合時は確定画面へ進まない。取得とすべての共有更新は同じキューを使う。未送信の予定は確定値に重ねて表示し、接続後に再送する。リセット回数はサーバーでも確認して、古い予定による復活を防ぐ。
 
 `DAY_PLANS_STORE` は専用Workerの `DayPlansStore` を指す。固定名 `shared-day-plans` のObjectが予定・店舗・マークを1つのdocumentとしてトランザクションで更新する。既存KVを初回だけ取り込み、再起動時には取り込まない。バインディングがなければGETのみ既存KVを読み、POSTは503で止める。KVアダプターの更新は互換テスト用で、本番入口からは使用しない。移行手順はREADMEの「ツリー画面の共有保存と移行」を参照。
+
+予約チケットの下の確認事項（`public/day/day-checks.js`）はリストと同じ `/api/checklist` を使い、`public/js/checklist/` のcontroller・adapters・modelをそのまま組み合わせる（DOMだけをツリー画面用に持つ）。行のフリックは `public/day/day-flick.js` を予約チケットの行と共用し、剥がれる演出は `day-builder.js` の `peelOffOf` を渡して使う。1人の分の変更（`mark`）は、リストのチェック（`check`）と同じ未送信キューに入る（キーは項目と人の組。同じものの新しい操作が古いものに代わり、表示は古い順に重ねる）。初期データはHTMLに持たず、サーバーに一覧がないときだけ `index.html` から読む関数としてcontrollerへ渡す。読めないときは空の一覧を送らない。
 
 `node scripts/check_day_plans.cjs` は通信失敗・端末保存失敗・再読み込み・再送・競合・実際の確定画面の分岐とObjectの同時更新を検証する。ブラウザーの描画とCloudflare本番の動作確認は別途必要。

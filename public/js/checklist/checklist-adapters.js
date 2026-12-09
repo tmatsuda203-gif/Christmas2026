@@ -1,4 +1,5 @@
 import { validChecklistItems } from './checklist-model.js';
+import { validChecklistMark } from '../shared/checklist-rules.js';
 
 // The old array cache is read as a snapshot, never mistaken for an unsent operation.
 export function createChecklistCache(storage) {
@@ -12,8 +13,15 @@ export function createChecklistCache(storage) {
       const value = read(key);
       if (validChecklistItems(value)) return { items: value, pendingChecks: [] };
       if (value?.version !== 1 || !validChecklistItems(value.items)) return null;
-      const pendingChecks = Array.isArray(value.pendingChecks) ? value.pendingChecks.filter(operation =>
-        operation && typeof operation.id === 'string' && typeof operation.checked === 'boolean') : [];
+      // Unsent ticks: a whole item's ({ id, checked }, saved as such before the two people's parts
+      // were kept) or one person's ({ op: 'mark', id, person, state }).
+      const pendingChecks = Array.isArray(value.pendingChecks) ? value.pendingChecks.flatMap(operation => {
+        if (validChecklistMark(operation)) return [{ op: 'mark', id: operation.id, person: operation.person, state: operation.state }];
+        if (operation && typeof operation.id === 'string' && typeof operation.checked === 'boolean' && (operation.op ?? 'check') === 'check') {
+          return [{ op: 'check', id: operation.id, checked: operation.checked }];
+        }
+        return [];
+      }) : [];
       return { items: value.items, pendingChecks };
     },
     save(value) {

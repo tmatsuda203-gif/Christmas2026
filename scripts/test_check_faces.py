@@ -40,6 +40,16 @@ class CheckFaceTests(unittest.TestCase):
             name = source.stem.removesuffix('-thinking')
             self.assertIn(f'--face-image: url("../media/characters/{name}.svg")', css)
 
+    def test_day_builder_checklist_shows_every_character(self):
+        css = (CHARACTERS.parents[1] / 'day/day-builder.css').read_text(encoding='utf-8')
+        normal = re.search(r'\.checks-card \.check-face\s*\{([^}]+)\}', css)[1]
+        checked = re.search(r'\.reserve-row:is\(\.is-done, \.is-free\) \.check-face\s*\{([^}]+)\}', css)[1]
+        self.assertIn('left center / 200% 100%', normal)
+        self.assertEqual(checked.strip(), 'background-position: right center;')
+        for source in CHARACTERS.glob('*-thinking.svg'):
+            name = source.stem.removesuffix('-thinking')
+            self.assertIn(f'--face-image: url("../media/characters/{name}.svg")', css)
+
     def test_progress_animation_cannot_invalidate_neighbouring_characters(self):
         css = (CHARACTERS.parents[1] / 'css/updates.css').read_text(encoding='utf-8')
         registration = re.search(r'@property --checks-progress\s*\{([^}]+)\}', css)[1]

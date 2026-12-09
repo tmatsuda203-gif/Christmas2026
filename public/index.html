@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex, nofollow">
   <meta name="theme-color" content="#c8deee">
-  <title>12月23日</title>
+  <title data-site-text="{dayJa}">12月23日</title>
   <script>
     // The front page is 「12/23をつくる」. The list opens from it (?list) or for an area (#area);
     // once open it keeps an area in the address, so a reload stays on the list.
@@ -42,13 +42,13 @@
       <span></span><span></span><span></span><span></span>
     </div>
   </div>
-  <main class="itinerary" aria-label="12月23日の予定">
+  <main class="itinerary" aria-label="12月23日の予定" data-site-label="{dayJa}の予定">
     <noscript><p class="scene-inner">予定の表示にはJavaScriptを有効にしてください</p></noscript>
     <div class="scene scene-day">
       <div class="scene-inner">
         <header class="date">
-          <p class="date-eyebrow">Christmas 2026</p>
-          <time datetime="2026-12-23"><span>12/23</span><span class="weekday">水曜日</span></time>
+          <p class="date-eyebrow" data-site-text="Christmas {year}">Christmas 2026</p>
+          <time datetime="2026-12-23" data-site-datetime><span data-site-text="{day}">12/23</span><span class="weekday" data-site-text="{weekday}">水曜日</span></time>
           <span class="place"><span aria-hidden="true">✦</span> <span data-active-area>六本木</span></span>
         </header>
         <details class="updates" id="updates">
@@ -93,6 +93,7 @@
           <form class="checks-add" data-checks-add hidden>
             <label class="checks-add-label" for="checks-add-text">確認事項を追加</label>
             <select name="area" aria-label="追加するエリア" data-checks-area-select></select>
+            <select name="who" aria-label="だれがやる？"></select>
             <input id="checks-add-text" name="text" type="text" maxlength="200" required autocomplete="off" placeholder="確認事項を追加…">
             <button type="submit" aria-label="追加" title="追加"></button>
           </form>
@@ -147,7 +148,7 @@
         <h2 id="page-tools-title" tabindex="-1">ページ操作</h2>
         <button class="page-tools-close" type="button" data-tools-close aria-label="操作パネルを閉じる">閉じる</button>
       </header>
-      <a class="page-tools-builder" href="day/day-builder.html">12/23をつくる</a>
+      <a class="page-tools-builder" href="day/day-builder.html" data-site-text="{day}をつくる">12/23をつくる</a>
       <label class="page-tools-label" for="page-tools-area">エリア</label>
       <select id="page-tools-area" data-tools-area></select>
       <nav aria-label="表示中のエリアの予定へ移動">

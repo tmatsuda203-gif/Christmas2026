@@ -10,6 +10,9 @@ import { fireplaceArt, WINDOW_GLASS } from './day-room.js';
 import { cardArt } from './day-card.js';
 import { startMeteors } from './day-meteors.js';
 import { createLodestar } from './day-lodestar.js';
+import { createDayChecks } from './day-checks.js';
+import { addFlick } from './day-flick.js';
+import { SITE_DAY_ISO, SITE_DAY_LABEL, SITE_PEOPLE, SITE_YEAR, siteDay } from '../js/shared/site-config.js';
 
 const BASE = new URL('../', location.href);
 const CUSTOM_KEY = 'christmas2026-day-builder-custom-v1';
@@ -24,7 +27,8 @@ const ROLE_KEY = 'christmas2026-day-builder-person';
 // The person's reset count when this device learned who it is: a higher one on the server means
 // they were started over (by the other person), and the device asks again.
 const RESET_KEY = 'christmas2026-day-builder-person-reset';
-const DAY = new Date(2026, 11, 23);
+// The day itself and the two people's names: public/js/shared/site-config.js.
+const DAY = siteDay();
 // The whole day (area, cafe, dinner) this device last saw the two axes as one for ('' when they
 // were last seen as two): the merge plays only when they become one, not on opening them so.
 const ONE_SEEN_KEY = 'christmas2026-day-builder-one-seen';
@@ -68,14 +72,16 @@ const STEPS = [
 const AUTO_SCENES = ['skate', 'lights'];
 // The two people. The keys are kept from when each was one fixed character (saved plans use them);
 // each person now chooses any character once, and not the other person's.
+const PERSON = Object.fromEntries(SITE_PEOPLE.map(({ key, name, call }) => [key, { name, call }]));
 const PEOPLE = {
-  // call: how the greeting calls them. startsOver: may start the other person over (the axes screen).
+  // name, call: from the site config (call is how the greeting calls them).
+  // startsOver: may start the other person over (the axes screen).
   // tunesSnow: may choose, for their own device, whether the blizzard's snow drifts in 2D or 3D.
   // stocking: their knitted stocking in "自分の靴下を選んでね": its body, heel and toe, the Fair Isle
   // band's ground, stars and zigzags, the name's thread and the lights that drift out when tapped.
-  reindeer: { name: 'たくや', call: 'たくやくん', startsOver: true, tunesSnow: true,
+  reindeer: { ...PERSON.reindeer, startsOver: true, tunesSnow: true,
     stocking: { base: '#ffc99a', patch: '#ffdf8a', band: '#fff6e6', motif: '#ef8a4c', zig: '#f2bf4a', ink: '#8a4a1c', spark: '#f6b26b' } },
-  snowman: { name: 'あかり', call: 'あかりちゃん',
+  snowman: { ...PERSON.snowman,
     stocking: { base: '#a9d6f2', patch: '#f7b6cf', band: '#fdf6f9', motif: '#e27fa8', zig: '#6fa8d8', ink: '#5d4a8c', spark: '#f29bbd' } }
 };
 const ROLE_KEYS = Object.keys(PEOPLE);
@@ -112,6 +118,11 @@ const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
 const $ = (selector, root = document) => root.querySelector(selector);
 // The guide star, waiting in the night from the first paint until the room or the tree opens.
 const lodestar = createLodestar($('[data-lodestar]'), $('[data-lodestar-note]'), reduceMotion);
+// The list page's 確認事項 for the day's area, under the bookings ticket (day-checks.js).
+const dayChecks = createDayChecks($('[data-axes-checks]'), {
+  base: BASE, ask: options => askChoice(options), toast: (text, options) => showToast(text, options),
+  role: () => state.role, colorOf: role => colorOfRole(role)
+});
 const state = {
   areas: [], areaById: new Map(), items: new Map(), skateOf: new Map(), lightsOf: new Map(),
   // The tree as it is being made. Only a confirmed plan is kept (on the server): a visit starts
@@ -3696,80 +3707,11 @@ function reserveCardOf(top, stops, played) {
       event.preventDefault();
       setTo(event.key === 'ArrowRight' ? 'reserved' : 'walkin');
     });
-    // The flick, followed the same way for a finger and for a mouse or pen. A finger is followed by
-    // touch events: Safari on the iPhone can take a finger that starts sideways for a scroll of its
-    // own and cancel its pointer events (so a flick could only start to the right), but touch events
-    // go on, and a sideways one is kept from moving the page. Up or down stays the page's to scroll.
-    let flick = null;
-    const begin = (x, y) => { flick = { x, y, pull: 0, swiping: false, armed: false }; };
-    const follow = (x, y) => {
-      if (!flick) return;
-      const dx = x - flick.x;
-      const dy = y - flick.y;
-      if (!flick.swiping) {
-        // Up or down first: the page scrolls, and this is not a flick.
-        if (Math.abs(dy) > 10 && Math.abs(dy) > Math.abs(dx)) {
-          flick = null;
-          return;
-        }
-        if (Math.abs(dx) < 8 || Math.abs(dx) < Math.abs(dy)) return;
-        flick.swiping = true;
-        row.classList.add('is-swiping');
-      }
-      // Past the point where it holds, it gives only a little more.
-      const pull = Math.abs(dx) > RESERVE_PULL ? Math.sign(dx) * (RESERVE_PULL + (Math.abs(dx) - RESERVE_PULL) * .3) : dx;
-      flick.pull = pull;
-      check.style.transform = `translateX(${pull}px)`;
-      row.style.setProperty('--pull', Math.min(1, Math.abs(pull) / RESERVE_PULL).toFixed(3));
-      row.classList.toggle('is-pull-right', pull > 0);
-      row.classList.toggle('is-pull-left', pull < 0);
-      const over = Math.abs(pull) >= RESERVE_PULL;
-      if (over !== flick.armed) {
-        flick.armed = over;
-        row.classList.toggle('is-armed', over);
-        if (over) navigator.vibrate?.(8);
-      }
-    };
-    const finish = commit => {
-      const ended = flick;
-      flick = null;
-      if (!ended?.swiping) return;
-      state.suppressClickUntil = performance.now() + 400;
-      row.classList.remove('is-swiping', 'is-armed');
-      check.style.transform = '';
-      row.style.setProperty('--pull', '0');
-      if (commit && ended.armed) setTo(ended.pull > 0 ? 'reserved' : 'walkin');
-    };
-    check.addEventListener('touchstart', event => {
-      if (event.touches.length !== 1) {
-        finish(false);
-        return;
-      }
-      begin(event.touches[0].clientX, event.touches[0].clientY);
-    }, { passive: true });
-    check.addEventListener('touchmove', event => {
-      if (!flick) return;
-      const touch = event.touches[0];
-      if (flick.swiping || Math.abs(touch.clientX - flick.x) > Math.abs(touch.clientY - flick.y)) event.preventDefault();
-      follow(touch.clientX, touch.clientY);
-    }, { passive: false });
-    check.addEventListener('touchend', () => finish(true));
-    check.addEventListener('touchcancel', () => finish(false));
-    check.addEventListener('pointerdown', down => {
-      if (down.pointerType === 'touch' || down.button > 0) return;
-      begin(down.clientX, down.clientY);
-      check.setPointerCapture(down.pointerId);
-      const listening = new AbortController();
-      const done = commit => ended => {
-        if (ended.pointerId !== down.pointerId) return;
-        listening.abort();
-        finish(commit);
-      };
-      window.addEventListener('pointermove', moved => {
-        if (moved.pointerId === down.pointerId) follow(moved.clientX, moved.clientY);
-      }, { signal: listening.signal });
-      window.addEventListener('pointerup', done(true), { signal: listening.signal });
-      window.addEventListener('pointercancel', done(false), { signal: listening.signal });
+    // The flick (day-flick.js): to the right booked, to the left no booking needed.
+    addFlick(check, row, {
+      reach: RESERVE_PULL,
+      onFlick: direction => setTo(direction > 0 ? 'reserved' : 'walkin'),
+      onSwiped: () => { state.suppressClickUntil = performance.now() + 400; }
     });
     track.append(check);
     row.append(track);
@@ -3818,7 +3760,7 @@ async function weatherFor(areaId) {
   // Kept an hour; a miss (no answer) is not asked again for a quarter of an hour.
   const cached = weatherCache.get(areaId);
   if (cached && Date.now() < cached.until) return cached.value;
-  const day = '2026-12-23';
+  const day = SITE_DAY_ISO;
   const url = `https://api.open-meteo.com/v1/forecast?latitude=${center[0].toFixed(3)}&longitude=${center[1].toFixed(3)}`
     + `&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=Asia%2FTokyo&start_date=${day}&end_date=${day}`;
   try {
@@ -3839,7 +3781,7 @@ function readForecast(data) {
   return { icon, label, max: Math.round(daily.temperature_2m_max[0]), min: Math.round(daily.temperature_2m_min[0]),
     rain: daily.precipitation_probability_max?.[0] ?? null };
 }
-const weatherText = (weather, areaId) => `12/23の${state.areaById.get(areaId)?.name ?? ''}は ${weather.icon} ${weather.label}`
+const weatherText = (weather, areaId) => `${SITE_DAY_LABEL}の${state.areaById.get(areaId)?.name ?? ''}は ${weather.icon} ${weather.label}`
   + ` ${weather.max}° / ${weather.min}°${weather.rain != null ? `・降水${weather.rain}%` : ''}`;
 
 async function showWeather(element, areaId) {
@@ -3865,7 +3807,7 @@ async function saveDayImage() {
   const file = new File([blob], DAY_IMAGE_FILE, { type: 'image/png' });
   if (navigator.canShare?.({ files: [file] })) {
     try {
-      await navigator.share({ files: [file], title: 'ふたりの12/23' });
+      await navigator.share({ files: [file], title: `ふたりの${SITE_DAY_LABEL}` });
       return;
     } catch (error) {
       if (error?.name === 'AbortError') return;
@@ -3918,7 +3860,7 @@ async function drawDayImage(plan) {
   // The page's own lettering (--round), its letters for this picture loaded first: a canvas does
   // not wait for a web font, and would draw in another one.
   const round = getComputedStyle(document.documentElement).getPropertyValue('--round').trim() || 'sans-serif';
-  const words = ['CHRISTMAS 2026 ふたりの12/23 ＆…', weekday, PEOPLE[me].name, PEOPLE[you].name, area?.name ?? '', closing,
+  const words = [`CHRISTMAS ${SITE_YEAR} ふたりの${SITE_DAY_LABEL} ＆…`, weekday, PEOPLE[me].name, PEOPLE[you].name, area?.name ?? '', closing,
     ...Object.values(DAY_IMAGE_LABELS), ...stops.flatMap(stop => [stop.item.name, clock(stop.start)])].join('');
   await Promise.all(['500', '700'].map(weight => document.fonts?.load(`${weight} 40px "Zen Maru Gothic"`, words))).catch(() => {});
   const font = (weight, size) => { g.font = `${weight} ${size}px ${round}`; };
@@ -4002,7 +3944,7 @@ async function drawDayImage(plan) {
   g.textBaseline = 'alphabetic';
   g.fillStyle = GOLD;
   font(700, 22);
-  const heading = spaced('CHRISTMAS 2026', W / 2, headingY, 9);
+  const heading = spaced(`CHRISTMAS ${SITE_YEAR}`, W / 2, headingY, 9);
   g.globalAlpha = .8;
   g.fillRect(W / 2 - heading / 2 - 84, headingY - 8, 58, 1.5);
   g.fillRect(W / 2 + heading / 2 + 26, headingY - 8, 58, 1.5);
@@ -4014,7 +3956,7 @@ async function drawDayImage(plan) {
   spaced('ふたりの', W / 2, ring.y - 36, 4);
   g.fillStyle = INK;
   font(700, 58);
-  g.fillText('12/23', W / 2, ring.y + 26);
+  g.fillText(SITE_DAY_LABEL, W / 2, ring.y + 26);
   g.fillStyle = GOLD;
   font(700, 18);
   spaced(weekday, W / 2, ring.y + 62, 7);
@@ -4330,7 +4272,7 @@ function wreathLights() {
 // The days until 12/23, said for under the wreath ('' once it has passed).
 function countdown() {
   const days = daysUntilDay(nowDate());
-  return days > 0 ? `12/23まで、あと${days}日` : days === 0 ? '今日がその日！' : '';
+  return days > 0 ? `${SITE_DAY_LABEL}まで、あと${days}日` : days === 0 ? '今日がその日！' : '';
 }
 
 // The two lines become one, their colors mixed, from the top of the axes (where the two lines start,
@@ -4374,7 +4316,15 @@ const PEEL_MS = 700;
 const peelPast = c => `clamp(0, (var(--peel) - ${c.toFixed(1)}) / var(--curl), 1)`;
 
 // The bookings ticket as it was under the one axis, kept where it was; nothing on it can be pressed.
-function reserveBlownOf(ticket, { width, height }) {
+function reserveBlownOf(ticket, size) {
+  const top = ticket.style.top;
+  const blown = peelOffOf(ticket, size);
+  blown.style.top = top;
+  return blown;
+}
+// The same peeling for any paper (the ticket, the checklist under it): a copy of it, cut into bands,
+// to put where it was; the paper itself is not changed but for its place and its coming in.
+function peelOffOf(ticket, { width, height }) {
   const reach = (width + height) / Math.SQRT2;
   const bands = [];
   for (let from = 0; from < reach;) {
@@ -4383,7 +4333,7 @@ function reserveBlownOf(ticket, { width, height }) {
     from += step;
   }
   const blown = node('div', 'reserve-blown');
-  blown.style.top = ticket.style.top;
+  blown.style.width = `${width}px`;
   blown.style.setProperty('--blow', `${PEEL_MS}ms`);
   // Peeled to just past the far corner, so the last of the bend still holds it as it comes away.
   blown.style.setProperty('--peel-end', (reach + 18).toFixed(1));
@@ -4412,6 +4362,7 @@ function reserveBlownOf(ticket, { width, height }) {
     band.style.setProperty('--band', `polygon(${near}px 0, ${far}px 0, 0 ${far}px, 0 ${near}px)`);
     band.style.setProperty('--past', peelPast((from + to) / 2));
     const front = ticket.cloneNode(true);
+    front.querySelectorAll('[id]').forEach(copy => copy.removeAttribute('id'));
     front.classList.add('reserve-band-front');
     front.append(node('span', 'reserve-band-shade'), node('span', 'reserve-band-shadow'));
     band.append(front, node('div', 'reserve-band-back'));
@@ -4556,6 +4507,11 @@ function renderAxes() {
   // the same.
   const ticketSeen = track.querySelector('.reserve-blown') ? null : track.querySelector('.axis-reserve');
   const ticketSize = ticketSeen && { width: ticketSeen.offsetWidth, height: ticketSeen.offsetHeight };
+  // The day's height as drawn: kept while the checklist under the ticket peels off, so it peels
+  // where it was.
+  const heightBefore = track.querySelector('.axes-body')?.offsetHeight ?? 0;
+  const checksSize = dayChecks.size();
+  let holdHeight = 0;
   track.replaceChildren();
   track.style.setProperty('--cols', String(rows.length));
 
@@ -4624,6 +4580,8 @@ function renderAxes() {
     tops = rows.map(row => place(row.stops, floors));
   }
   let bottom = y(to);
+  // Where the bookings ticket hangs, when there is one (the day ends at its foot, measured once drawn).
+  let ticketTop = null;
 
   // 12/23 itself: the stop under way now on each axis, a line at the time, the next stop said.
   const now = nowDate();
@@ -4774,7 +4732,7 @@ function renderAxes() {
       ties.append(reserveCardOf(cardTop, booked, played));
       state.ticketIds = booked.map(stop => stop.item.id);
       pruneBookings(state.ticketIds);
-      bottom = Math.max(bottom, cardTop + 220);
+      ticketTop = cardTop;
     } else if (split) {
       const wreathTop = tops[along][rows[along].stops.length - 1] + 56;
       const line = oneLineOf(0, wreathTop + FINALE_CUSP);
@@ -4782,6 +4740,7 @@ function renderAxes() {
       ties.append(line, fadingWreathOf(wreathTop));
       if (ticketSeen) {
         ties.append(reserveBlownOf(ticketSeen, ticketSize));
+        if (checksSize && dayChecks.peelAway(peelOffOf, PEEL_MS, checksSize)) holdHeight = heightBefore;
         // The way back to the tree (the panel under the axes, which comes up as the day gets shorter)
         // is not shown until the ticket is gone.
         const axes = $('[data-axes]');
@@ -4920,6 +4879,17 @@ function renderAxes() {
   });
   body.style.height = `${bottom}px`;
   track.append(body);
+  if (ticketTop !== null) {
+    // The ticket is as tall as its rows; the checklist follows right under it. (Hidden, it has no
+    // height yet: room is kept as before.)
+    const ticket = body.querySelector('.axis-ties > .axis-reserve');
+    body.style.height = `${Math.max(bottom, ticketTop + (ticket?.offsetHeight || 212) + 8)}px`;
+  }
+  if (holdHeight > bottom) {
+    body.style.height = `${holdHeight}px`;
+    setTimeout(() => { if (body.isConnected) body.style.height = `${bottom}px`; }, PEEL_MS);
+  }
+  dayChecks.show(one ? rows[0].area : null, { played, since: parseFloat(track.style.getPropertyValue('--one-since')) || 0 });
   state.newHearts.clear();
   state.droppedHearts.clear();
   // New hearts fly in from their sender's face in the names above, then land.
@@ -4976,7 +4946,7 @@ function renderAxes() {
   const mineNow = nowStops[0];
   const next = today ? rows[0].stops.find(stop => stop.start > nowMinutes && !stop.gap) : null;
   const todayLine = !today || !rows[0].stops.length ? ''
-    : `<small class="axes-today">今日が12/23！ ${next ? `次は${escapeHtml(next.item.name)}（${clock(next.start)}）、あと${next.start - nowMinutes}分` : mineNow ? 'ふたりの12/23、楽しもう！' : ''}</small>`;
+    : `<small class="axes-today">今日が${SITE_DAY_LABEL}！ ${next ? `次は${escapeHtml(next.item.name)}（${clock(next.start)}）、あと${next.start - nowMinutes}分` : mineNow ? `ふたりの${SITE_DAY_LABEL}、楽しもう！` : ''}</small>`;
   $('[data-axes-note]').innerHTML = todayLine + (both
     ? (one ? cheerOf(played && state.onePlay ? state.onePlay.at - moment + CHEER_FROM : null)
       : chosen ? `おそろいが<strong>${chosen}つ</strong>` : '選んだ候補を見くらべてみて')

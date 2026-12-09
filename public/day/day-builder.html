@@ -6,7 +6,7 @@
   <meta name="robots" content="noindex, nofollow">
   <meta name="theme-color" content="#0c1529">
   <meta name="referrer" content="no-referrer">
-  <title>12/23をつくる</title>
+  <title data-site-text="{day}をつくる">12/23をつくる</title>
   <!-- The page's round lettering (Zen Maru Gothic). Without it, the Mac's and iPhone's own round
        gothic (day-builder.css: --round). -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -47,8 +47,8 @@
   <main class="stage" aria-labelledby="builder-title">
     <header class="top">
       <div class="title-row">
-        <h1 class="sr-only" id="builder-title">12/23 をつくる</h1>
-        <p class="top-date" aria-hidden="true">Christmas 2026 · 12/23</p>
+        <h1 class="sr-only" id="builder-title" data-site-text="{day} をつくる">12/23 をつくる</h1>
+        <p class="top-date" aria-hidden="true" data-site-text="Christmas {year} · {day}">Christmas 2026 · 12/23</p>
         <div class="sync-slot" data-sync-status="tree"></div>
         <div class="top-actions">
           <button class="pill" type="button" data-open-axes hidden>ふたりの予定</button>
@@ -191,20 +191,43 @@
   </div>
   <section class="axes" aria-labelledby="axes-title" data-axes hidden>
     <header class="axes-top">
-      <p class="eyebrow">Christmas 2026</p>
-      <h2 id="axes-title"><span class="axes-marker" aria-hidden="true"></span>ふたりの12/23</h2>
+      <p class="eyebrow" data-site-text="Christmas {year}">Christmas 2026</p>
+      <h2 id="axes-title"><span class="axes-marker" aria-hidden="true"></span><span data-site-text="ふたりの{day}">ふたりの12/23</span></h2>
       <span class="axes-synced" aria-hidden="true" data-axes-synced hidden></span>
       <p class="sync-status" data-sync-status="axes"></p>
       <p class="axes-note" data-axes-note></p>
       <p class="axes-weather" data-axes-weather hidden></p>
       <span class="decide-clip">
         <span class="decide-stamp" role="img" aria-label="BOOKED!（ディナーは予約済み）" data-decide hidden>
-          <svg class="decide-ink" viewBox="0 0 160 84" aria-hidden="true"><defs><filter id="decide-worn" x="-5%" y="-5%" width="110%" height="110%"><feTurbulence type="fractalNoise" baseFrequency=".9" numOctaves="2" seed="5" result="grain"/><feColorMatrix in="grain" values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 -1.5 0 0 0 1.55" result="specks"/><feComposite in="SourceGraphic" in2="specks" operator="in"/></filter></defs><g filter="url(#decide-worn)"><rect class="decide-line" x="3" y="3" width="154" height="78" rx="11" stroke-width="2.6"/><rect class="decide-line" x="8.5" y="8.5" width="143" height="67" rx="7" stroke-width="1" stroke-dasharray="1.6 2.6"/><text x="80" y="22.5" font-size="10.5" letter-spacing="2.5">12.23</text><g transform="rotate(-8 26 42)"><circle class="decide-line" cx="26" cy="42" r="15.5" stroke-width="2"/><circle class="decide-line" cx="26" cy="42" r="12.6" stroke-width=".8" stroke-dasharray="1.3 1.9"/><g class="decide-icon" transform="translate(18.5 34.5) scale(0.625)"><path d="M6.5 3h5.5v7l4.8 1.5c1.9.6 3.2 2 3.2 3.8V17H6.5Z"/><path d="M4.5 21H20c1.3 0 2.2-.9 2.2-2.2M9 17v4M17 17v4"/><path d="M8.8 6.2h3.2M8.8 9h3.2" stroke-width="1.5"/></g></g><g transform="rotate(6 62 42)"><circle class="decide-line" cx="62" cy="42" r="15.5" stroke-width="2"/><circle class="decide-line" cx="62" cy="42" r="12.6" stroke-width=".8" stroke-dasharray="1.3 1.9"/><g class="decide-icon" transform="translate(54.5 34.5) scale(0.625)"><path d="M4 9.5h12v2.5a6 6 0 0 1-12 0Z"/><path d="M16 10.5h1.2a2.6 2.6 0 0 1 0 5.2h-1.8"/><path d="M2.5 21h17"/><path d="M8 2.6c-1.1 1.2 1.1 2 0 3.6M12 2.6c-1.1 1.2 1.1 2 0 3.6" stroke-width="1.5"/></g></g><g transform="rotate(-5 98 42)"><circle class="decide-line" cx="98" cy="42" r="15.5" stroke-width="2"/><circle class="decide-line" cx="98" cy="42" r="12.6" stroke-width=".8" stroke-dasharray="1.3 1.9"/><g class="decide-icon" transform="translate(90.5 34.5) scale(0.625)"><path d="M1.5 4.5Q12 12 22.5 4.5"/><path class="decide-fill" d="M5.7 8.1c1.9 1.4 2.9 3.2 2.9 4.7a2.9 2.9 0 0 1-5.8 0c0-1.5 1-3.3 2.9-4.7Z"/><path class="decide-fill" d="M12 9.399999999999999c1.9 1.4 2.9 3.2 2.9 4.7a2.9 2.9 0 0 1-5.8 0c0-1.5 1-3.3 2.9-4.7Z"/><path class="decide-fill" d="M18.3 8.1c1.9 1.4 2.9 3.2 2.9 4.7a2.9 2.9 0 0 1-5.8 0c0-1.5 1-3.3 2.9-4.7Z"/></g></g><g transform="rotate(7 134 42)"><circle class="decide-line" cx="134" cy="42" r="15.5" stroke-width="2"/><circle class="decide-line" cx="134" cy="42" r="12.6" stroke-width=".8" stroke-dasharray="1.3 1.9"/><g class="decide-icon" transform="translate(126.5 34.5) scale(0.625)"><path d="M6.5 2.5v5M9 2.5v5M11.5 2.5v5M6.5 7.5a2.5 2.5 0 0 0 5 0M9 10v11.5"/><path d="M17 21.5v-19c2.6 1.6 3.6 5 3.6 9.4H17"/></g></g><path class="decide-fill" d="M32 56.5h96l-4.6 6.2 4.6 6.2H32l4.6-6.2Z"/><text class="decide-cut" x="80" y="66" font-size="8.8" letter-spacing="2.2" data-decide-word>BOOKED!</text></g></svg>
+          <svg class="decide-ink" viewBox="0 0 160 84" aria-hidden="true"><defs><filter id="decide-worn" x="-5%" y="-5%" width="110%" height="110%"><feTurbulence type="fractalNoise" baseFrequency=".9" numOctaves="2" seed="5" result="grain"/><feColorMatrix in="grain" values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 -1.5 0 0 0 1.55" result="specks"/><feComposite in="SourceGraphic" in2="specks" operator="in"/></filter></defs><g filter="url(#decide-worn)"><rect class="decide-line" x="3" y="3" width="154" height="78" rx="11" stroke-width="2.6"/><rect class="decide-line" x="8.5" y="8.5" width="143" height="67" rx="7" stroke-width="1" stroke-dasharray="1.6 2.6"/><text x="80" y="22.5" font-size="10.5" letter-spacing="2.5" data-site-text="{dayDots}">12.23</text><g transform="rotate(-8 26 42)"><circle class="decide-line" cx="26" cy="42" r="15.5" stroke-width="2"/><circle class="decide-line" cx="26" cy="42" r="12.6" stroke-width=".8" stroke-dasharray="1.3 1.9"/><g class="decide-icon" transform="translate(18.5 34.5) scale(0.625)"><path d="M6.5 3h5.5v7l4.8 1.5c1.9.6 3.2 2 3.2 3.8V17H6.5Z"/><path d="M4.5 21H20c1.3 0 2.2-.9 2.2-2.2M9 17v4M17 17v4"/><path d="M8.8 6.2h3.2M8.8 9h3.2" stroke-width="1.5"/></g></g><g transform="rotate(6 62 42)"><circle class="decide-line" cx="62" cy="42" r="15.5" stroke-width="2"/><circle class="decide-line" cx="62" cy="42" r="12.6" stroke-width=".8" stroke-dasharray="1.3 1.9"/><g class="decide-icon" transform="translate(54.5 34.5) scale(0.625)"><path d="M4 9.5h12v2.5a6 6 0 0 1-12 0Z"/><path d="M16 10.5h1.2a2.6 2.6 0 0 1 0 5.2h-1.8"/><path d="M2.5 21h17"/><path d="M8 2.6c-1.1 1.2 1.1 2 0 3.6M12 2.6c-1.1 1.2 1.1 2 0 3.6" stroke-width="1.5"/></g></g><g transform="rotate(-5 98 42)"><circle class="decide-line" cx="98" cy="42" r="15.5" stroke-width="2"/><circle class="decide-line" cx="98" cy="42" r="12.6" stroke-width=".8" stroke-dasharray="1.3 1.9"/><g class="decide-icon" transform="translate(90.5 34.5) scale(0.625)"><path d="M1.5 4.5Q12 12 22.5 4.5"/><path class="decide-fill" d="M5.7 8.1c1.9 1.4 2.9 3.2 2.9 4.7a2.9 2.9 0 0 1-5.8 0c0-1.5 1-3.3 2.9-4.7Z"/><path class="decide-fill" d="M12 9.399999999999999c1.9 1.4 2.9 3.2 2.9 4.7a2.9 2.9 0 0 1-5.8 0c0-1.5 1-3.3 2.9-4.7Z"/><path class="decide-fill" d="M18.3 8.1c1.9 1.4 2.9 3.2 2.9 4.7a2.9 2.9 0 0 1-5.8 0c0-1.5 1-3.3 2.9-4.7Z"/></g></g><g transform="rotate(7 134 42)"><circle class="decide-line" cx="134" cy="42" r="15.5" stroke-width="2"/><circle class="decide-line" cx="134" cy="42" r="12.6" stroke-width=".8" stroke-dasharray="1.3 1.9"/><g class="decide-icon" transform="translate(126.5 34.5) scale(0.625)"><path d="M6.5 2.5v5M9 2.5v5M11.5 2.5v5M6.5 7.5a2.5 2.5 0 0 0 5 0M9 10v11.5"/><path d="M17 21.5v-19c2.6 1.6 3.6 5 3.6 9.4H17"/></g></g><path class="decide-fill" d="M32 56.5h96l-4.6 6.2 4.6 6.2H32l4.6-6.2Z"/><text class="decide-cut" x="80" y="66" font-size="8.8" letter-spacing="2.2" data-decide-word>BOOKED!</text></g></svg>
         </span>
       </span>
     </header>
     <div class="axes-scroll" role="region" aria-label="ふたりの予定（上から時間の順）">
       <div class="axes-track" data-axes-track></div>
+      <section class="axes-checks" aria-labelledby="axes-checks-title" data-axes-checks hidden>
+        <div class="checks-holder">
+          <div class="checks-card">
+            <header class="checks-head">
+              <h3 id="axes-checks-title"><span data-checks-area></span>の確認事項</h3>
+              <span class="checks-count" data-checks-count></span>
+              <button class="checks-edit" type="button" aria-pressed="false" data-checks-edit hidden>編集</button>
+            </header>
+            <p class="reserve-hint checks-hint" aria-hidden="true"><span class="is-free">← 自分は不要</span><span class="is-booked">自分の分は済み →</span></p>
+            <ul class="checks-list" data-checks-list></ul>
+            <p class="checks-empty" data-checks-empty hidden></p>
+            <form class="checks-add" data-checks-add hidden>
+              <input name="text" type="text" required autocomplete="off" enterkeyhint="done" placeholder="確認事項を追加…" aria-label="追加する確認事項">
+              <div class="checks-add-choices">
+                <select name="area" aria-label="追加するエリア"></select>
+                <select name="who" aria-label="だれがやる？"></select>
+                <button type="submit" aria-label="追加" title="追加"></button>
+              </div>
+            </form>
+            <p class="checks-status" role="status" data-checks-status hidden></p>
+          </div>
+        </div>
+      </section>
     </div>
     <p class="axes-foot">移動時間は直線距離からの目安だよ</p>
     <div class="axes-actions">

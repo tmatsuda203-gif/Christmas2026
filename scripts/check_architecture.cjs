@@ -146,6 +146,92 @@ async function checkInitialSeedFailure() {
   assert.equal(controller.snapshot().items[0].id, 'a');
 }
 
+// Each item has a part for each of the two people; it is checked once no one has anything left.
+async function checkPeopleParts() {
+  const ok = (items, operation) => {
+    const result = applyChecklistOperation(items, operation, services);
+    assert.equal(result.status, 200, JSON.stringify(result.error));
+    return clone(result.items);
+  };
+  const [first, second] = ['reindeer', 'snowman'];
+  // An item saved before the parts were kept takes its old tick for both.
+  let items = ok([item('old'), { ...item('ticked'), checked: true }], { op: 'mark', id: 'old', person: first, state: 'done' });
+  assert.deepEqual(items[0].people, { [first]: 'done', [second]: 'todo' });
+  assert.equal(items[0].checked, false, 'One part done of two is not checked');
+  assert.deepEqual(items[1].people, { [first]: 'done', [second]: 'done' });
+  items = ok(items, { op: 'mark', id: 'old', person: second, state: 'skip' });
+  assert.equal(items[0].checked, true, 'One done and the other not theirs is checked');
+  items = ok(items, { op: 'mark', id: 'old', person: first, state: 'skip' });
+  assert.equal(items[0].checked, true, 'Nothing left for anyone is checked');
+  // The list page's tick: every part to do is done; unticked, every done part is to do again.
+  items = ok(items, { op: 'add', text: 'new', area: 'all', people: { [first]: 'todo', [second]: 'skip' } });
+  assert.deepEqual(items.at(-1).people, { [first]: 'todo', [second]: 'skip' });
+  items = ok(items, { op: 'check', id: items.at(-1).id, checked: true });
+  assert.deepEqual(items.at(-1).people, { [first]: 'done', [second]: 'skip' });
+  assert.equal(items.at(-1).checked, true);
+  items = ok(items, { op: 'check', id: items.at(-1).id, checked: false });
+  assert.deepEqual(items.at(-1).people, { [first]: 'todo', [second]: 'skip' });
+  // A new say on who: a done part stays done; the words alone leave the parts as they are.
+  items = ok(items, { op: 'mark', id: 'ticked', person: second, state: 'skip' });
+  items = ok(items, { op: 'edit', id: 'ticked', text: 'renamed', area: 'all' });
+  assert.deepEqual(items[1].people, { [first]: 'done', [second]: 'skip' });
+  items = ok(items, { op: 'edit', id: 'ticked', text: 'renamed', area: 'all', people: { [first]: 'todo', [second]: 'todo' } });
+  assert.deepEqual(items[1].people, { [first]: 'done', [second]: 'todo' });
+  assert.equal(applyChecklistOperation(items, { op: 'mark', id: 'old', person: 'elf', state: 'done' }, services).status, 400);
+  assert.equal(applyChecklistOperation(items, { op: 'mark', id: 'old', person: first, state: 'maybe' }, services).status, 400);
+  assert.equal(applyChecklistOperation(items, { op: 'add', text: 'x', area: 'all', people: { [first]: 'done' } }, services).status, 400);
+  assert.equal(applyChecklistOperation(items, { op: 'mark', id: 'old', person: first, state: 'skip' }, services).changed, false);
+
+  // A part marked offline is shown at once, kept across a reload, and sent when connected.
+  const { cache } = memoryCache();
+  let server = [item('a')];
+  let offline = true;
+  const gateway = {
+    read: async () => ({ ok: true, items: clone(server) }),
+    write: async body => {
+      if (offline) throw new Error('offline');
+      server = clone(applyChecklistOperation(server, body, services).items);
+      return { ok: true, items: clone(server) };
+    }
+  };
+  const page = createChecklistController({ seedItems: [], cache, gateway });
+  offline = false; await page.pull(); offline = true;
+  page.mark('a', first, 'done'); page.check('a', true); page.mark('a', second, 'skip'); await settle();
+  assert.deepEqual(clone(page.snapshot().items[0].people), { [first]: 'done', [second]: 'skip' }, 'Unsent ticks are laid over in order');
+  const reloaded = createChecklistController({ seedItems: [], cache, gateway });
+  assert.deepEqual(clone(reloaded.snapshot().items[0].people), { [first]: 'done', [second]: 'skip' }, 'Unsent marks survive a reload');
+  offline = false; await reloaded.pull();
+  assert.deepEqual(server[0].people, { [first]: 'done', [second]: 'skip' });
+  assert.equal(cache.load().pendingChecks.length, 0);
+}
+
+// A page without the list in its markup (the day builder) reads the seed only if the server has none.
+async function checkLazySeed() {
+  let reads = 0;
+  const writes = [];
+  const lazy = (server, seedFails = false) => createChecklistController({
+    seedItems: async () => { reads += 1; if (seedFails) throw new Error('list page unavailable'); return [item('seeded')]; },
+    cache: memoryCache().cache, gateway: {
+      read: async () => ({ ok: true, items: server }),
+      write: async body => { writes.push(body); return { ok: true, items: clone(body.items) }; }
+    }
+  });
+  const existing = lazy([item('shared')]);
+  assert.deepEqual(clone(existing.snapshot().items), [], 'Nothing is shown from a seed before the server answers');
+  await existing.pull();
+  assert.equal(reads, 0, 'A list already on the server is not seeded again');
+  assert.equal(existing.snapshot().items[0].id, 'shared');
+  const fresh = lazy(null);
+  await fresh.pull();
+  assert.equal(reads, 1);
+  assert.deepEqual(clone(writes), [{ op: 'seed', items: [item('seeded')] }]);
+  assert.equal(fresh.snapshot().online, true);
+  const unreadable = lazy(null, true);
+  await unreadable.pull();
+  assert.equal(writes.length, 1, 'An unreadable seed is never sent as an empty list');
+  assert.equal(unreadable.snapshot().online, false);
+}
+
 function checkMaps() {
   for (const [area, config] of Object.entries(WALK_MAPS)) {
     const shops = [{ kind: 'cafe', at: config.bounds[0], names: ['<cafe & name>'], label: '<cafe & name>', shift: 0 }];
@@ -539,7 +625,7 @@ async function main() {
   checkRules();
   checkMaps();
   await checkOfflineReload(); await checkWriteQueue(); await checkReadOrdering();
-  await checkInitialSeedFailure();
+  await checkInitialSeedFailure(); await checkLazySeed(); await checkPeopleParts();
   await checkGatewayPacing(); await checkHttpAndKV(); await checkAtomicStore();
   checkScheduleRules();
   await checkScheduleHttpAndKV(); await checkScheduleController(); await checkScheduleGateway();
